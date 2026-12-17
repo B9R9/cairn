@@ -2,7 +2,7 @@
 
 ← [Retour à l'Index des Cycles](INDEX.md) · Réf. : [roadmap.md](../roadmap.md) · [spec.md](../spec.md)
 
-* **Statut du cycle :** `[?] REVIEW`
+* **Statut du cycle :** `[x] DONE`
 * **Phase :** Phase 1 — Socle & Deuxième Cerveau
 * **Prérequis (`depends_on`) :** `C00` (`[x]` acquis)
 * **Débloque :** `C02`, `C03`, `C05`, `C11`
@@ -93,13 +93,14 @@
 
 - [x] Toutes les pulses `C01-P1` à `C01-P5` sont cochées.
 - [x] `./gradlew testDebugUnitTest assembleDebug` passe sans erreur.
-- [ ] **Validation Nothing Phone (3a) Lite :** mise à jour de `cairn-debug.apk` par-dessus `0.1.0-diag` sans perte des permissions accordées ; navigation entre les 3 onglets et accès au sous-écran Diagnostic OK.
-- [ ] Ligne `C01` passée à `[x]` dans [tickets/INDEX.md](INDEX.md).
+- [x] **Validation Nothing Phone (3a) Lite :** mise à jour de `cairn-debug.apk` par-dessus `0.1.0-diag` sans perte des permissions accordées ; navigation entre les 3 onglets et accès au sous-écran Diagnostic OK.
+- [x] Ligne `C01` passée à `[x]` dans [tickets/INDEX.md](INDEX.md).
 
 ## 4. Journal & Notes
 * *Début :* 2026-12-17
-* *Fin / PR :* —
+* *Fin / PR :* 2026-12-17 · [PR #1](https://github.com/B9R9/cairn/pull/1)
 * *Notes / Blocages :*
+  * Validation appareil : test rapide par l'utilisateur, « cela semble marcher ».
   * Réalisé par Claude Opus 5.5 en direct, sans passer par les modèles assignés.
   * `vault_fts` est en **FTS4** : Room ne gère pas FTS5. Recherche insensible aux accents et à la casse (`unicode61`).
   * `MainActivity` est dans `app/` ; un `activity-alias` garde l'ancien nom pour le raccourci d'accueil et les commandes adb.
