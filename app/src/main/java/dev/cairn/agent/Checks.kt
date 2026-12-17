@@ -89,8 +89,12 @@ object Checks {
         written
     }
 
-    fun notifListenerEnabled(ctx: Context) =
-        NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+    fun notifListenerEnabled(ctx: Context): Boolean {
+        if (NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)) return true
+        // Repli : lecture directe du réglage système.
+        val raw = android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")
+        return raw?.split(":")?.any { it.startsWith(ctx.packageName + "/") } == true
+    }
 
     fun notifStatus(ctx: Context): String {
         if (!notifListenerEnabled(ctx)) return "Accès non accordé"
@@ -104,7 +108,13 @@ object Checks {
     fun usageAllowed(ctx: Context): Boolean {
         val ops = ctx.getSystemService(AppOpsManager::class.java)
         val mode = ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
-        return mode == AppOpsManager.MODE_ALLOWED
+        // Sur certains appareils, l'accès accordé remonte MODE_DEFAULT : il faut alors lire la permission.
+        return if (mode == AppOpsManager.MODE_DEFAULT) {
+            ctx.checkCallingOrSelfPermission(android.Manifest.permission.PACKAGE_USAGE_STATS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        } else {
+            mode == AppOpsManager.MODE_ALLOWED
+        }
     }
 
     fun usageStatus(ctx: Context): String {

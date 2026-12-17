@@ -51,7 +51,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
-                    DiagnosticScreen(refresh) { refresh++ }
+                    // key(refresh) force une relecture de tous les états au retour dans l'app.
+                    androidx.compose.runtime.key(refresh) {
+                        DiagnosticScreen(refresh) { refresh++ }
+                    }
                 }
             }
         }
