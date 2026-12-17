@@ -11,6 +11,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.cairn.agent.domains.capture.ACTION_CAPTURE
 import dev.cairn.agent.CairnNotifListener
 import dev.cairn.agent.shared.orchestrator.CairnResult
 import dev.cairn.agent.shared.orchestrator.UserInput
@@ -44,6 +46,19 @@ class CairnShellTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
         compose.onNodeWithText("Diagnostic système").assertIsDisplayed()
+    }
+
+    @Test fun `la tuile rapide ouvre l'onglet Capture`() {
+        compose.runOnUiThread {
+            val original = compose.activity.intent
+            InstrumentationRegistry.getInstrumentation()
+                .callActivityOnNewIntent(compose.activity, Intent().setAction(ACTION_CAPTURE))
+            // ActivityScenario reconnaît l'activité à son intent : sans le remettre, la fermeture bloque.
+            compose.activity.intent = original
+        }
+
+        tab("Capture").assertIsSelected()
+        compose.onNodeWithText("Capturer le presse-papiers").assertExists()
     }
 
     @Test fun `CairnApp expose un orchestrateur utilisable`() = runTest {

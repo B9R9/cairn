@@ -23,6 +23,11 @@ data class VaultFtsEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
 
+data class IndexedNote(
+    @ColumnInfo(name = "doc_uri") val docUri: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
 @Dao
 interface VaultFtsDao {
     /** Recherche par mots ou préfixes : tous les mots de [text] doivent être présents. */
@@ -34,6 +39,9 @@ interface VaultFtsDao {
 
     @Query("SELECT rowid, * FROM vault_fts WHERE vault_fts MATCH :ftsQuery ORDER BY updated_at DESC LIMIT 50")
     suspend fun matchRaw(ftsQuery: String): List<VaultFtsEntity>
+
+    @Query("SELECT doc_uri, updated_at FROM vault_fts")
+    suspend fun indexed(): List<IndexedNote>
 
     @Transaction
     suspend fun upsert(note: VaultFtsEntity) {
