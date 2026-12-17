@@ -1,0 +1,30 @@
+# Cairn
+
+Agent personnel Android local-first (Kotlin + Jetpack Compose), pensé pour le Nothing Phone (3a) Lite.
+La spécification complète est dans le dossier Drive « Cairn ».
+
+## État actuel : app de diagnostic
+
+Avant de construire l'app, cette première version vérifie que les briques système risquées
+fonctionnent sur le téléphone :
+
+1. **Prérequis** : notifications, batterie non restreinte, alarmes exactes.
+2. **Alarme exacte + voix** : alarme `setExactAndAllowWhileIdle` téléphone verrouillé, annonce `TextToSpeech` avec atténuation de la musique.
+3. **Vault Obsidian** : choix du dossier (Storage Access Framework) et écriture d'une note dans `00 - Inbox/`.
+4. **Lecture des notifications** : `NotificationListenerService`.
+5. **Temps d'écran** : `UsageStatsManager`, top 5 du jour.
+
+Le bouton « Copier le rapport » met tous les résultats dans le presse-papiers.
+
+## Installer sur le téléphone
+
+Chaque push sur `main` construit l'APK (GitHub Actions) et le publie dans la release **latest**
+du dépôt. Depuis le téléphone : ouvrir la page Releases, télécharger `cairn-debug.apk`,
+autoriser l'installation depuis le navigateur, installer. Les versions suivantes s'installent
+par-dessus (même clé de signature debug, `app/debug.keystore`, à ne jamais utiliser pour une release publique).
+
+## Compiler localement
+
+```sh
+./gradlew assembleDebug
+```
