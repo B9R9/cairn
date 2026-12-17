@@ -32,7 +32,7 @@ class AlarmTestReceiver : BroadcastReceiver() {
         val delaySec = if (scheduled > 0) (now - scheduled) / 1000.0 else Double.NaN
         DiagStore.putLong(app, KEY_FIRED_AT, now)
         DiagStore.putString(app, KEY_DELAY, String.format(Locale.US, "%.1f", delaySec))
-        DiagStore.log(app, "Alarme déclenchée, retard ${"%.1f".format(Locale.US, delaySec)} s")
+        DiagStore.log(app, "Alarme prévue ${DiagStore.formatTime(scheduled)} déclenchée, retard ${"%.1f".format(Locale.US, delaySec)} s")
 
         postNotification(app, delaySec)
 
@@ -127,7 +127,7 @@ class AlarmTestReceiver : BroadcastReceiver() {
             val at = System.currentTimeMillis() + minutes * 60_000L
             val intent = Intent(ctx, AlarmTestReceiver::class.java).putExtra(EXTRA_SCHEDULED_AT, at)
             val pi = PendingIntent.getBroadcast(
-                ctx, 42, intent,
+                ctx, 1000 + minutes, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             ctx.getSystemService(AlarmManager::class.java)

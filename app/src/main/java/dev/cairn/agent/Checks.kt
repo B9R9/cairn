@@ -49,6 +49,9 @@ object Checks {
 
     fun vaultUri(ctx: Context): Uri? = DiagStore.getString(ctx, KEY_VAULT_URI)?.let(Uri::parse)
 
+    fun vaultName(ctx: Context): String? =
+        vaultUri(ctx)?.let { DocumentFile.fromTreeUri(ctx, it)?.name }
+
     fun vaultStatus(ctx: Context): String {
         val uri = vaultUri(ctx) ?: return "Aucun dossier choisi"
         val stillGranted = ctx.contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }

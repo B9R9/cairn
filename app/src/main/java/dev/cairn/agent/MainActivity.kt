@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AlarmTestReceiver.ensureChannel(this)
+        handleAlarmExtra(intent)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(Modifier.fillMaxSize()) {
@@ -57,6 +58,22 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAlarmExtra(intent)
+        refresh++
+    }
+
+    /** Permet de lancer un test depuis un ordinateur : `am start ... --ei alarm_minutes 30`. */
+    private fun handleAlarmExtra(intent: Intent?) {
+        val minutes = intent?.getIntExtra("alarm_minutes", 0) ?: 0
+        if (minutes > 0) {
+            intent?.removeExtra("alarm_minutes")
+            AlarmTestReceiver.schedule(this, minutes)
         }
     }
 
@@ -126,6 +143,11 @@ private fun DiagnosticScreen(refresh: Int, onChanged: () -> Unit) {
 
         Section("3. Vault Obsidian", Checks.vaultStatus(ctx)) {
             OutlinedButton({ pickVault.launch(null) }) { Text("Choisir le vault") }
+            OutlinedButton({
+                val name = Checks.vaultName(ctx)
+                if (name == null) toast("Choisis d'abord le vault")
+                else open(Intent(Intent.ACTION_VIEW, Uri.parse("obsidian://open?vault=" + Uri.encode(name))))
+            }) { Text("Ouvrir Obsidian") }
             Button({
                 Checks.writeTestNote(ctx)
                     .onSuccess { toast("Note écrite : $it. Vérifie dans Obsidian.") }
