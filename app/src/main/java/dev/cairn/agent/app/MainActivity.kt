@@ -11,20 +11,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import dev.cairn.agent.AlarmTestReceiver
+import dev.cairn.agent.domains.capture.ACTION_CAPTURE
 
 class MainActivity : ComponentActivity() {
 
     /** Incrémenté à chaque retour dans l'app pour relire l'état des tests. */
     private var refresh by mutableIntStateOf(0)
 
+    /** Incrémenté à chaque demande de capture (tuile rapide). */
+    private var captureRequest by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AlarmTestReceiver.ensureChannel(this)
         handleAlarmExtra(intent)
+        handleCaptureAction(intent)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                CairnShell(refresh) { refresh++ }
+                CairnShell(refresh, captureRequest) { refresh++ }
             }
         }
     }
@@ -33,7 +38,15 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleAlarmExtra(intent)
+        handleCaptureAction(intent)
         refresh++
+    }
+
+    private fun handleCaptureAction(intent: Intent?) {
+        if (intent?.action == ACTION_CAPTURE) {
+            intent.action = null // Une rotation d'écran ne doit pas rejouer la demande.
+            captureRequest++
+        }
     }
 
     /** Permet de lancer un test depuis un ordinateur : `am start ... --ei alarm_minutes 30`. */

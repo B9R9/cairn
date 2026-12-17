@@ -20,6 +20,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +28,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import dev.cairn.agent.Checks
+import dev.cairn.agent.domains.capture.CaptureScreen
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     TODAY("Aujourd'hui", Icons.Filled.Home),
@@ -36,9 +40,19 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 }
 
 @Composable
-internal fun CairnShell(refresh: Int, onChanged: () -> Unit) {
+internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit) {
+    val ctx = LocalContext.current
+    val app = ctx.applicationContext as CairnApp
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var showDiagnostic by rememberSaveable { mutableStateOf(false) }
+
+    // Tuile rapide : bascule sur la capture à chaque demande.
+    LaunchedEffect(captureRequest) {
+        if (captureRequest > 0) {
+            tab = Tab.CAPTURE
+            showDiagnostic = false
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -57,7 +71,9 @@ internal fun CairnShell(refresh: Int, onChanged: () -> Unit) {
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {
                 tab == Tab.TODAY -> TabScreen("Cairn") { Text("Rien à valider pour l'instant.") }
-                tab == Tab.CAPTURE -> TabScreen("Capture") { Text("La capture rapide arrive au prochain cycle.") }
+                tab == Tab.CAPTURE -> CaptureScreen(
+                    app.captureNote, app.indexVault, app.database.vaultFtsDao(), { Checks.vaultName(ctx) }, refresh,
+                )
                 showDiagnostic -> {
                     BackHandler { showDiagnostic = false }
                     // key(refresh) force une relecture de tous les états au retour dans l'app.
