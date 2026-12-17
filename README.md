@@ -3,9 +3,10 @@
 Agent personnel Android local-first (Kotlin + Jetpack Compose), pensé pour le Nothing Phone (3a) Lite.
 La spécification complète est dans le dossier Drive « Cairn ».
 
-## État actuel : app de diagnostic
+## État actuel : socle
 
-Avant de construire l'app, cette première version vérifie que les briques système risquées
+L'app a trois onglets (Aujourd'hui, Capture, Réglages), une base Room locale et un orchestrateur
+de commandes sans LLM. **Réglages → Diagnostic système** vérifie que les briques système risquées
 fonctionnent sur le téléphone :
 
 1. **Prérequis** : notifications, batterie non restreinte, alarmes exactes.
@@ -26,5 +27,5 @@ par-dessus (même clé de signature debug, `app/debug.keystore`, à ne jamais ut
 ## Compiler localement
 
 ```sh
-./gradlew assembleDebug
+./gradlew testDebugUnitTest assembleDebug
 ```

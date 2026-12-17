@@ -1,4 +1,4 @@
-package dev.cairn.agent
+package dev.cairn.agent.app
 
 import android.Manifest
 import android.content.ClipData
@@ -6,18 +6,14 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,65 +24,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-
-class MainActivity : ComponentActivity() {
-
-    /** Incrémenté à chaque retour dans l'app pour relire l'état des tests. */
-    private var refresh by mutableIntStateOf(0)
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        AlarmTestReceiver.ensureChannel(this)
-        handleAlarmExtra(intent)
-        setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(Modifier.fillMaxSize()) {
-                    // key(refresh) force une relecture de tous les états au retour dans l'app.
-                    androidx.compose.runtime.key(refresh) {
-                        DiagnosticScreen(refresh) { refresh++ }
-                    }
-                }
-            }
-        }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleAlarmExtra(intent)
-        refresh++
-    }
-
-    /** Permet de lancer un test depuis un ordinateur : `am start ... --ei alarm_minutes 30`. */
-    private fun handleAlarmExtra(intent: Intent?) {
-        val minutes = intent?.getIntExtra("alarm_minutes", 0) ?: 0
-        if (minutes > 0) {
-            intent?.removeExtra("alarm_minutes")
-            AlarmTestReceiver.schedule(this, minutes)
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        refresh++
-    }
-}
+import dev.cairn.agent.AlarmTestReceiver
+import dev.cairn.agent.Checks
+import dev.cairn.agent.DiagStore
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DiagnosticScreen(refresh: Int, onChanged: () -> Unit) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+internal fun DiagnosticScreen(onChanged: () -> Unit) {
+    val ctx = LocalContext.current
     fun toast(msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
     fun open(intent: Intent) = runCatching { ctx.startActivity(intent) }.onFailure { toast("Écran introuvable sur ce téléphone") }
 
