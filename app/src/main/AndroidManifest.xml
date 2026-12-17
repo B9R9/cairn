@@ -17,18 +17,25 @@
     </queries>
 
     <application
+        android:name=".app.CairnApp"
         android:allowBackup="false"
         android:label="@string/app_name"
         android:theme="@style/Theme.Cairn">
 
         <activity
+            android:name=".app.MainActivity"
+            android:exported="true" />
+
+        <!-- Ancien nom conservé : raccourci de l'écran d'accueil et commandes adb existantes. -->
+        <activity-alias
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:targetActivity=".app.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <receiver
             android:name=".AlarmTestReceiver"
