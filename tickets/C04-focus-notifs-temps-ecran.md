@@ -60,14 +60,14 @@
 
 ---
 
-### `[ ]` `C04-P4` — UI Focus Dashboard & Réglages Seuils *(Vague 3 · `depends_on: C04-P2, C04-P3`)*
+### `[x]` `C04-P4` — UI Focus Dashboard & Réglages Seuils *(Vague 3 · `depends_on: C04-P2, C04-P3`)*
 
 * **Friction :** 🟢 2/5 · **Estimation agent IA :** ~35 min · *UI Compose + réglages*
 * **Modèle assigné :** 🏠 local · Qwen4-35B-A3B (`local_qwen4`) · *secours :* 🔷 agy · Hydrogen medium (`agy_code_hydrogen`)
 * **Package cible :** `app/src/main/java/dev/cairn/agent/domains/focus/` (`FocusDashboardCard.kt`, `FocusSettingsScreen.kt`)
 * **Tâches :**
-  - [ ] Afficher sur **Aujourd'hui** le top 3 du temps d'écran face aux objectifs et le compteur de notifications en attente de digest (avec bouton « Lire le digest maintenant »).
-  - [ ] Permettre dans **Réglages** de choisir l'heure du digest, les packages filtrés et les seuils en minutes par application.
+  - [x] Afficher sur **Aujourd'hui** le top 3 du temps d'écran face aux objectifs et le compteur de notifications en attente de digest (avec bouton « Lire le digest maintenant »).
+  - [x] Permettre dans **Réglages** de choisir l'heure du digest, les packages filtrés et les seuils en minutes par application.
 * **Critère de fin :** Configuration persistée et carte Focus réactive.
 
 ---
