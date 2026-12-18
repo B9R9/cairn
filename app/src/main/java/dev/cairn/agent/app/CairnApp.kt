@@ -2,6 +2,9 @@ package dev.cairn.agent.app
 
 import android.app.Application
 import dev.cairn.agent.Checks
+import dev.cairn.agent.domains.agenda.AndroidCalendarWriter
+import dev.cairn.agent.domains.agenda.ParseFrenchEvent
+import dev.cairn.agent.domains.agenda.ScheduleEventRoute
 import dev.cairn.agent.domains.capture.CaptureQuickNote
 import dev.cairn.agent.domains.capture.CaptureRoute
 import dev.cairn.agent.domains.capture.IndexVaultNotes
@@ -18,6 +21,18 @@ class CairnApp : Application() {
     val indexVault by lazy { IndexVaultNotes(vault, database.vaultFtsDao()) }
     val captureNote by lazy { CaptureQuickNote(vault, indexVault) }
 
+    val calendarWriter by lazy { AndroidCalendarWriter(this) }
+    val parseFrenchEvent by lazy { ParseFrenchEvent() }
+
     /** Chaque domaine ajoute ici sa route, par ordre de priorité. Niveaux 1 et 2 désactivés. */
-    val orchestrator by lazy { WaterfallOrchestrator(DeterministicRouter(listOf(CaptureRoute(captureNote)))) }
+    val orchestrator by lazy {
+        WaterfallOrchestrator(
+            DeterministicRouter(
+                listOf(
+                    CaptureRoute(captureNote),
+                    ScheduleEventRoute(parseFrenchEvent, database),
+                )
+            )
+        )
+    }
 }

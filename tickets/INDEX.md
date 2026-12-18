@@ -101,14 +101,14 @@ Ne lance un cycle que lorsque tous ses prérequis (`Prérequis`) sont `[x] DONE`
 
 ## 3. Tableau de suivi global des Cycles
 
-*En validation sur appareil : **`C02`** · prochain cycle à lancer ensuite : **`C03`***
+*En validation sur appareil : **`C02`**, **`C03`***
 
 | État | Cycle | Phase | Fichier de tickets | Prérequis | Avancement Pulses | Pulse Tests | Validation Appareil | Friction moy. | Estimation agent IA | Modèles (local / agy / claude) |
 | :---: | :---: | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `[x]` | **`C00`** | Pré-socle | *(Prototype diagnostic acquis `0.1.0-diag`)* | — | `5 / 5` | `[x]` | `[x]` Nothing Phone (3a) Lite | — | — | — |
 | `[x]` | **`C01`** | Phase 1 | [C01 — Socle Room, FTS5 & Orchestrateur](C01-socle-room-orchestrateur.md) | `C00` | `5 / 5` | `[x]` `C01-P5` | `[x]` Nothing Phone (3a) Lite | 2.4/5 (max 3) | ~2 h 25 | 3 / 1 / 1 |
 | `[?]` | **`C02`** | Phase 1 | [C02 — Vault Obsidian SAF, FTS5 & Capture](C02-vault-obsidian-capture.md) | `C01` | `8 / 8` | `[x]` `C02-P8` | `[ ]` | 3.2/5 (max 4) | ~4 h 25 | 1 / 3 / 1 |
-| `[ ]` | **`C03`** | Phase 1 | [C03 — Agenda Déterministe & Pending Actions](C03-agenda-pending-actions.md) | `C01` | `0 / 4` | `[ ]` `C03-P4` | `[ ]` | 3.0/5 (max 3) | ~2 h 35 | 1 / 2 / 1 |
+| `[?]` | **`C03`** | Phase 1 | [C03 — Agenda Déterministe & Pending Actions](C03-agenda-pending-actions.md) | `C01` | `4 / 4` | `[x]` `C03-P4` | `[ ]` | 3.0/5 (max 3) | ~2 h 35 | 1 / 2 / 1 |
 | `[ ]` | **`C04`** | Phase 2 | [C04 — Digest Notifications & Temps d'Écran](C04-focus-notifs-temps-ecran.md) | `C01`, `C02` | `0 / 5` | `[ ]` `C04-P5` | `[ ]` | 2.8/5 (max 4) | ~3 h 05 | 2 / 2 / 1 |
 | `[ ]` | **`C05`** | Phase 2 | [C05 — Départs Vocaux T-60/T-30/T-10 & TTS](C05-departs-vocaux-tts.md) | `C01` | `0 / 5` | `[ ]` `C05-P5` | `[ ]` | 3.0/5 (max 4) | ~3 h 20 | 2 / 1 / 2 |
 | `[ ]` | **`C06`** | Phase 2 | [C06 — Sport, Gravel & Journal Quotidien](C06-sport-gravel-journal.md) | `C02`, `C04` | `0 / 5` | `[ ]` `C06-P5` | `[ ]` | 2.8/5 (max 4) | ~3 h 05 | 2 / 1 / 2 |

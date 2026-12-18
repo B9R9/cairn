@@ -1,6 +1,9 @@
 package dev.cairn.agent.app
 
-import androidx.activity.compose.BackHandler
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,14 +27,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import dev.cairn.agent.Checks
+import dev.cairn.agent.domains.agenda.PendingActionsCard
 import dev.cairn.agent.domains.capture.CaptureScreen
+import dev.cairn.agent.shared.db.PendingActionStatus
+import kotlinx.coroutines.launch
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     TODAY("Aujourd'hui", Icons.Filled.Home),
@@ -43,6 +51,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as CairnApp
+    val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var showDiagnostic by rememberSaveable { mutableStateOf(false) }
 
@@ -53,6 +62,10 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
             showDiagnostic = false
         }
     }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ -> }
 
     Scaffold(
         bottomBar = {
@@ -70,12 +83,41 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {
-                tab == Tab.TODAY -> TabScreen("Cairn") { Text("Rien à valider pour l'instant.") }
+                tab == Tab.TODAY -> TabScreen("Cairn") {
+                    PendingActionsCard(
+                        database = app.database,
+                        onValidateCalendar = { action, draft ->
+                            val hasPermission = ContextCompat.checkSelfPermission(
+                                ctx, Manifest.permission.WRITE_CALENDAR
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasPermission) {
+                                scope.launch {
+                                    app.calendarWriter.insertEvent(draft)
+                                    app.database.pendingActionDao()
+                                        .updateStatus(action.id, PendingActionStatus.CONFIRMED)
+                                }
+                            } else {
+                                permissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.READ_CALENDAR,
+                                        Manifest.permission.WRITE_CALENDAR,
+                                    )
+                                )
+                            }
+                        },
+                        onIgnore = { action ->
+                            scope.launch {
+                                app.database.pendingActionDao()
+                                    .updateStatus(action.id, PendingActionStatus.REJECTED)
+                            }
+                        },
+                    )
+                }
                 tab == Tab.CAPTURE -> CaptureScreen(
                     app.captureNote, app.indexVault, app.database.vaultFtsDao(), app.vault, { Checks.vaultName(ctx) }, refresh,
                 )
                 showDiagnostic -> {
-                    BackHandler { showDiagnostic = false }
+                    androidx.activity.compose.BackHandler { showDiagnostic = false }
                     // key(refresh) force une relecture de tous les états au retour dans l'app.
                     key(refresh) { DiagnosticScreen(onChanged) }
                 }

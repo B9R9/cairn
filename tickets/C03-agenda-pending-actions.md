@@ -2,7 +2,7 @@
 
 ← [Retour à l'Index des Cycles](INDEX.md) · Réf. : [roadmap.md](../roadmap.md) · [spec.md](../spec.md)
 
-* **Statut du cycle :** `[ ] TODO`
+* **Statut du cycle :** `[?] REVIEW`
 * **Phase :** Phase 1 — Socle & Deuxième Cerveau
 * **Prérequis (`depends_on`) :** `C01`
 * **Débloque :** `C08`, `C09`, `C12`
@@ -21,7 +21,7 @@
 
 ## 2. Pulses à réaliser
 
-### `[ ]` `C03-P1` — Parseur déterministe d'événements FR *(Vague 1 · `depends_on: C01`)*
+### `[x]` `C03-P1` — Parseur déterministe d'événements FR *(Vague 1 · `depends_on: C01`)*
 
 * **Friction :** 🟡 3/5 · **Estimation agent IA :** ~45 min · *grammaire FR, beaucoup de cas limites de dates*
 * **Modèle assigné :** 🔷 agy · Hydrogen high (`agy_code_hydrogen`) · *secours :* 🟣 claude · Sonnet 5.5 (`claude_code_task`)
@@ -33,7 +33,7 @@
 
 ---
 
-### `[ ]` `C03-P2` — Connecteur `CalendarContract` *(Vague 1 · `depends_on: C01`)*
+### `[x]` `C03-P2` — Connecteur `CalendarContract` *(Vague 1 · `depends_on: C01`)*
 
 * **Friction :** 🟡 3/5 · **Estimation agent IA :** ~35 min · *CalendarContract + permissions runtime*
 * **Modèle assigné :** 🔷 agy · Hydrogen medium (`agy_code_hydrogen`) · *secours :* 🟣 claude · Sonnet 5.5 (`claude_code_task`)
@@ -46,7 +46,7 @@
 
 ---
 
-### `[ ]` `C03-P3` — Route Agenda & Validation 1-tap (`PendingActionsCard`) *(Vague 2 · `depends_on: C03-P1, C03-P2`)*
+### `[x]` `C03-P3` — Route Agenda & Validation 1-tap (`PendingActionsCard`) *(Vague 2 · `depends_on: C03-P1, C03-P2`)*
 
 * **Friction :** 🟡 3/5 · **Estimation agent IA :** ~40 min · *route + UI de validation*
 * **Modèle assigné :** 🏠 local · Qwen4-35B-A3B (`local_qwen4`) · *secours :* 🔷 agy · Hydrogen medium (`agy_code_hydrogen`)
@@ -59,7 +59,7 @@
 
 ---
 
-### `[ ]` `C03-P4` — **Pulse Tests : Parseur Temporel FR & Pending Actions** *(Vague 3 · `depends_on: C03-P1..P3`)*
+### `[x]` `C03-P4` — **Pulse Tests : Parseur Temporel FR & Pending Actions** *(Vague 3 · `depends_on: C03-P1..P3`)*
 
 * **Friction :** 🟡 3/5 · **Estimation agent IA :** ~35 min · *tests paramétrés DST/fin de mois*
 * **Modèle assigné :** 🟣 claude · Sonnet 5.5 (`claude_code_task`) · *secours :* 🔷 agy · Hydrogen high (`agy_code_hydrogen`) · *tests : modèle fermé obligatoire*
@@ -81,6 +81,6 @@
 - [ ] Ligne `C03` passée à `[x]` dans [tickets/INDEX.md](INDEX.md).
 
 ## 4. Journal & Notes
-* *Début :* —
+* *Début :* 2026-01-16
 * *Fin / PR :* —
 * *Notes / Blocages :* —
