@@ -18,26 +18,38 @@ object FilterNotification {
      * Filtre : anti-boucle (Cairn), système, ongoing, group_summary, appels urgents.
      */
     fun shouldQueue(sbn: StatusBarNotification, ownPackage: String): Boolean {
-        val pkg = sbn.packageName
-        // Anti-boucle : ne jamais stocker nos propres notifications
-        if (pkg == ownPackage) return false
-        // Packages système
-        if (pkg in SYSTEM_PACKAGES) return false
+        val n = sbn.notification
+        return shouldQueue(
+            packageName = sbn.packageName,
+            flags = n.flags,
+            category = n.category,
+            ownPackage = ownPackage,
+        )
+    }
 
-        val notification = sbn.notification
-        val flags = notification.flags
+    /** Version testable sans StatusBarNotification. */
+    fun shouldQueue(
+        packageName: String,
+        flags: Int,
+        category: String?,
+        ownPackage: String,
+    ): Boolean {
+        // Anti-boucle : ne jamais stocker nos propres notifications
+        if (packageName == ownPackage) return false
+        // Packages système
+        if (packageName in SYSTEM_PACKAGES) return false
 
         // Ignorer les notifications ongoing (musique, GPS, appel en cours)
         if (flags and Notification.FLAG_ONGOING_EVENT != 0) return false
         // Ignorer les résumés de groupe vides
         if (flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
 
-        // Ignorer les appels entrants urgents (category CALL)
-        if (Notification.CATEGORY_CALL == notification.category) return false
+        // Ignorer les appels entrants urgents
+        if (Notification.CATEGORY_CALL == category) return false
         // Ignorer les alarmes
-        if (Notification.CATEGORY_ALARM == notification.category) return false
+        if (Notification.CATEGORY_ALARM == category) return false
         // Ignorer les messages de navigation
-        if (Notification.CATEGORY_NAVIGATION == notification.category) return false
+        if (Notification.CATEGORY_NAVIGATION == category) return false
 
         return true
     }
@@ -47,6 +59,10 @@ object FilterNotification {
         val n = sbn.notification
         val title = n.extras.getString(Notification.EXTRA_TITLE) ?: ""
         val text = n.extras.getString(Notification.EXTRA_TEXT) ?: ""
-        return "${sbn.packageName}|$title|$text"
+        return dedupeKey(sbn.packageName, title, text)
     }
+
+    /** Version testable sans StatusBarNotification. */
+    fun dedupeKey(packageName: String, title: String, text: String): String =
+        "$packageName|$title|$text"
 }
