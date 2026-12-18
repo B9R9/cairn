@@ -14,7 +14,7 @@ import dev.cairn.agent.shared.orchestrator.WaterfallOrchestrator
 class CairnApp : Application() {
     val database by lazy { CairnDatabase.get(this) }
 
-    private val vault by lazy { SafVaultGateway(this) { Checks.vaultUri(this) } }
+    val vault by lazy { SafVaultGateway(this) { Checks.vaultUri(this) } }
     val indexVault by lazy { IndexVaultNotes(vault, database.vaultFtsDao()) }
     val captureNote by lazy { CaptureQuickNote(vault, indexVault) }
 

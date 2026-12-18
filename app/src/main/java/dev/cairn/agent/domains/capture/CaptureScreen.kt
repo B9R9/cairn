@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.shared.db.VaultFtsDao
 import dev.cairn.agent.shared.db.VaultFtsEntity
+import dev.cairn.agent.shared.vault.VaultGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -47,6 +48,7 @@ fun CaptureScreen(
     capture: CaptureQuickNote,
     index: IndexVaultNotes,
     search: VaultFtsDao,
+    vault: VaultGateway,
     vaultName: () -> String?,
     refresh: Int,
 ) {
@@ -59,6 +61,8 @@ fun CaptureScreen(
     var listening by remember { mutableStateOf(false) }
     var indexVersion by remember { mutableIntStateOf(0) }
     var results by remember { mutableStateOf(emptyList<VaultFtsEntity>()) }
+    var cairnNotes by remember { mutableStateOf(emptyList<VaultFtsEntity>()) }
+    var selectedNote by rememberSaveable { mutableStateOf<VaultFtsEntity?>(null) }
 
     fun openInObsidian(path: String) {
         val uri = "obsidian://open?vault=${Uri.encode(vaultName().orEmpty())}&file=${Uri.encode(path)}"
@@ -111,7 +115,20 @@ fun CaptureScreen(
             status = e.message
         }
     }
-    LaunchedEffect(query, indexVersion) { results = search.search(query) }
+    LaunchedEffect(query, indexVersion) {
+        results = if (query.isBlank()) emptyList() else search.search(query)
+        cairnNotes = search.cairnNotes()
+    }
+
+    if (selectedNote != null) {
+        ReadNoteScreen(
+            note = selectedNote!!,
+            vault = vault,
+            onBack = { selectedNote = null },
+            openInObsidian = { path -> openInObsidian(path) },
+        )
+        return
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -148,14 +165,26 @@ fun CaptureScreen(
                 query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Chercher dans le vault") }, singleLine = true,
             )
         }
-        items(results, key = { it.docUri }) { note ->
-            val path = listOf(note.folder, "${note.title}.md").filter { it.isNotEmpty() }.joinToString("/")
-            ListItem(
-                headlineContent = { Text(note.title) },
-                supportingContent = { Text(note.body.take(200), maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                overlineContent = { Text(note.folder) },
-                modifier = Modifier.clickable { openInObsidian(path) },
-            )
+        if (query.isBlank()) {
+            item { Text("Mes notes", style = MaterialTheme.typography.titleMedium) }
+            items(cairnNotes, key = { it.docUri }) { note ->
+                NoteListItem(note) { selectedNote = note }
+            }
+        } else {
+            items(results, key = { it.docUri }) { note ->
+                NoteListItem(note) { selectedNote = note }
+            }
         }
     }
+}
+
+@Composable
+private fun NoteListItem(note: VaultFtsEntity, onClick: () -> Unit) {
+    val path = listOf(note.folder, "${note.title}.md").filter { it.isNotEmpty() }.joinToString("/")
+    ListItem(
+        headlineContent = { Text(note.title) },
+        supportingContent = { Text(note.body.take(200), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        overlineContent = { Text(note.folder) },
+        modifier = Modifier.clickable { onClick() },
+    )
 }

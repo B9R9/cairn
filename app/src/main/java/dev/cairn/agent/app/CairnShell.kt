@@ -72,7 +72,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
             when {
                 tab == Tab.TODAY -> TabScreen("Cairn") { Text("Rien à valider pour l'instant.") }
                 tab == Tab.CAPTURE -> CaptureScreen(
-                    app.captureNote, app.indexVault, app.database.vaultFtsDao(), { Checks.vaultName(ctx) }, refresh,
+                    app.captureNote, app.indexVault, app.database.vaultFtsDao(), app.vault, { Checks.vaultName(ctx) }, refresh,
                 )
                 showDiagnostic -> {
                     BackHandler { showDiagnostic = false }
