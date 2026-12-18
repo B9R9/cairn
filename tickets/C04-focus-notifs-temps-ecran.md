@@ -22,15 +22,15 @@
 
 ## 2. Pulses à réaliser
 
-### `[ ]` `C04-P1` — Schéma Room Focus (`queued_notifications` & `screen_usage_logs`) *(Vague 1 · `depends_on: C01, C02`)*
+### `[x]` `C04-P1` — Schéma Room Focus (`queued_notifications` & `screen_usage_logs`) *(Vague 1 · `depends_on: C01, C02`)*
 
 * **Friction :** 🟢 2/5 · **Estimation agent IA :** ~25 min · *entités/DAO standard*
 * **Modèle assigné :** 🏠 local · GLM-4.7-Flash (`local_glm`) · *secours :* 🔷 agy · Hydrogen medium (`agy_code_hydrogen`)
 * **Package cible :** `app/src/main/java/dev/cairn/agent/shared/db/` & `domains/focus/`
 * **Tâches :**
-  - [ ] Créer `QueuedNotificationEntity` (`id`, `package_name`, `title`, `body`, `received_at`, `digested`) + `QueuedNotificationDao`.
-  - [ ] Créer `ScreenUsageLogEntity` (`date`, `package_name`, `category`, `minutes_used`, `challenge_triggered_count`) + `ScreenUsageLogDao`.
-  - [ ] Mettre à jour `CairnDatabase` avec migration propre.
+  - [x] Créer `QueuedNotificationEntity` (`id`, `package_name`, `title`, `body`, `received_at`, `digested`) + `QueuedNotificationDao`.
+  - [x] Créer `ScreenUsageLogEntity` (`date`, `package_name`, `category`, `minutes_used`, `challenge_triggered_count`) + `ScreenUsageLogDao`.
+  - [x] Mettre à jour `CairnDatabase` avec migration propre.
 * **Critère de fin :** Compilation KSP et lecture/écriture DAO opérationnelles.
 
 ---
