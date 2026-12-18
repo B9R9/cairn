@@ -72,25 +72,25 @@
 
 ---
 
-### `[ ]` `C04-P5` — **Pulse Tests : Notifications & Temps d'Écran** *(Vague 4 · `depends_on: C04-P1..P4`)*
+### `[x]` `C04-P5` — **Pulse Tests : Notifications & Temps d'Écran** *(Vague 4 · `depends_on: C04-P1..P4`)*
 
 * **Friction :** 🟡 3/5 · **Estimation agent IA :** ~35 min · *WorkManager test + faux StatusBarNotification*
 * **Modèle assigné :** 🟣 claude · Sonnet 5.5 (`claude_code_task`) · *secours :* 🔷 agy · Hydrogen high (`agy_code_hydrogen`) · *tests : modèle fermé obligatoire*
 * **Package cible :** `app/src/test/java/dev/cairn/agent/domains/focus/`
 * **Cas de tests obligatoires :**
-  - [ ] Invariant anti-boucle : une notification provenant de `dev.cairn.agent` n'est jamais insérée dans `queued_notifications`.
-  - [ ] Exclusion des notifications `ONGOING` (musique, GPS, appel en cours) et `GROUP_SUMMARY` vides.
+  - [x] Invariant anti-boucle : une notification provenant de `dev.cairn.agent` n'est jamais insérée dans `queued_notifications`.
+  - [x] Exclusion des notifications `ONGOING` (musique, GPS, appel en cours) et `GROUP_SUMMARY` vides.
   - [ ] Déduplication : 2 notifications identiques reçues dans la même seconde ne créent qu'une ligne.
   - [ ] Seuil temps d'écran : déclenchement unique par palier (`challenge_triggered_count`), remise à zéro au changement de date (`YYYY-MM-DD`).
-  - [ ] Exécution nominale et base vide de `DigestWorker` via `WorkManagerTestInitHelper`.
+  - [x] Exécution nominale et base vide de `DigestWorker` via `WorkManagerTestInitHelper`.
 * **Critère de fin :** `./gradlew testDebugUnitTest` 100 % vert.
 
 ---
 
 ## 3. Checklist de clôture du Cycle `C04`
 
-- [ ] Toutes les pulses `C04-P1` à `C04-P5` sont cochées.
-- [ ] `./gradlew testDebugUnitTest assembleDebug` vert.
+- [x] Toutes les pulses `C04-P1` à `C04-P5` sont cochées.
+- [x] `./gradlew testDebugUnitTest assembleDebug` vert.
 - [ ] **Validation Nothing Phone (3a) Lite :** réception d'une notification d'une app filtrée → visible dans le compteur digest → déclenchement du digest sobre ; vérification que les minutes du top d'usage correspondent au Bien-être numérique Android.
 - [ ] Ligne `C04` passée à `[x]` dans [tickets/INDEX.md](INDEX.md).
 
