@@ -38,6 +38,8 @@ import androidx.core.content.ContextCompat
 import dev.cairn.agent.Checks
 import dev.cairn.agent.domains.agenda.PendingActionsCard
 import dev.cairn.agent.domains.capture.CaptureScreen
+import dev.cairn.agent.domains.focus.FocusDashboardCard
+import dev.cairn.agent.domains.focus.FocusSettingsScreen
 import dev.cairn.agent.shared.db.PendingActionStatus
 import kotlinx.coroutines.launch
 
@@ -84,6 +86,21 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {
                 tab == Tab.TODAY -> TabScreen("Cairn") {
+                    FocusDashboardCard(
+                        database = app.database,
+                        onReadDigestNow = {
+                            scope.launch {
+                                val workManager = androidx.work.WorkManager.getInstance(ctx)
+                                workManager.enqueueUniqueWork(
+                                    dev.cairn.agent.domains.focus.DigestWorker.WORK_NAME,
+                                    androidx.work.ExistingWorkPolicy.REPLACE,
+                                    androidx.work.OneTimeWorkRequestBuilder<
+                                        dev.cairn.agent.domains.focus.DigestWorker
+                                        >().build(),
+                                )
+                            }
+                        },
+                    )
                     PendingActionsCard(
                         database = app.database,
                         onValidateCalendar = { action, draft ->
@@ -122,6 +139,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
                     key(refresh) { DiagnosticScreen(onChanged) }
                 }
                 else -> TabScreen("Réglages") {
+                    FocusSettingsScreen()
                     ListItem(
                         headlineContent = { Text("Diagnostic système") },
                         supportingContent = { Text("Permissions, alarme, vault, notifications, temps d'écran") },
