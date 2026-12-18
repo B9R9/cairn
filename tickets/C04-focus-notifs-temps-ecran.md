@@ -35,27 +35,27 @@
 
 ---
 
-### `[ ]` `C04-P2` — Filtrage `CairnNotifListener` & `DigestWorker` *(Vague 2 · `depends_on: C04-P1`)*
+### `[x]` `C04-P2` — Filtrage `CairnNotifListener` & `DigestWorker` *(Vague 2 · `depends_on: C04-P1`)*
 
 * **Friction :** 🟠 4/5 · **Estimation agent IA :** ~50 min · *NotificationListenerService : flags et cas réels difficiles à simuler*
 * **Modèle assigné :** 🔷 agy · Hydrogen high (`agy_code_hydrogen`) · *secours :* 🟣 claude · Sonnet 5.5 (`claude_code_task`)
 * **Package cible :** `app/src/main/java/dev/cairn/agent/domains/focus/` (`FilterNotification.kt`, `DigestWorker.kt`)
 * **Tâches :**
-  - [ ] Étendre `CairnNotifListener` : ignorer systématiquement `dev.cairn.agent` (anti-boucle), les notifications `FLAG_ONGOING_EVENT`, `FLAG_GROUP_SUMMARY` et les appels/alarmes urgentes.
-  - [ ] Enregistrer dans `queued_notifications` les notifications des applications sélectionnées pour le mode Digest (avec déduplication fenêtre courte).
-  - [ ] Planifier `DigestWorker` (`WorkManager`) aux heures configurées pour publier un résumé sobre et marquer les entrées `digested = true`.
+  - [x] Étendre `CairnNotifListener` : ignorer systématiquement `dev.cairn.agent` (anti-boucle), les notifications `FLAG_ONGOING_EVENT`, `FLAG_GROUP_SUMMARY` et les appels/alarmes urgentes.
+  - [x] Enregistrer dans `queued_notifications` les notifications des applications sélectionnées pour le mode Digest (avec déduplication fenêtre courte).
+  - [x] Planifier `DigestWorker` (`WorkManager`) aux heures configurées pour publier un résumé sobre et marquer les entrées `digested = true`.
 * **Critère de fin :** Les notifications non urgentes sont stockées en base et regroupées à l'heure du digest.
 
 ---
 
-### `[ ]` `C04-P3` — `ScreenTimeWorker` & Challenge Temps d'Écran *(Vague 2 · `depends_on: C04-P1`)*
+### `[x]` `C04-P3` — `ScreenTimeWorker` & Challenge Temps d'Écran *(Vague 2 · `depends_on: C04-P1`)*
 
 * **Friction :** 🟡 3/5 · **Estimation agent IA :** ~40 min · *UsageStatsManager peu testable hors appareil*
 * **Modèle assigné :** 🔷 agy · Hydrogen medium (`agy_code_hydrogen`) · *secours :* 🟣 claude · Sonnet 5.5 (`claude_code_task`)
 * **Package cible :** `app/src/main/java/dev/cairn/agent/domains/focus/` (`CollectScreenUsage.kt`, `ScreenTimeWorker.kt`)
 * **Tâches :**
-  - [ ] Interroger `UsageStatsManager` sur la journée locale courante (`00:00` → maintenant) et mettre à jour `screen_usage_logs`.
-  - [ ] Comparer `minutes_used` aux seuils définis par application ; en cas de franchissement non encore notifié, émettre un message factuel non culpabilisant (ex. `45 min sur YouTube aujourd'hui (seuil : 30 min).`) et incrémenter `challenge_triggered_count`.
+  - [x] Interroger `UsageStatsManager` sur la journée locale courante (`00:00` → maintenant) et mettre à jour `screen_usage_logs`.
+  - [x] Comparer `minutes_used` aux seuils définis par application ; en cas de franchissement non encore notifié, émettre un message factuel non culpabilisant (ex. `45 min sur YouTube aujourd'hui (seuil : 30 min).`) et incrémenter `challenge_triggered_count`.
 * **Critère de fin :** Détection fiable des dépassements sans notifications répétitives.
 
 ---
