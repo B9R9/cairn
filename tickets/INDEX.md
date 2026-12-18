@@ -65,7 +65,7 @@ Chaque pulse a un **modèle principal** et un **modèle de secours** (voir la li
 | Ordre | Cycle | Apport | Estimation agent IA | Friction moy. |
 | :---: | :---: | :--- | :---: | :---: |
 | 1 | [`C01`](C01-socle-room-orchestrateur.md) | Socle Room, orchestrateur, tests en CI, navigation | ~2 h 25 | 2,4 |
-| 2 | [`C02`](C02-vault-obsidian-capture.md) | Capture voix/texte/presse-papiers vers Obsidian, tuile rapide, recherche | ~3 h 15 | 3,2 |
+| 2 | [`C02`](C02-vault-obsidian-capture.md) | Capture voix/texte/presse-papiers vers Obsidian, tuile rapide, recherche | ~4 h 25 | 3,2 |
 | 2 | [`C03`](C03-agenda-pending-actions.md) | Agenda en français + validation en 1 tap | ~2 h 35 | 3,0 |
 | 2 | [`C05`](C05-departs-vocaux-tts.md) | Départs vocaux `T-60` / `T-30` / `T-10` + checklist | ~3 h 20 | 3,0 |
 | 3 | [`C04`](C04-focus-notifs-temps-ecran.md) | Digest de notifications + challenge temps d'écran (requiert `C02`) | ~3 h 05 | 2,8 |
@@ -107,7 +107,7 @@ Ne lance un cycle que lorsque tous ses prérequis (`Prérequis`) sont `[x] DONE`
 | :---: | :---: | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `[x]` | **`C00`** | Pré-socle | *(Prototype diagnostic acquis `0.1.0-diag`)* | — | `5 / 5` | `[x]` | `[x]` Nothing Phone (3a) Lite | — | — | — |
 | `[x]` | **`C01`** | Phase 1 | [C01 — Socle Room, FTS5 & Orchestrateur](C01-socle-room-orchestrateur.md) | `C00` | `5 / 5` | `[x]` `C01-P5` | `[x]` Nothing Phone (3a) Lite | 2.4/5 (max 3) | ~2 h 25 | 3 / 1 / 1 |
-| `[?]` | **`C02`** | Phase 1 | [C02 — Vault Obsidian SAF, FTS5 & Capture](C02-vault-obsidian-capture.md) | `C01` | `5 / 5` | `[x]` `C02-P5` | `[ ]` | 3.2/5 (max 4) | ~3 h 15 | 1 / 3 / 1 |
+| `[?]` | **`C02`** | Phase 1 | [C02 — Vault Obsidian SAF, FTS5 & Capture](C02-vault-obsidian-capture.md) | `C01` | `8 / 8` | `[x]` `C02-P8` | `[ ]` | 3.2/5 (max 4) | ~4 h 25 | 1 / 3 / 1 |
 | `[ ]` | **`C03`** | Phase 1 | [C03 — Agenda Déterministe & Pending Actions](C03-agenda-pending-actions.md) | `C01` | `0 / 4` | `[ ]` `C03-P4` | `[ ]` | 3.0/5 (max 3) | ~2 h 35 | 1 / 2 / 1 |
 | `[ ]` | **`C04`** | Phase 2 | [C04 — Digest Notifications & Temps d'Écran](C04-focus-notifs-temps-ecran.md) | `C01`, `C02` | `0 / 5` | `[ ]` `C04-P5` | `[ ]` | 2.8/5 (max 4) | ~3 h 05 | 2 / 2 / 1 |
 | `[ ]` | **`C05`** | Phase 2 | [C05 — Départs Vocaux T-60/T-30/T-10 & TTS](C05-departs-vocaux-tts.md) | `C01` | `0 / 5` | `[ ]` `C05-P5` | `[ ]` | 3.0/5 (max 4) | ~3 h 20 | 2 / 1 / 2 |

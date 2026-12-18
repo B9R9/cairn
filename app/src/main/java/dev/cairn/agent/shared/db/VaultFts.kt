@@ -40,6 +40,10 @@ interface VaultFtsDao {
     @Query("SELECT rowid, * FROM vault_fts WHERE vault_fts MATCH :ftsQuery ORDER BY updated_at DESC LIMIT 50")
     suspend fun matchRaw(ftsQuery: String): List<VaultFtsEntity>
 
+    /** Notes créées par Cairn (tag `cairn`), les plus récentes d'abord, sans limite. */
+    @Query("SELECT rowid, * FROM vault_fts WHERE tags LIKE '%cairn%' ORDER BY updated_at DESC")
+    suspend fun cairnNotes(): List<VaultFtsEntity>
+
     @Query("SELECT doc_uri, updated_at FROM vault_fts")
     suspend fun indexed(): List<IndexedNote>
 

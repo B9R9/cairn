@@ -77,4 +77,14 @@ class VaultFtsDaoTest {
 
         assertTrue(uris("note").isEmpty())
     }
+
+    @Test fun `cairnNotes retourne uniquement les notes taguees cairn, les plus recentes d abord`() = runTest {
+        dao.upsert(note("cairn-1", "Note Cairn", "", updatedAt = 1_000))
+        dao.upsert(VaultFtsEntity(
+            docUri = "perso", title = "Perso", folder = "Perso", body = "", tags = "velo", updatedAt = 2_000,
+        ))
+        dao.upsert(note("cairn-2", "Note Cairn", "", updatedAt = 500))
+
+        assertEquals(listOf("cairn-1", "cairn-2"), dao.cairnNotes().map { it.docUri })
+    }
 }
