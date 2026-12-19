@@ -143,6 +143,9 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
                 }
                 else -> TabScreen("Réglages") {
                     FocusSettingsScreen()
+                    dev.cairn.agent.shared.llm.LlmSettingsScreen(
+                        lifecycle = app.llmLifecycle,
+                    )
                     ListItem(
                         headlineContent = { Text("Diagnostic système") },
                         supportingContent = { Text("Permissions, alarme, vault, notifications, temps d'écran") },

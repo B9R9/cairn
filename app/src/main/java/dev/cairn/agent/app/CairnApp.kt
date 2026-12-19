@@ -10,6 +10,9 @@ import dev.cairn.agent.domains.capture.CaptureRoute
 import dev.cairn.agent.domains.capture.IndexVaultNotes
 import dev.cairn.agent.shared.vault.SafVaultGateway
 import dev.cairn.agent.shared.db.CairnDatabase
+import dev.cairn.agent.shared.llm.LlamaCppBridge
+import dev.cairn.agent.shared.llm.LlmLifecycleController
+import dev.cairn.agent.shared.llm.LocalLlmEngine
 import dev.cairn.agent.shared.orchestrator.DeterministicRouter
 import dev.cairn.agent.shared.orchestrator.WaterfallOrchestrator
 
@@ -24,7 +27,12 @@ class CairnApp : Application() {
     val calendarWriter by lazy { AndroidCalendarWriter(this) }
     val parseFrenchEvent by lazy { ParseFrenchEvent() }
 
-    /** Chaque domaine ajoute ici sa route, par ordre de priorité. Niveaux 1 et 2 désactivés. */
+    // LLM local (Niveau 1) — stub JNI, modèle non configuré par défaut
+    val llmBridge by lazy { LlamaCppBridge() }
+    val llmLifecycle by lazy { LlmLifecycleController(this, llmBridge) }
+    val llmEngine by lazy { LocalLlmEngine(llmLifecycle) }
+
+    /** Chaque domaine ajoute ici sa route, par ordre de priorité. */
     val orchestrator by lazy {
         WaterfallOrchestrator(
             DeterministicRouter(
@@ -32,7 +40,8 @@ class CairnApp : Application() {
                     CaptureRoute(captureNote),
                     ScheduleEventRoute(parseFrenchEvent, database),
                 )
-            )
+            ),
+            llm = llmEngine, // Niveau 1 activé (stub)
         )
     }
 }
