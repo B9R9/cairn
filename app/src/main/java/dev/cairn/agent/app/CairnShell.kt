@@ -151,6 +151,9 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
                     dev.cairn.agent.shared.llm.LlmSettingsScreen(
                         lifecycle = app.llmLifecycle,
                     )
+                    dev.cairn.agent.shared.llm.LlmChatScreen(
+                        llmEngine = app.llmEngine,
+                    )
                 }
             }
         }
