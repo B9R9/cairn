@@ -84,6 +84,9 @@ class ModelDownloader(private val context: Context) {
                 sha256 = m.getString("sha256"),
                 sizeBytes = m.getLong("sizeBytes"),
                 ramEstimateBytes = m.optLong("ramEstimateBytes", 1_200L * 1024 * 1024),
+                level = m.optInt("level", 1),
+                nCtx = m.optInt("nCtx", 1024),
+                threads = m.optInt("threads", 4),
             )
         }
     }

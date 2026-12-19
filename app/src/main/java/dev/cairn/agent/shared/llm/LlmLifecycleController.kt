@@ -32,7 +32,8 @@ class LlmLifecycleController(
     private val ramMarginBytes: Long = 800L * 1024 * 1024, // 800 Mo marge sécurité
     private val estimatedModelRamBytes: Long = 1_200L * 1024 * 1024, // ~1,2 Go pour 1.7B Q4
     private val modelPathProvider: () -> String? = { "/sdcard/Download/model.gguf" },
-    private val nCtxProvider: () -> Int = { 2048 },
+    private val nCtxProvider: () -> Int = { 1024 }, // Niveau 1 : routeur rapide
+    private val threadsProvider: () -> Int = { 4 }, // Dimensity 7300 : 4× Cortex-A78
 ) : ComponentCallbacks2 {
 
     private val mutex = Mutex()
@@ -67,8 +68,9 @@ class LlmLifecycleController(
         if (!hasEnoughRam()) return false
 
         val nCtx = nCtxProvider().coerceIn(1024, 2048)
+        val threads = threadsProvider().coerceIn(1, 8)
         return try {
-            handle = bridge.loadModel(path, ctxSize = nCtx, threads = 4)
+            handle = bridge.loadModel(path, ctxSize = nCtx, threads = threads)
             currentModelPath = path
             loaded.set(true)
             true
