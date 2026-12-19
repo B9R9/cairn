@@ -132,6 +132,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
                 }
                 tab == Tab.CAPTURE -> CaptureScreen(
                     app.captureNote, app.indexVault, app.database.vaultFtsDao(), app.vault, { Checks.vaultName(ctx) }, refresh,
+                    orchestrator = app.orchestrator,
                 )
                 showDiagnostic -> {
                     androidx.activity.compose.BackHandler { showDiagnostic = false }
