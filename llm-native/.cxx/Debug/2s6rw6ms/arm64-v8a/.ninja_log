@@ -1,0 +1,3 @@
+# ninja log v5
+0	58	1797706069343602505	CMakeFiles/cairn_llm.dir/cairn_llm_jni.cpp.o	7892870c0d10e5cc
+59	99	1797706069382920521	/Users/baptiste/cairn/llm-native/build/intermediates/cxx/Debug/2s6rw6ms/obj/arm64-v8a/libcairn_llm.so	70523a6f2c3e5cbf

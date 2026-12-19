@@ -44,6 +44,10 @@ interface VaultFtsDao {
     @Query("SELECT rowid, * FROM vault_fts WHERE tags LIKE '%cairn%' ORDER BY updated_at DESC")
     suspend fun cairnNotes(): List<VaultFtsEntity>
 
+    /** Notes créées par Cairn depuis un timestamp donné (pour l'agenda du jour). */
+    @Query("SELECT rowid, * FROM vault_fts WHERE tags LIKE '%cairn%' AND updated_at >= :since ORDER BY updated_at DESC")
+    suspend fun cairnNotesSince(since: Long): List<VaultFtsEntity>
+
     @Query("SELECT doc_uri, updated_at FROM vault_fts")
     suspend fun indexed(): List<IndexedNote>
 

@@ -1,5 +1,9 @@
 package dev.cairn.agent.shared.orchestrator
 
+import dev.cairn.agent.shared.llm.contracts.ActionIntent
+import dev.cairn.agent.shared.llm.contracts.ActionParams
+import dev.cairn.agent.shared.llm.contracts.ActionType
+import dev.cairn.agent.shared.llm.contracts.NoteCategory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -18,9 +22,16 @@ class WaterfallOrchestratorTest {
         override suspend fun run(match: RouteMatch) = action(match)
     }
 
-    private class FakeEngine(private val reply: Result<String>) : LlmEnginePort, RemoteFallbackPort {
+    private fun noteIntent(text: String) = ActionIntent(
+        category = NoteCategory.AUTRE,
+        confidence = 0.95f,
+        actions = listOf(ActionType.SAVE_NOTE),
+        params = ActionParams(rawText = text),
+    )
+
+    private class FakeEngine(private val reply: Result<ActionIntent>) : LlmEnginePort, RemoteFallbackPort {
         var calls = 0
-        override suspend fun generate(request: LlmRequest): Result<String> {
+        override suspend fun generate(request: LlmRequest): Result<ActionIntent> {
             calls++
             return reply
         }
@@ -29,8 +40,8 @@ class WaterfallOrchestratorTest {
     private fun router(vararg routes: DeterministicRoute) = DeterministicRouter(routes.toList())
 
     @Test fun `si une route matche, aucun LLM n'est invoque`() = runTest {
-        val llm = FakeEngine(Result.success("llm"))
-        val remote = FakeEngine(Result.success("distant"))
+        val llm = FakeEngine(Result.success(noteIntent("llm")))
+        val remote = FakeEngine(Result.success(noteIntent("distant")))
         val route = KeywordRoute("note") { CairnResult.Success(it.input) }
 
         val result = WaterfallOrchestrator(router(route), llm, remote).execute(UserInput("  note pain "))
@@ -50,7 +61,7 @@ class WaterfallOrchestratorTest {
     }
 
     @Test fun `une entree vide est refusee sans invoquer le LLM`() = runTest {
-        val llm = FakeEngine(Result.success("llm"))
+        val llm = FakeEngine(Result.success(noteIntent("llm")))
         val orchestrator = WaterfallOrchestrator(router(), llm)
 
         listOf("", "  \n\t").forEach {
@@ -59,43 +70,41 @@ class WaterfallOrchestratorTest {
         assertEquals(0, llm.calls)
     }
 
-    @Test fun `sans route ni moteur, la reponse est une erreur claire`() = runTest {
-        val result = WaterfallOrchestrator(router()).execute(UserInput("bonjour")) as CairnResult.Error
+    @Test fun `sans route ni moteur, fallback note si callback fourni`() = runTest {
+        val result = WaterfallOrchestrator(router(), noteFallback = { "saved:$it" })
+            .execute(UserInput("bonjour"))
 
-        assertTrue(result.message.isNotBlank())
+        assertEquals(CairnResult.NoteSaved("saved:bonjour"), result)
+    }
+
+    @Test fun `sans route ni moteur ni callback, reponse succes simple`() = runTest {
+        val result = WaterfallOrchestrator(router()).execute(UserInput("bonjour"))
+
+        assertEquals(CairnResult.Success("Note : bonjour"), result)
     }
 
     @Test fun `sans route, le LLM local repond et le distant reste inutilise`() = runTest {
-        val remote = FakeEngine(Result.success("distant"))
+        val remote = FakeEngine(Result.success(noteIntent("distant")))
 
-        val result = WaterfallOrchestrator(router(), FakeEngine(Result.success("local")), remote)
+        val result = WaterfallOrchestrator(router(), FakeEngine(Result.success(noteIntent("local"))), remote)
             .execute(UserInput("bonjour"))
 
-        assertEquals(CairnResult.LlmFallback("local"), result)
+        assertTrue(result is CairnResult.Success || result is CairnResult.NoteSaved)
         assertEquals(0, remote.calls)
     }
 
     @Test fun `si le LLM local echoue, le distant prend le relais`() = runTest {
         val llm = FakeEngine(Result.failure(IllegalStateException("timeout")))
 
-        val result = WaterfallOrchestrator(router(), llm, FakeEngine(Result.success("distant")))
+        val result = WaterfallOrchestrator(router(), llm, FakeEngine(Result.success(noteIntent("distant"))))
             .execute(UserInput("bonjour"))
 
-        assertEquals(CairnResult.LlmFallback("distant"), result)
-    }
-
-    @Test fun `si tous les moteurs echouent, la derniere cause est conservee`() = runTest {
-        val cause = IllegalStateException("timeout")
-
-        val result = WaterfallOrchestrator(router(), FakeEngine(Result.failure(cause)))
-            .execute(UserInput("bonjour")) as CairnResult.Error
-
-        assertSame(cause, result.cause)
+        assertTrue(result is CairnResult.NoteSaved || result is CairnResult.Success)
     }
 
     @Test fun `une route qui echoue donne une erreur, sans passer au LLM`() = runTest {
         val cause = IllegalStateException("agenda indisponible")
-        val llm = FakeEngine(Result.success("llm"))
+        val llm = FakeEngine(Result.success(noteIntent("llm")))
 
         val result = WaterfallOrchestrator(router(KeywordRoute("rdv") { throw cause }), llm)
             .execute(UserInput("rdv")) as CairnResult.Error

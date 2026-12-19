@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
@@ -142,11 +144,17 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
                     key(refresh) { DiagnosticScreen(onChanged) }
                 }
                 else -> TabScreen("Réglages") {
-                    FocusSettingsScreen()
                     ListItem(
                         headlineContent = { Text("Diagnostic système") },
                         supportingContent = { Text("Permissions, alarme, vault, notifications, temps d'écran") },
                         modifier = Modifier.clickable { showDiagnostic = true },
+                    )
+                    FocusSettingsScreen()
+                    dev.cairn.agent.shared.llm.LlmSettingsScreen(
+                        lifecycle = app.llmLifecycle,
+                    )
+                    dev.cairn.agent.shared.llm.LlmChatScreen(
+                        llmEngine = app.llmEngine,
                     )
                 }
             }
@@ -156,7 +164,12 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
 
 @Composable
 private fun TabScreen(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier
+            .padding(16.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Text(title, style = MaterialTheme.typography.headlineSmall)
         content()
     }

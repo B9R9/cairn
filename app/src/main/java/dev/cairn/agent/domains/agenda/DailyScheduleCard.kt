@@ -12,8 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -21,15 +25,15 @@ import dev.cairn.agent.domains.departure.DepartureChecklists
 import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.db.PendingActionStatus
 import dev.cairn.agent.shared.db.PendingActionType
+import dev.cairn.agent.shared.db.VaultFtsEntity
 import java.text.SimpleDateFormat
-import java.time.Instant
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
 /**
- * Agenda du jour : liste tous les événements et départs du jour avec
- * lien, rappels prévus et contenu (checklist).
+ * Agenda du jour : liste les événements, départs et notes capturées du jour.
+ * Chaque entrée a son heure, titre, rappels, contenu et lien éventuel.
  */
 @Composable
 fun DailyScheduleCard(
@@ -49,6 +53,12 @@ fun DailyScheduleCard(
         .observeActive()
         .collectAsState(initial = emptyList())
 
+    var todayNotes by remember { mutableStateOf<List<VaultFtsEntity>>(emptyList()) }
+
+    LaunchedEffect(todayStart) {
+        todayNotes = database.vaultFtsDao().cairnNotesSince(todayStart)
+    }
+
     // Filtrer les actions du jour
     val todayEvents = pendingActions.filter { action ->
         if (action.type != PendingActionType.CALENDAR_EVENT) return@filter false
@@ -63,7 +73,7 @@ fun DailyScheduleCard(
     // Filtrer les départs du jour
     val todayDepartures = departurePlans.filter { it.departureTimeMillis in todayStart..todayEnd }
 
-    if (todayEvents.isEmpty() && todayDepartures.isEmpty()) return
+    if (todayEvents.isEmpty() && todayDepartures.isEmpty() && todayNotes.isEmpty()) return
 
     val timeFormat = SimpleDateFormat("HH:mm", Locale.FRENCH)
 
@@ -116,6 +126,22 @@ fun DailyScheduleCard(
                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(geoUri))) }
                     },
                 )
+            }
+
+            // Notes capturées du jour
+            if (todayNotes.isNotEmpty()) {
+                Text("Notes du jour", style = MaterialTheme.typography.labelMedium)
+                todayNotes.forEach { note ->
+                    val time = timeFormat.format(Date(note.updatedAt))
+                    ScheduleItem(
+                        time = time,
+                        title = note.title.ifBlank { "Note" },
+                        subtitle = note.folder,
+                        reminders = listOf("Note Obsidian"),
+                        content = note.body.take(150),
+                        onLink = null,
+                    )
+                }
             }
         }
     }
