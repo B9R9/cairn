@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -84,14 +82,14 @@ fun LlmChatScreen(
 
         if (messages.isNotEmpty()) {
             Text("Historique", style = MaterialTheme.typography.titleMedium)
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(messages) { msg ->
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                messages.forEach { msg ->
                     Card {
                         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("You: ${msg.prompt}", style = MaterialTheme.typography.bodySmall)
                             msg.response?.let { intent ->
                                 Text(
-                                    "LLM: ${intent.intent.name} (conf: ${"%.2f".format(intent.confidence)})",
+                                    "LLM: ${intent.category.name} → ${intent.actions.map { it.name }.joinToString(", ")} (conf: ${"%.2f".format(intent.confidence)})",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.primary,
                                 )
@@ -101,6 +99,8 @@ fun LlmChatScreen(
                                             p.title?.let { append("title=$it ") }
                                             p.datetimeIso?.let { append("datetime=$it ") }
                                             p.destination?.let { append("dest=$it ") }
+                                            p.items?.let { append("items=${it.joinToString(",")} ") }
+                                            p.tags?.let { append("tags=${it.joinToString(",")} ") }
                                             p.rawText?.let { append("raw=$it") }
                                         },
                                         style = MaterialTheme.typography.bodySmall,

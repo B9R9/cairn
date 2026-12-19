@@ -2,20 +2,22 @@ package dev.cairn.agent.shared.llm
 
 import dev.cairn.agent.shared.llm.contracts.ActionIntent
 import dev.cairn.agent.shared.llm.contracts.ActionParams
-import dev.cairn.agent.shared.llm.contracts.IntentType
+import dev.cairn.agent.shared.llm.contracts.ActionType
+import dev.cairn.agent.shared.llm.contracts.NoteCategory
 import dev.cairn.agent.shared.orchestrator.LlmEnginePort
 import dev.cairn.agent.shared.orchestrator.LlmRequest
 
 /**
  * Fake LLM engine pour les tests du cascade.
- * Retourne des ActionIntent pré-définis basés sur des patterns dans le prompt.
+ * Retourne des ActionIntent pré-définis basé sur des patterns dans le prompt.
  * Permet de tester le cascade Niveau 0 → 1 sans dépendance native.
  */
 class FakeLocalLlmEngine(
     private val responses: Map<String, ActionIntent> = defaultResponses(),
     private val defaultIntent: ActionIntent = ActionIntent(
-        intent = IntentType.CREATE_NOTE,
+        category = NoteCategory.AUTRE,
         confidence = 0.9f,
+        actions = listOf(ActionType.SAVE_NOTE),
         params = ActionParams(rawText = "fake note"),
     ),
 ) : LlmEnginePort {
@@ -32,22 +34,41 @@ class FakeLocalLlmEngine(
         /** Responses par défaut pour les tests courants. */
         fun defaultResponses(): Map<String, ActionIntent> = mapOf(
             "rdv" to ActionIntent(
-                intent = IntentType.CREATE_REMINDER,
+                category = NoteCategory.RENDEZ_VOUS,
                 confidence = 0.92f,
+                actions = listOf(ActionType.CREATE_CALENDAR_EVENT, ActionType.REMINDER_BEFORE),
                 params = ActionParams(
                     title = "Rendez-vous",
                     datetimeIso = "2026-12-20T14:30:00+01:00",
                 ),
             ),
             "porvoo" to ActionIntent(
-                intent = IntentType.OPEN_ROUTE,
+                category = NoteCategory.VOYAGE,
                 confidence = 0.88f,
-                params = ActionParams(destination = "Porvoo"),
+                actions = listOf(
+                    ActionType.FACILITATE_ROUTE,
+                    ActionType.CHECK_WEATHER,
+                    ActionType.DEPARTURE_REMINDER,
+                ),
+                params = ActionParams(
+                    destination = "Porvoo",
+                    datetimeIso = "2026-12-20T09:00:00+01:00",
+                ),
             ),
             "note" to ActionIntent(
-                intent = IntentType.CREATE_NOTE,
+                category = NoteCategory.MEMO,
                 confidence = 0.95f,
-                params = ActionParams(rawText = "note de test"),
+                actions = listOf(ActionType.SAVE_NOTE, ActionType.TAG_NOTE),
+                params = ActionParams(
+                    rawText = "note de test",
+                    tags = listOf("memo"),
+                ),
+            ),
+            "acheter" to ActionIntent(
+                category = NoteCategory.ACHAT,
+                confidence = 0.9f,
+                actions = listOf(ActionType.ADD_TO_SHOPPING_LIST),
+                params = ActionParams(items = listOf("pain", "lait")),
             ),
         )
     }

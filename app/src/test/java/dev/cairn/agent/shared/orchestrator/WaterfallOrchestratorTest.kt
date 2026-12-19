@@ -2,7 +2,8 @@ package dev.cairn.agent.shared.orchestrator
 
 import dev.cairn.agent.shared.llm.contracts.ActionIntent
 import dev.cairn.agent.shared.llm.contracts.ActionParams
-import dev.cairn.agent.shared.llm.contracts.IntentType
+import dev.cairn.agent.shared.llm.contracts.ActionType
+import dev.cairn.agent.shared.llm.contracts.NoteCategory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -22,8 +23,9 @@ class WaterfallOrchestratorTest {
     }
 
     private fun noteIntent(text: String) = ActionIntent(
-        intent = IntentType.CREATE_NOTE,
+        category = NoteCategory.AUTRE,
         confidence = 0.95f,
+        actions = listOf(ActionType.SAVE_NOTE),
         params = ActionParams(rawText = text),
     )
 
@@ -87,7 +89,6 @@ class WaterfallOrchestratorTest {
         val result = WaterfallOrchestrator(router(), FakeEngine(Result.success(noteIntent("local"))), remote)
             .execute(UserInput("bonjour"))
 
-        // CREATE_NOTE avec rawText="local" → fallback note avec "local"
         assertTrue(result is CairnResult.Success || result is CairnResult.NoteSaved)
         assertEquals(0, remote.calls)
     }

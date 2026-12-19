@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -22,12 +20,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import java.io.File
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 /**
  * Écran Réglages LLM : configuration du modèle .gguf, téléchargement,
- * et diagnostic RAM.
+ * test du modèle, et diagnostic RAM.
  */
 @Composable
 fun LlmSettingsScreen(
@@ -46,14 +44,18 @@ fun LlmSettingsScreen(
     var status by remember { mutableStateOf<String?>(null) }
     var isLoaded by remember { mutableStateOf(lifecycle.isLoaded) }
     var downloadProgress by remember { mutableStateOf<Float?>(null) }
+    var downloadingModelId by remember { mutableStateOf<String?>(null) }
     var availableModels by remember { mutableStateOf<List<ModelInfo>>(emptyList()) }
+    var installedModelIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var testing by remember { mutableStateOf(false) }
 
-    // Charge le manifest embarqué au premier affichage
+    // Charge le manifest et la liste des modèles installés
     androidx.compose.runtime.LaunchedEffect(Unit) {
         val manifestJson = loadEmbeddedManifest(context)
         if (manifestJson != null) {
             availableModels = downloader.parseManifest(manifestJson)
         }
+        installedModelIds = downloader.installedModels().map { it.nameWithoutExtension }.toSet()
     }
 
     Column(
@@ -62,10 +64,11 @@ fun LlmSettingsScreen(
     ) {
         Text("Moteur LLM local", style = MaterialTheme.typography.headlineSmall)
 
-        // Liste des modèles téléchargeables
+        // Liste des modèles
         if (availableModels.isNotEmpty()) {
-            Text("Modèles disponibles", style = MaterialTheme.typography.titleMedium)
+            Text("Modèles", style = MaterialTheme.typography.titleMedium)
             availableModels.forEach { model ->
+                val isInstalled = model.id in installedModelIds
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -78,31 +81,40 @@ fun LlmSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Button(
-                        onClick = {
-                            scope.launch {
-                                status = "Téléchargement ${model.name}…"
-                                try {
-                                    val file = downloader.downloadModel(model) { progress ->
-                                        downloadProgress = progress
+                    if (isInstalled) {
+                        Text("✓ Téléchargé", color = MaterialTheme.colorScheme.primary)
+                    } else {
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    downloadingModelId = model.id
+                                    status = "Téléchargement ${model.name}…"
+                                    try {
+                                        val file = downloader.downloadModel(model) { progress ->
+                                            downloadProgress = progress
+                                        }
+                                        modelPath = file.absolutePath
+                                        prefs.edit().putString("model_path", file.absolutePath).apply()
+                                        installedModelIds = installedModelIds + model.id
+                                        status = "Modèle téléchargé : ${file.name}"
+                                    } catch (e: Exception) {
+                                        status = "Échec : ${e.message}"
+                                    } finally {
+                                        downloadProgress = null
+                                        downloadingModelId = null
                                     }
-                                    modelPath = file.absolutePath
-                                    prefs.edit().putString("model_path", file.absolutePath).apply()
-                                    status = "Modèle téléchargé : ${file.name}"
-                                    downloadProgress = null
-                                } catch (e: Exception) {
-                                    status = "Échec : ${e.message}"
-                                    downloadProgress = null
                                 }
-                            }
-                        },
-                        enabled = downloadProgress == null,
-                    ) {
-                        Text("Télécharger")
+                            },
+                            enabled = downloadingModelId == null,
+                        ) {
+                            Text("Télécharger")
+                        }
                     }
                 }
-                downloadProgress?.let {
-                    LinearProgressIndicator(progress = { it })
+                if (downloadingModelId == model.id) {
+                    downloadProgress?.let {
+                        LinearProgressIndicator(progress = { it })
+                    }
                 }
             }
         }
@@ -134,12 +146,34 @@ fun LlmSettingsScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
-                    status = "Chargement…"
-                    status = "Test non implémenté (stub JNI)"
+                    if (testing || modelPath.isBlank()) return@Button
+                    testing = true
+                    status = "Chargement et test…"
+                    scope.launch {
+                        try {
+                            val loaded = lifecycle.ensureLoaded()
+                            if (loaded) {
+                                val response = lifecycle.generate(
+                                    systemPrompt = CairnSystemPrompt.VALUE,
+                                    userPrompt = "Réponds seulement OK",
+                                    temp = 0.1f,
+                                )
+                                status = "Test OK — réponse: $response"
+                                isLoaded = lifecycle.isLoaded
+                            } else {
+                                status = "Échec du chargement (RAM ou fichier)"
+                            }
+                        } catch (e: Exception) {
+                            status = "Erreur: ${e.message}"
+                        } finally {
+                            testing = false
+                        }
+                    }
                 },
+                enabled = !testing && modelPath.isNotBlank(),
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Tester le modèle")
+                Text(if (testing) "Test…" else "Tester le modèle")
             }
             OutlinedButton(
                 onClick = {
@@ -170,6 +204,11 @@ private fun loadEmbeddedManifest(context: android.content.Context): String? {
             .bufferedReader()
             .use { it.readText() }
     } catch (e: Exception) {
+        android.util.Log.e("CairnLlm", "Erreur chargement manifest: ${e.message}")
         null
     }
 }
+
+/** Extension pour obtenir le nom sans extension. */
+private val File.nameWithoutExtension: String
+    get() = name.substringBeforeLast(".")

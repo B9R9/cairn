@@ -24,7 +24,7 @@ class FakeLlmCascadeTest {
         assertTrue(result is CairnResult.NoteSaved || result is CairnResult.Success)
     }
 
-    @Test fun `cascade porvoo declenche OPEN_ROUTE`() = runTest {
+    @Test fun `cascade porvoo declenche actions voyage`() = runTest {
         val fakeLlm = FakeLocalLlmEngine()
         val orchestrator = WaterfallOrchestrator(
             router = router(),
@@ -35,7 +35,7 @@ class FakeLlmCascadeTest {
 
         assertTrue(result is CairnResult.Success)
         val success = result as CairnResult.Success
-        assertTrue(success.message.contains("Porvoo") || success.message.contains("Itinéraire"))
+        assertTrue(success.message.contains("Itinéraire") || success.message.contains("Porvoo"))
     }
 
     @Test fun `cascade route deterministe prioritaire sur LLM`() = runTest {
@@ -70,5 +70,19 @@ class FakeLlmCascadeTest {
         val result = orchestrator.execute(UserInput("texte quelconque"))
 
         assertEquals(CairnResult.NoteSaved("fallback:texte quelconque"), result)
+    }
+
+    @Test fun `cascade achat declenche ADD_TO_SHOPPING_LIST`() = runTest {
+        val fakeLlm = FakeLocalLlmEngine()
+        val orchestrator = WaterfallOrchestrator(
+            router = router(),
+            llm = fakeLlm,
+        )
+
+        val result = orchestrator.execute(UserInput("acheter du pain et du lait"))
+
+        assertTrue(result is CairnResult.Success)
+        val success = result as CairnResult.Success
+        assertTrue(success.message.contains("liste") || success.message.contains("pain"))
     }
 }
