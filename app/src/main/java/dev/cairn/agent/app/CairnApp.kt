@@ -48,6 +48,13 @@ class CairnApp : Application() {
                 )
             ),
             llm = llmEngine, // Niveau 1 activé (stub)
+            noteFallback = { text ->
+                // Fallback CREATE_NOTE : sauvegarde la note brute dans le vault
+                when (val result = captureNote.capture(text, dev.cairn.agent.domains.capture.CaptureSource.TEXT)) {
+                    is dev.cairn.agent.domains.capture.CaptureResult.Saved -> result.path
+                    else -> null
+                }
+            },
         )
     }
 }
