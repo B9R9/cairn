@@ -4,7 +4,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.res.Configuration
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,17 +22,18 @@ import kotlinx.coroutines.sync.withLock
  */
 class LlmLifecycleController(
     private val context: Context,
-    private val bridge: LlamaCppBridge,
-    private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default),
+    private val bridge: LlmBridge,
+    private val scope: CoroutineScope,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val unloadDelayMs: Long = 45_000L,
+    private val minFreeMemBytes: Long = 2_400L * 1024 * 1024,
+    private val modelPathProvider: () -> String? = { "/sdcard/Download/model.gguf" },
 ) : ComponentCallbacks2 {
 
     private val mutex = Mutex()
-    private val modelPath = AtomicLong(0) // 0 = non configuré, sinon hash du chemin
     private var unloadJob: Job? = null
     private val loaded = AtomicBoolean(false)
-
-    private val unloadDelayMs = 45_000L // 45 secondes
-    private val minFreeMemBytes = 2_400L * 1024 * 1024 // 2,4 Go requis
+    private var handle: Long? = null
 
     init {
         context.registerComponentCallbacks(this)
@@ -40,7 +41,7 @@ class LlmLifecycleController(
 
     /** Configure le chemin du modèle .gguf. */
     fun configureModel(path: String) {
-        modelPath.set(path.hashCode().toLong())
+        // Le path est géré par modelPathProvider ; stub de compat
     }
 
     /** Charge le modèle si pas déjà chargé. Retourne false si RAM insuffisante. */
@@ -49,11 +50,11 @@ class LlmLifecycleController(
             cancelUnloadTimer()
             return true
         }
-        val path = getModelPath() ?: return false
+        val path = modelPathProvider() ?: return false
         if (!hasEnoughRam()) return false
 
         return try {
-            bridge.loadModel(path, ctxSize = 2048, threads = 4)
+            handle = bridge.loadModel(path, ctxSize = 2048, threads = 4)
             loaded.set(true)
             true
         } catch (e: Exception) {
@@ -64,8 +65,9 @@ class LlmLifecycleController(
     /** Génère une réponse. Charge le modèle à la demande. */
     suspend fun generate(systemPrompt: String, userPrompt: String, temp: Float = 0.2f): String? {
         if (!ensureLoaded()) return null
+        val h = handle ?: return null
         return try {
-            val result = bridge.generate(systemPrompt, userPrompt, temp)
+            val result = bridge.generate(h, systemPrompt, userPrompt, temp, maxTokens = 512)
             scheduleUnload()
             result
         } catch (e: Exception) {
@@ -74,10 +76,10 @@ class LlmLifecycleController(
         }
     }
 
-    /** Programme le déchargement après 45 s d'inactivité. */
+    /** Programme le déchargement après delay d'inactivité. */
     private fun scheduleUnload() {
         cancelUnloadTimer()
-        unloadJob = scope.launch {
+        unloadJob = scope.launch(dispatcher) {
             delay(unloadDelayMs)
             if (isActive) unload()
         }
@@ -90,10 +92,11 @@ class LlmLifecycleController(
 
     /** Décharge immédiatement le modèle. */
     fun unload() {
-        scope.launch {
+        scope.launch(dispatcher) {
             mutex.withLock {
                 if (loaded.get()) {
-                    bridge.unloadModel()
+                    handle?.let { bridge.unloadModel(it) }
+                    handle = null
                     loaded.set(false)
                 }
             }
@@ -108,12 +111,6 @@ class LlmLifecycleController(
 
     override fun onConfigurationChanged(newConfig: Configuration) = Unit
     override fun onLowMemory() = unload()
-
-    private fun getModelPath(): String? {
-        // Pour l'instant, stub : retourne un chemin factice
-        // En production, lire depuis les SharedPreferences ou SAF
-        return "/sdcard/Download/model.gguf"
-    }
 
     private fun hasEnoughRam(): Boolean {
         val memInfo = android.app.ActivityManager.MemoryInfo()

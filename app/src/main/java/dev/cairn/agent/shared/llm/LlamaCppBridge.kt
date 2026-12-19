@@ -2,9 +2,9 @@ package dev.cairn.agent.shared.llm
 
 /**
  * Pont JNI vers llama.cpp (stub pour l'instant).
- * Charge un modèle .gguf, génère du texte, et libère la mémoire native.
+ * Implémente LlmBridge pour être mockable en test.
  */
-class LlamaCppBridge {
+class LlamaCppBridge : LlmBridge {
 
     companion object {
         init {
@@ -12,47 +12,29 @@ class LlamaCppBridge {
         }
     }
 
-    external fun nativeLoadModel(path: String, ctxSize: Int, threads: Int): Long
-    external fun nativeGenerate(
+    private external fun nativeLoadModel(path: String, ctxSize: Int, threads: Int): Long
+    private external fun nativeGenerate(
         handle: Long,
         systemPrompt: String,
         userPrompt: String,
         temp: Float,
         maxTokens: Int,
     ): String
-    external fun nativeAbort(handle: Long)
-    external fun nativeUnloadModel(handle: Long)
+    private external fun nativeAbort(handle: Long)
+    private external fun nativeUnloadModel(handle: Long)
 
-    private var handle: Long? = null
+    override fun loadModel(path: String, ctxSize: Int, threads: Int): Long =
+        nativeLoadModel(path, ctxSize, threads)
 
-    /** Charge le modèle .gguf. Thread-safe : un seul modèle à la fois. */
-    @Synchronized
-    fun loadModel(path: String, ctxSize: Int = 2048, threads: Int = 4): Long {
-        if (handle != null) return handle!!
-        val h = nativeLoadModel(path, ctxSize, threads)
-        handle = h
-        return h
-    }
+    override fun generate(
+        handle: Long,
+        systemPrompt: String,
+        userPrompt: String,
+        temp: Float,
+        maxTokens: Int,
+    ): String = nativeGenerate(handle, systemPrompt, userPrompt, temp, maxTokens)
 
-    /** Génère une réponse. Bloquant — à appeler depuis un dispatcher IO. */
-    @Synchronized
-    fun generate(systemPrompt: String, userPrompt: String, temp: Float = 0.2f, maxTokens: Int = 512): String {
-        val h = handle ?: throw IllegalStateException("Modèle non chargé. Appelle loadModel d'abord.")
-        return nativeGenerate(h, systemPrompt, userPrompt, temp, maxTokens)
-    }
+    override fun abort(handle: Long) = nativeAbort(handle)
 
-    /** Annule la génération en cours. */
-    @Synchronized
-    fun abort() {
-        handle?.let { nativeAbort(it) }
-    }
-
-    /** Libère la mémoire native du modèle. */
-    @Synchronized
-    fun unloadModel() {
-        handle?.let { nativeUnloadModel(it) }
-        handle = null
-    }
-
-    val isLoaded: Boolean get() = handle != null
+    override fun unloadModel(handle: Long) = nativeUnloadModel(handle)
 }

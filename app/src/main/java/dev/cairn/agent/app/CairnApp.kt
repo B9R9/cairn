@@ -29,7 +29,13 @@ class CairnApp : Application() {
 
     // LLM local (Niveau 1) — stub JNI, modèle non configuré par défaut
     val llmBridge by lazy { LlamaCppBridge() }
-    val llmLifecycle by lazy { LlmLifecycleController(this, llmBridge) }
+    val llmLifecycle by lazy {
+        LlmLifecycleController(
+            context = this,
+            bridge = llmBridge,
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default),
+        )
+    }
     val llmEngine by lazy { LocalLlmEngine(llmLifecycle) }
 
     /** Chaque domaine ajoute ici sa route, par ordre de priorité. */
