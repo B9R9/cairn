@@ -1,11 +1,11 @@
-package dev.cairn.agent.shared.llm
+package dev.cairn.agent.llm.jni
 
 /**
  * Pont JNI vers llama.cpp (stub pour l'instant).
- * Implémente LlmBridge pour être mockable en test.
+ * Réside dans le module :llm-native pour isoler le natif.
  * La library native est chargée paresseusement au premier appel.
  */
-class LlamaCppBridge : LlmBridge {
+class LlamaCppBridge {
 
     private var libraryLoaded = false
 
@@ -27,12 +27,12 @@ class LlamaCppBridge : LlmBridge {
     private external fun nativeAbort(handle: Long)
     private external fun nativeUnloadModel(handle: Long)
 
-    override fun loadModel(path: String, ctxSize: Int, threads: Int): Long {
+    fun loadModel(path: String, ctxSize: Int, threads: Int): Long {
         ensureLibraryLoaded()
         return nativeLoadModel(path, ctxSize, threads)
     }
 
-    override fun generate(
+    fun generate(
         handle: Long,
         systemPrompt: String,
         userPrompt: String,
@@ -43,12 +43,12 @@ class LlamaCppBridge : LlmBridge {
         return nativeGenerate(handle, systemPrompt, userPrompt, temp, maxTokens)
     }
 
-    override fun abort(handle: Long) {
+    fun abort(handle: Long) {
         ensureLibraryLoaded()
         nativeAbort(handle)
     }
 
-    override fun unloadModel(handle: Long) {
+    fun unloadModel(handle: Long) {
         ensureLibraryLoaded()
         nativeUnloadModel(handle)
     }

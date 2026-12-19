@@ -10,11 +10,23 @@ import dev.cairn.agent.domains.capture.CaptureRoute
 import dev.cairn.agent.domains.capture.IndexVaultNotes
 import dev.cairn.agent.shared.vault.SafVaultGateway
 import dev.cairn.agent.shared.db.CairnDatabase
-import dev.cairn.agent.shared.llm.LlamaCppBridge
+import dev.cairn.agent.shared.llm.LlmBridge
 import dev.cairn.agent.shared.llm.LlmLifecycleController
 import dev.cairn.agent.shared.llm.LocalLlmEngine
 import dev.cairn.agent.shared.orchestrator.DeterministicRouter
 import dev.cairn.agent.shared.orchestrator.WaterfallOrchestrator
+
+/** Adaptateur entre le bridge natif (:llm-native) et l'interface LlmBridge (module app). */
+private class NativeLlmBridgeAdapter(
+    private val native: dev.cairn.agent.llm.jni.LlamaCppBridge,
+) : LlmBridge {
+    override fun loadModel(path: String, ctxSize: Int, threads: Int): Long =
+        native.loadModel(path, ctxSize, threads)
+    override fun generate(handle: Long, systemPrompt: String, userPrompt: String, temp: Float, maxTokens: Int): String =
+        native.generate(handle, systemPrompt, userPrompt, temp, maxTokens)
+    override fun abort(handle: Long) = native.abort(handle)
+    override fun unloadModel(handle: Long) = native.unloadModel(handle)
+}
 
 /** Dépendances partagées de l'app, créées au premier usage. */
 class CairnApp : Application() {
@@ -27,8 +39,9 @@ class CairnApp : Application() {
     val calendarWriter by lazy { AndroidCalendarWriter(this) }
     val parseFrenchEvent by lazy { ParseFrenchEvent() }
 
-    // LLM local (Niveau 1) — stub JNI, modèle non configuré par défaut
-    val llmBridge by lazy { LlamaCppBridge() }
+    // LLM local (Niveau 1) — bridge natif dans :llm-native
+    private val nativeBridge by lazy { dev.cairn.agent.llm.jni.LlamaCppBridge() }
+    val llmBridge: LlmBridge by lazy { NativeLlmBridgeAdapter(nativeBridge) }
     val llmLifecycle by lazy {
         LlmLifecycleController(
             context = this,

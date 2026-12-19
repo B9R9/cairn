@@ -1,0 +1,38 @@
+{
+  "buildFiles": [
+    "/Users/baptiste/cairn/llm-native/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/Users/baptiste/Library/Android/sdk/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/Users/baptiste/cairn/llm-native/.cxx/Debug/2s6rw6ms/arm64-v8a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/Users/baptiste/Library/Android/sdk/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/Users/baptiste/cairn/llm-native/.cxx/Debug/2s6rw6ms/arm64-v8a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "cairn_llm::@6890427a1f51a3e7e1df": {
+      "toolchain": "toolchain",
+      "abi": "arm64-v8a",
+      "artifactName": "cairn_llm",
+      "output": "/Users/baptiste/cairn/llm-native/build/intermediates/cxx/Debug/2s6rw6ms/obj/arm64-v8a/libcairn_llm.so",
+      "runtimeFiles": []
+    }
+  },
+  "toolchains": {
+    "toolchain": {
+      "cCompilerExecutable": "/Users/baptiste/Library/Android/sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/darwin-x86_64/bin/clang.lld",
+      "cppCompilerExecutable": "/Users/baptiste/Library/Android/sdk/ndk/27.0.12077973/toolchains/llvm/prebuilt/darwin-x86_64/bin/clang++.lld"
+    }
+  },
+  "cFileExtensions": [],
+  "cppFileExtensions": [
+    "cpp"
+  ]
+}

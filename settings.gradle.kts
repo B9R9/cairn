@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Cairn"
 include(":app")
+include(":llm-native")
