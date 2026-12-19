@@ -36,9 +36,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.cairn.agent.Checks
+import dev.cairn.agent.domains.agenda.DailyScheduleCard
 import dev.cairn.agent.domains.agenda.PendingActionsCard
 import dev.cairn.agent.domains.capture.CaptureScreen
-import dev.cairn.agent.domains.departure.DepartureCard
 import dev.cairn.agent.domains.focus.FocusDashboardCard
 import dev.cairn.agent.domains.focus.FocusSettingsScreen
 import dev.cairn.agent.shared.db.PendingActionStatus
@@ -87,7 +87,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             when {
                 tab == Tab.TODAY -> TabScreen("Cairn") {
-                    DepartureCard(database = app.database)
+                    DailyScheduleCard(database = app.database)
                     FocusDashboardCard(
                         database = app.database,
                         onReadDigestNow = {
