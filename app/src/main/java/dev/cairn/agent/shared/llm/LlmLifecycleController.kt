@@ -57,7 +57,7 @@ class LlmLifecycleController(
             handle = bridge.loadModel(path, ctxSize = 2048, threads = 4)
             loaded.set(true)
             true
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             false
         }
     }
@@ -70,7 +70,7 @@ class LlmLifecycleController(
             val result = bridge.generate(h, systemPrompt, userPrompt, temp, maxTokens = 512)
             scheduleUnload()
             result
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             scheduleUnload()
             null
         }
