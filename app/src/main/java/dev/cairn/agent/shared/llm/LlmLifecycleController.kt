@@ -15,25 +15,31 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Contrôle le cycle de vie du modèle LLM local :
+ * Contrôle le cycle de vie du modèle LLM local selon la spec Cairn :
  * - Chargement paresseux au premier besoin (Mutex séquentiel)
- * - Déchargement auto après 45 s d'inactivité → 0 Mo RAM
+ * - Déchargement auto après TTL d'inactivité (défaut 180s = 3 min)
  * - Déchargement immédiat sur onTrimMemory()
+ * - Vérif RAM : availMem > estimatedRam + 800 Mo marge + !lowMemory
+ * - nCtx paramétrable 1024–2048
+ * - Un seul modèle chargé à la fois : décharge avant de charger un autre
  */
 class LlmLifecycleController(
     private val context: Context,
     private val bridge: LlmBridge,
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val unloadDelayMs: Long = 45_000L,
-    private val minFreeMemBytes: Long = 2_400L * 1024 * 1024,
+    private val unloadDelayMs: Long = 180_000L, // 3 min (spec : 2–5 min)
+    private val ramMarginBytes: Long = 800L * 1024 * 1024, // 800 Mo marge sécurité
+    private val estimatedModelRamBytes: Long = 1_200L * 1024 * 1024, // ~1,2 Go pour 1.7B Q4
     private val modelPathProvider: () -> String? = { "/sdcard/Download/model.gguf" },
+    private val nCtxProvider: () -> Int = { 2048 },
 ) : ComponentCallbacks2 {
 
     private val mutex = Mutex()
     private var unloadJob: Job? = null
     private val loaded = AtomicBoolean(false)
     private var handle: Long? = null
+    private var currentModelPath: String? = null
 
     init {
         context.registerComponentCallbacks(this)
@@ -44,17 +50,26 @@ class LlmLifecycleController(
         // Le path est géré par modelPathProvider ; stub de compat
     }
 
-    /** Charge le modèle si pas déjà chargé. Retourne false si RAM insuffisante. */
+    /** Charge le modèle si pas déjà chargé. Décharge l'ancien si chemin différent. */
     suspend fun ensureLoaded(): Boolean = mutex.withLock {
+        val path = modelPathProvider() ?: return false
+
+        // Si un modèle est déjà chargé avec un chemin différent, on le décharge
+        if (loaded.get() && currentModelPath != path) {
+            unloadInternal()
+        }
+
         if (loaded.get()) {
             cancelUnloadTimer()
             return true
         }
-        val path = modelPathProvider() ?: return false
+
         if (!hasEnoughRam()) return false
 
+        val nCtx = nCtxProvider().coerceIn(1024, 2048)
         return try {
-            handle = bridge.loadModel(path, ctxSize = 2048, threads = 4)
+            handle = bridge.loadModel(path, ctxSize = nCtx, threads = 4)
+            currentModelPath = path
             loaded.set(true)
             true
         } catch (e: Throwable) {
@@ -76,7 +91,7 @@ class LlmLifecycleController(
         }
     }
 
-    /** Programme le déchargement après delay d'inactivité. */
+    /** Programme le déchargement après TTL d'inactivité. */
     private fun scheduleUnload() {
         cancelUnloadTimer()
         unloadJob = scope.launch(dispatcher) {
@@ -93,13 +108,17 @@ class LlmLifecycleController(
     /** Décharge immédiatement le modèle. */
     fun unload() {
         scope.launch(dispatcher) {
-            mutex.withLock {
-                if (loaded.get()) {
-                    handle?.let { bridge.unloadModel(it) }
-                    handle = null
-                    loaded.set(false)
-                }
-            }
+            mutex.withLock { unloadInternal() }
+        }
+    }
+
+    /** Décharge le modèle actuel (appelé sous mutex). */
+    private fun unloadInternal() {
+        if (loaded.get()) {
+            handle?.let { bridge.unloadModel(it) }
+            handle = null
+            currentModelPath = null
+            loaded.set(false)
         }
     }
 
@@ -112,11 +131,13 @@ class LlmLifecycleController(
     override fun onConfigurationChanged(newConfig: Configuration) = Unit
     override fun onLowMemory() = unload()
 
+    /** Vérifie availMem > estimatedRam + marge ET !lowMemory. */
     private fun hasEnoughRam(): Boolean {
-        val memInfo = android.app.ActivityManager.MemoryInfo()
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val memInfo = android.app.ActivityManager.MemoryInfo()
         am.getMemoryInfo(memInfo)
-        return memInfo.availMem >= minFreeMemBytes
+        val required = estimatedModelRamBytes + ramMarginBytes
+        return memInfo.availMem >= required && !memInfo.lowMemory
     }
 
     fun destroy() {
@@ -125,4 +146,5 @@ class LlmLifecycleController(
     }
 
     val isLoaded: Boolean get() = loaded.get()
+    val currentPath: String? get() = currentModelPath
 }

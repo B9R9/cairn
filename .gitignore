@@ -7,3 +7,4 @@ local.properties
 captures/
 /.cxx/
 app/.cxx/
+app/src/main/cpp/llama.cpp/

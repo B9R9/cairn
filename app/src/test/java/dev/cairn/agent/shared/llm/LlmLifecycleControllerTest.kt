@@ -21,9 +21,11 @@ private class FakeLlmBridge : LlmBridge {
     var loadCount = 0
     var unloadCount = 0
     var generateCount = 0
+    var lastCtxSize = 0
 
     override fun loadModel(path: String, ctxSize: Int, threads: Int): Long {
         loadCount++
+        lastCtxSize = ctxSize
         return 1L
     }
 
@@ -53,21 +55,24 @@ class LlmLifecycleControllerTest {
     private fun makeController(
         bridge: FakeLlmBridge,
         scheduler: TestCoroutineScheduler,
-        unloadDelayMs: Long = 45_000L,
+        unloadDelayMs: Long = 180_000L,
+        nCtx: Int = 2048,
     ) = LlmLifecycleController(
         context = context,
         bridge = bridge,
         scope = CoroutineScope(StandardTestDispatcher(scheduler)),
         dispatcher = StandardTestDispatcher(scheduler),
         unloadDelayMs = unloadDelayMs,
-        minFreeMemBytes = 0,
+        ramMarginBytes = 0,
+        estimatedModelRamBytes = 0,
         modelPathProvider = { "/fake/model.gguf" },
+        nCtxProvider = { nCtx },
     )
 
-    @Test fun `modele charge a la demande puis decharge apres 45s`() = runTest {
+    @Test fun `modele charge a la demande puis decharge apres TTL`() = runTest {
         val scheduler = TestCoroutineScheduler()
         val bridge = FakeLlmBridge()
-        val controller = makeController(bridge, scheduler, unloadDelayMs = 45_000L)
+        val controller = makeController(bridge, scheduler, unloadDelayMs = 180_000L)
 
         assertFalse(controller.isLoaded)
         assertEquals(0, bridge.loadCount)
@@ -77,15 +82,34 @@ class LlmLifecycleControllerTest {
         assertTrue(controller.isLoaded)
         assertEquals(1, bridge.loadCount)
 
-        scheduler.advanceTimeBy(44_000L)
+        // À t=179s : toujours chargé
+        scheduler.advanceTimeBy(179_000L)
         scheduler.runCurrent()
         assertTrue(controller.isLoaded)
         assertEquals(0, bridge.unloadCount)
 
+        // À t=180s : déchargé
         scheduler.advanceTimeBy(1_000L)
         scheduler.runCurrent()
         assertFalse(controller.isLoaded)
         assertEquals(1, bridge.unloadCount)
+    }
+
+    @Test fun `nCtx est bornee entre 1024 et 2048`() = runTest {
+        val scheduler = TestCoroutineScheduler()
+        val bridge = FakeLlmBridge()
+
+        // nCtx trop petit → bornee à 1024
+        val c1 = makeController(bridge, scheduler, nCtx = 512)
+        c1.generate("sys", "user")
+        scheduler.runCurrent()
+        assertEquals(1024, bridge.lastCtxSize)
+
+        // nCtx trop grand → bornee à 2048
+        val c2 = makeController(bridge, scheduler, nCtx = 8192)
+        c2.generate("sys", "user")
+        scheduler.runCurrent()
+        assertEquals(2048, bridge.lastCtxSize)
     }
 
     @Test fun `onTrimMemory decharge immediatement`() = runTest {
