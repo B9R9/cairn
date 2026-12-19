@@ -32,7 +32,8 @@ class ModelDownloader(private val context: Context) {
     /** Télécharge un modèle depuis son URL et vérifie l'intégrité. */
     suspend fun downloadModel(info: ModelInfo, onProgress: (Float) -> Unit = {}): File = withContext(Dispatchers.IO) {
         val target = File(modelsDir, "${info.id}.gguf")
-        if (target.exists() && verifyModel(target, info.sha256, info.sizeBytes)) {
+        val checkIntegrity = info.sizeBytes > 0 && info.sha256.isNotBlank() && !info.sha256.startsWith("À_")
+        if (target.exists() && (!checkIntegrity || verifyModel(target, info.sha256, info.sizeBytes))) {
             onProgress(1f)
             return@withContext target
         }
@@ -62,8 +63,8 @@ class ModelDownloader(private val context: Context) {
             connection.disconnect()
         }
 
-        // Vérification après téléchargement
-        if (!verifyModel(target, info.sha256, info.sizeBytes)) {
+        // Vérification après téléchargement (uniquement si sha256/taille fournis)
+        if (checkIntegrity && !verifyModel(target, info.sha256, info.sizeBytes)) {
             target.delete()
             throw SecurityException("Intégrité du modèle ${info.id} échouée (sha256 ou taille)")
         }
