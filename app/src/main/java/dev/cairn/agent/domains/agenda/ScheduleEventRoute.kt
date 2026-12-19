@@ -18,7 +18,10 @@ class ScheduleEventRoute(
     private val database: CairnDatabase,
 ) : DeterministicRoute {
 
-    private val keywords = listOf("rdv", "agenda", "réunion", "evenement", "événement", "rendez-vous")
+    private val keywords = listOf(
+        "rdv", "agenda", "réunion", "evenement", "événement", "rendez-vous",
+        "départ", "depart", "partir", "départs", "departs",
+    )
 
     override fun match(input: String): RouteMatch? {
         val lower = input.lowercase()

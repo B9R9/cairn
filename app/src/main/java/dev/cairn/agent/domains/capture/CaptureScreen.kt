@@ -38,6 +38,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.shared.db.VaultFtsDao
 import dev.cairn.agent.shared.db.VaultFtsEntity
+import dev.cairn.agent.shared.orchestrator.CairnResult
+import dev.cairn.agent.shared.orchestrator.UserInput
+import dev.cairn.agent.shared.orchestrator.WaterfallOrchestrator
 import dev.cairn.agent.shared.vault.VaultGateway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -51,6 +54,7 @@ fun CaptureScreen(
     vault: VaultGateway,
     vaultName: () -> String?,
     refresh: Int,
+    orchestrator: WaterfallOrchestrator? = null,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -78,6 +82,17 @@ fun CaptureScreen(
                 savedPath = result.path
                 status = "Enregistré : ${result.path}"
                 indexVersion++
+                // Analyser le texte capturé pour détecter une action (agenda, départ…)
+                orchestrator?.let { orch ->
+                    val actionResult = orch.execute(UserInput(text))
+                    when (actionResult) {
+                        is CairnResult.PendingAction ->
+                            status = "Note enregistrée. Action détectée : ${actionResult.message}"
+                        is CairnResult.Success ->
+                            status = "Note enregistrée. ${actionResult.message}"
+                        else -> Unit // Erreur ou LLM fallback : on garde le message de capture
+                    }
+                }
             }
             is CaptureResult.Failure -> {
                 savedPath = null
