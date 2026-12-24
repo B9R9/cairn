@@ -28,7 +28,7 @@ class FocusScheduleTest {
         FocusSchedule.ensure(context)
 
         assertEquals(WorkInfo.State.ENQUEUED, work(FocusSchedule.DAILY_DIGEST).state)
-        // Sans délai initial, le premier relevé peut déjà avoir démarré.
+        // Sans délai initial, le premier relevé peut déjà être en cours.
         assertFalse(work(FocusSchedule.PERIODIC_SCREEN_TIME).state.isFinished)
     }
 
