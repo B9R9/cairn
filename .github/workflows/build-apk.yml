@@ -25,10 +25,6 @@ jobs:
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
-      - name: TEMP rendu
-        if: always()
-        run: for f in app/build/shots/*.jpg; do echo "@@FILE $f"; base64 -w 4000 "$f"; done; echo "@@FILE end"
-
       - name: Assemble debug APK
         run: ./gradlew --no-daemon assembleDebug
 
