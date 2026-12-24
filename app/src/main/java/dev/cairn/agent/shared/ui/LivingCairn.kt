@@ -69,7 +69,9 @@ fun LivingCairn(state: PresenceState, level: Float, modifier: Modifier = Modifie
 
     val off = MaterialTheme.colorScheme.surfaceVariant
     val on = MaterialTheme.colorScheme.primary
-    val bright = MaterialTheme.colorScheme.onPrimaryContainer
+    val far = MaterialTheme.colorScheme.secondary
+    val heart = MaterialTheme.colorScheme.tertiary
+    val bright = MaterialTheme.colorScheme.onSurface
     val path = remember { Path() }
     Canvas(modifier.aspectRatio(1f).semantics { contentDescription = state.description }) {
         val half = size.width / 2
@@ -78,7 +80,7 @@ fun LivingCairn(state: PresenceState, level: Float, modifier: Modifier = Modifie
         val summit = place(contourPoint(0, null, time, energy, voice))
         val glow = half * (0.34f + 0.16f * voice)
         drawCircle(
-            Brush.radialGradient(listOf(on.copy(alpha = energy * (0.35f + 0.35f * voice)), Color.Transparent), summit, glow),
+            Brush.radialGradient(listOf(heart.copy(alpha = energy * (0.35f + 0.35f * voice)), Color.Transparent), summit, glow),
             glow, summit,
         )
         for (contour in CONTOURS - 1 downTo 0) {
@@ -89,7 +91,8 @@ fun LivingCairn(state: PresenceState, level: Float, modifier: Modifier = Modifie
             }
             path.close()
             val light = contourLight(contour, time, energy, voice)
-            val color = if (light < 0.6f) lerp(off, on, light / 0.6f) else lerp(on, bright, (light - 0.6f) / 0.4f)
+            val tint = contourTint(contour, energy, heart, on, far)
+            val color = if (light < 0.6f) lerp(off, tint, light / 0.6f) else lerp(tint, bright, (light - 0.6f) / 0.8f)
             drawPath(
                 path, color.copy(alpha = 1f - 0.55f * contour / CONTOURS),
                 style = Stroke((1.4f + 1.4f * voice * light).dp.toPx(), join = StrokeJoin.Round),
@@ -128,4 +131,11 @@ internal fun contourLight(contour: Int, time: Float, energy: Float, voice: Float
     val spread = (contour + 1f) / CONTOURS
     val wave = 0.5f + 0.5f * sin(time * 5f - contour * 0.9f)
     return (0.25f + 0.55f * energy * (1 - 0.75f * spread) + 0.45f * voice * wave * (1 - 0.4f * spread)).coerceIn(0f, 1f)
+}
+
+/** Teinte d'une courbe : [heart] au sommet tant que le micro écoute, puis [near], puis [far] au bord. */
+private fun contourTint(contour: Int, energy: Float, heart: Color, near: Color, far: Color): Color {
+    val spread = contour / (CONTOURS - 1f)
+    val warmth = (1 - spread / 0.35f).coerceIn(0f, 1f) * (energy / PresenceState.LISTENING.energy).coerceIn(0f, 1f)
+    return lerp(lerp(near, far, spread), heart, warmth)
 }
