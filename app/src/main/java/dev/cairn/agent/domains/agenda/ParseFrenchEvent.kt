@@ -202,6 +202,7 @@ class ParseFrenchEvent(private val clock: Clock = Clock.systemDefaultZone()) {
         // Nettoyage du titre : supprimer les mots-outils orphelins en fin de chaîne
         title = title
             .replace(Regex("""\s+"""), " ")
+            .replace(" ,", ",")
             .replace(Regex("""^(?:à|a|de|chez|le|la|les|du|des|au|aux)\s+""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\s+(?:à|a|de|chez|le|la|les|du|des|au|aux)$""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""^[,;:\s]+|[,;:\s]+$"""), "")

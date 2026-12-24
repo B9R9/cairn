@@ -42,7 +42,12 @@ class MigrationTest {
             val tables = schema.getJSONArray("entities")
             for (i in 0 until tables.length()) {
                 val table = tables.getJSONObject(i)
-                old.execSQL(table.getString("createSql").replace("\${TABLE_NAME}", table.getString("tableName")))
+                val name = table.getString("tableName")
+                old.execSQL(table.getString("createSql").replace("\${TABLE_NAME}", name))
+                val indices = table.optJSONArray("indices") ?: continue
+                for (j in 0 until indices.length()) {
+                    old.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", name))
+                }
             }
             old.execSQL("INSERT INTO pending_actions (type, payload_json, status, created_at) VALUES ('CALENDAR_EVENT', '{}', 'PENDING', 1)")
             inserts.forEach(old::execSQL)

@@ -71,6 +71,7 @@ class ShotsTemp {
         compose.onNodeWithText("Action : Demain, 19:00").performClick()
         compose.onNodeWithText("Partager").performScrollTo().performClick(); shot("3-editor")
         compose.onNodeWithText("Enregistrer").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Réglages").fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText("Réglages") and hasClickAction()).performClick(); shot("4-settings")
         compose.onNodeWithText("Personnes et partage").performClick(); shot("5-people")
         compose.onNodeWithText("Léa").performClick(); shot("6-peer")

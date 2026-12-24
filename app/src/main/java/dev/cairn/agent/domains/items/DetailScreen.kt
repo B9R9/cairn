@@ -108,7 +108,7 @@ internal fun DetailScreen(
                     if ((entry as? FeedEntry.Own)?.awaitsMe == true) RespondButtons(actions.respond)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (entry) {
-                            is FeedEntry.Own -> if (item!!.kind == ItemKind.ACTION) {
+                            is FeedEntry.Own -> if (item!!.kind == ItemKind.ACTION && !entry.awaitsMe) {
                                 Button({ list.setDone(item, !item.done) }) { Text(if (item.done) "À refaire" else "Marquer comme fait") }
                             }
                             is FeedEntry.Proposal -> Button({ list.validate(entry) }) { Text("Ajouter à l'agenda") }
