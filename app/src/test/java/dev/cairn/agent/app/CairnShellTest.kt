@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.testing.WorkManagerTestInitHelper
 import dev.cairn.agent.domains.capture.ACTION_CAPTURE
 import dev.cairn.agent.CairnNotifListener
 import dev.cairn.agent.domains.departure.VoiceReminderReceiver
@@ -28,6 +29,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -35,7 +37,13 @@ import org.robolectric.shadows.ShadowAlarmManager
 
 @RunWith(RobolectricTestRunner::class)
 class CairnShellTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    /** Avant [compose] : l'activité planifie ses tâches dès son ouverture. */
+    @get:Rule(order = 0) val workManager = object : ExternalResource() {
+        override fun before() =
+            WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext())
+    }
+
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     private fun tab(label: String) = compose.onNode(hasText(label) and hasClickAction())
 
