@@ -44,6 +44,7 @@ class BrainstormService : Service(), ContinuousListener.Callbacks {
     override fun onListening() = session.onListening()
     override fun onPartial(text: String) = session.onPartial(text)
     override fun onSegment(text: String) = session.onSegment(text)
+    override fun onLevel(level: Float) = session.onLevel(level)
     override fun onFailed(message: String) = end(message)
     override fun onModelMissing() = end("Le français n'est pas installé pour la dictée embarquée.", modelMissing = true)
 

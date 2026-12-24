@@ -25,6 +25,8 @@ class ContinuousListener(private val context: Context, private val callbacks: Ca
         fun onListening()
         fun onPartial(text: String)
         fun onSegment(text: String)
+        /** Niveau sonore entre 0 et 1, plusieurs fois par seconde. */
+        fun onLevel(level: Float)
         fun onModelMissing()
         /** L'écoute s'est arrêtée d'elle-même. */
         fun onFailed(message: String)
@@ -176,7 +178,11 @@ class ContinuousListener(private val context: Context, private val callbacks: Ca
         }
 
         override fun onBeginningOfSpeech() = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
+
+        override fun onRmsChanged(rmsdB: Float) {
+            if (current) callbacks.onLevel(((rmsdB - QUIET_DB) / (LOUD_DB - QUIET_DB)).coerceIn(0f, 1f))
+        }
+
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEndOfSpeech() = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
@@ -225,6 +231,9 @@ private fun List<String>.french(): String? =
     find { it.equals(DEFAULT_LANGUAGE, ignoreCase = true) } ?: find { it.startsWith("fr", ignoreCase = true) }
 
 private const val DEFAULT_LANGUAGE = "fr-FR"
+/** Plage habituelle du service de Google ; Android n'en garantit aucune. */
+private const val QUIET_DB = -2f
+private const val LOUD_DB = 10f
 private const val SESSION_SILENCE = 30_000
 private const val MAX_SILENCE = 10 * 60_000L
 private const val DOWNLOAD_GRACE = 60_000L

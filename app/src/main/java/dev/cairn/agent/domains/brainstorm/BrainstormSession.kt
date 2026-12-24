@@ -50,6 +50,10 @@ class BrainstormSession(
     private val _state = MutableStateFlow(store.load() ?: BrainstormState())
     val state: StateFlow<BrainstormState> = _state.asStateFlow()
 
+    /** À part de [state] : il change plusieurs fois par seconde et ne sert qu'à l'animation. */
+    private val _level = MutableStateFlow(0f)
+    val level: StateFlow<Float> = _level.asStateFlow()
+
     private var nextId = (_state.value.ideas.maxOfOrNull { it.id } ?: 0) + 1
 
     /** Reprend la séance non enregistrée s'il y en a une. */
@@ -63,6 +67,10 @@ class BrainstormSession(
     fun onListening() = _state.update { if (it.isActive) it.copy(phase = BrainstormPhase.LISTENING) else it }
 
     fun onPartial(text: String) = _state.update { it.copy(partial = text) }
+
+    fun onLevel(level: Float) {
+        _level.value = level
+    }
 
     fun onSegment(text: String) {
         val speech = text.trim()
@@ -81,6 +89,7 @@ class BrainstormSession(
     }
 
     fun onStopped(message: String? = null, modelMissing: Boolean = false) {
+        _level.value = 0f
         // La phrase coupée par l'arrêt compte aussi.
         onSegment(_state.value.partial)
         change { it.copy(phase = BrainstormPhase.STOPPED, partial = "", message = message, modelMissing = modelMissing) }
