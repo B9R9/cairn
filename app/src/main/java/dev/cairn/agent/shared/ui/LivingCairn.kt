@@ -105,10 +105,12 @@ internal fun cairnLight(x: Float, y: Float, time: Float, energy: Float, voice: F
         val centerY = stone.y + breath - index * 0.055f * voice
         // Exposant 2,5 : un galet, plus carré qu'une ellipse.
         val distance = (abs((x - centerX) / stone.rx).pow(2.5f) + abs((y - centerY) / stone.ry).pow(2.5f)).pow(0.4f)
-        if (distance <= 1f) {
+        // Bord fondu sur un point : la pierre glisse au lieu de sauter d'une case à l'autre.
+        val edge = ((1.12f - distance) / 0.2f).coerceIn(0f, 1f)
+        if (edge > 0f) {
             val shimmer = 0.5f + 0.5f * sin(x * 7f + time * 1.7f + index * 2f) * sin(y * 9f - time * 1.1f)
-            val rim = distance.pow(5f)
-            light = maxOf(light, 0.16f + energy * (0.16f + 0.26f * shimmer + 0.30f * rim) + 0.25f * voice * shimmer)
+            val rim = distance.coerceAtMost(1f).pow(5f)
+            light = maxOf(light, edge * (0.16f + energy * (0.16f + 0.26f * shimmer + 0.30f * rim) + 0.25f * voice * shimmer))
         }
     }
     if (light == 0f && voice > 0.02f) {

@@ -72,7 +72,7 @@ class ShotsTemp {
         val state = mutableStateOf(PresenceState.LISTENING); val level = mutableStateOf(0f); val text = mutableStateOf("")
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { compose.activity.setContent { CairnTheme { VoiceContent(state.value, level.value, text.value, null, {}, {}, {}, {}) } } }
-        compose.mainClock.advanceTimeBy(2500); shot("6-listen")
+        compose.mainClock.advanceTimeBy(500); shot("6-listen"); compose.mainClock.advanceTimeBy(2500); shot("6-listen")
         compose.runOnUiThread { state.value = PresenceState.SPEAKING; level.value = 0.9f; text.value = "Penser à réserver le gîte pour le week-end gravel" }
         compose.mainClock.advanceTimeBy(1800); shot("7-speak")
         compose.runOnUiThread { state.value = PresenceState.STOPPED; level.value = 0f }
