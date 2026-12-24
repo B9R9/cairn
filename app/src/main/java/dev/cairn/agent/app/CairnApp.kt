@@ -3,6 +3,7 @@ package dev.cairn.agent.app
 import android.app.Application
 import dev.cairn.agent.Checks
 import dev.cairn.agent.domains.agenda.AndroidCalendarWriter
+import dev.cairn.agent.domains.agenda.CalendarEvents
 import dev.cairn.agent.domains.agenda.ConfirmCalendarEvent
 import dev.cairn.agent.domains.agenda.ParseFrenchEvent
 import dev.cairn.agent.domains.agenda.ScheduleEventRoute
@@ -12,6 +13,8 @@ import dev.cairn.agent.domains.capture.IndexVaultNotes
 import dev.cairn.agent.domains.departure.DepartureRoute
 import dev.cairn.agent.domains.departure.ManageDepartures
 import dev.cairn.agent.domains.departure.ParseDeparture
+import dev.cairn.agent.domains.items.ItemRepository
+import dev.cairn.agent.domains.items.SaveEntry
 import dev.cairn.agent.shared.vault.SafVaultGateway
 import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.orchestrator.DeterministicRouter
@@ -25,6 +28,9 @@ class CairnApp : Application() {
     val indexVault by lazy { IndexVaultNotes(vault, database.vaultFtsDao()) }
     val captureNote by lazy { CaptureQuickNote(vault, indexVault) }
 
+    val items by lazy { ItemRepository(database, vault, indexVault, captureNote) }
+
+    val calendarEvents by lazy { CalendarEvents(this) }
     val calendarWriter by lazy { AndroidCalendarWriter(this) }
     val confirmCalendarEvent by lazy {
         ConfirmCalendarEvent(database.pendingActionDao()) { calendarWriter.insertEvent(it) != null }
@@ -33,6 +39,8 @@ class CairnApp : Application() {
 
     val departures by lazy { ManageDepartures(this, database) }
     val parseDeparture by lazy { ParseDeparture(parseFrenchEvent) }
+
+    internal val saveEntry by lazy { SaveEntry(items, database.pendingActionDao(), departures) }
 
     /** Chaque domaine ajoute ici sa route, par ordre de priorité. Niveaux 1 et 2 désactivés. */
     val orchestrator by lazy {

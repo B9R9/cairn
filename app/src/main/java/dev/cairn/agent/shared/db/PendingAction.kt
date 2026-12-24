@@ -36,6 +36,9 @@ interface PendingActionDao {
     @Query("UPDATE pending_actions SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: PendingActionStatus)
 
+    @Query("UPDATE pending_actions SET payload_json = :payloadJson WHERE id = :id")
+    suspend fun updatePayload(id: Long, payloadJson: String)
+
     @Query("DELETE FROM pending_actions WHERE id = :id")
     suspend fun delete(id: Long)
 }

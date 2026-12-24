@@ -5,8 +5,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -30,7 +28,7 @@ class MainActivity : ComponentActivity() {
         handleAlarmExtra(intent)
         handleCaptureAction(intent)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            CairnTheme {
                 CairnShell(refresh, captureRequest) { refresh++ }
             }
         }

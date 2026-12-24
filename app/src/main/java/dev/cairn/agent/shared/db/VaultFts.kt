@@ -44,6 +44,13 @@ interface VaultFtsDao {
     @Query("SELECT rowid, * FROM vault_fts WHERE tags LIKE '%cairn%' ORDER BY updated_at DESC")
     suspend fun cairnNotes(): List<VaultFtsEntity>
 
+    /** Notes de Cairn, plus celles liées à un item dont le tag a été retiré dans Obsidian. */
+    @Query(
+        "SELECT rowid, * FROM vault_fts WHERE tags LIKE '%cairn%' " +
+            "OR doc_uri IN (SELECT doc_uri FROM items WHERE doc_uri IS NOT NULL)"
+    )
+    suspend fun trackedNotes(): List<VaultFtsEntity>
+
     @Query("SELECT doc_uri, updated_at FROM vault_fts")
     suspend fun indexed(): List<IndexedNote>
 

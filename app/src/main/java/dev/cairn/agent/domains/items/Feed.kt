@@ -1,0 +1,195 @@
+package dev.cairn.agent.domains.items
+
+import dev.cairn.agent.domains.agenda.CalendarEvent
+import dev.cairn.agent.domains.agenda.CalendarEventDraft
+import dev.cairn.agent.domains.departure.DeparturePlanEntity
+import dev.cairn.agent.shared.db.PendingActionEntity
+import dev.cairn.agent.shared.db.PendingActionType
+import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import org.json.JSONObject
+
+/** Tout ce que les écrans affichent, quelle que soit la table d'origine. */
+sealed interface FeedEntry {
+    /** Stable et unique : sert de clé de liste et d'adresse de navigation. */
+    val key: String
+    val title: String
+
+    /** Date utile : échéance, début ou heure de départ. */
+    val at: Long?
+    val hasTime: Boolean
+    val importance: Importance get() = Importance.NORMAL
+    val createdAt: Long
+
+    data class Own(val item: ItemEntity, val openActions: Int = 0) : FeedEntry {
+        override val key get() = "item:${item.id}"
+        override val title get() = item.displayTitle
+        override val at get() = item.dueAt
+        override val hasTime get() = item.dueHasTime
+        override val importance get() = item.importance
+        override val createdAt get() = item.createdAt
+    }
+
+    /** Rendez-vous préparé par Cairn, pas encore dans l'agenda. */
+    data class Proposal(val actionId: Long, val draft: CalendarEventDraft, override val createdAt: Long) : FeedEntry {
+        override val key get() = "proposal:$actionId"
+        override val title get() = draft.title
+        override val at: Long = OffsetDateTime.parse(draft.startIso).toInstant().toEpochMilli()
+        override val hasTime get() = true
+    }
+
+    data class Departure(val plan: DeparturePlanEntity) : FeedEntry {
+        override val key get() = "departure:${plan.id}"
+        override val title get() = plan.label
+        override val at get() = plan.departureTimeMillis
+        override val hasTime get() = true
+        override val createdAt get() = plan.departureTimeMillis
+    }
+
+    data class Event(val event: CalendarEvent) : FeedEntry {
+        override val key get() = "event:${event.eventId}:${event.startMillis}"
+        override val title get() = event.title
+        override val at get() = event.startMillis
+        override val hasTime get() = !event.allDay
+        override val createdAt get() = event.startMillis
+    }
+}
+
+internal fun buildFeed(
+    items: List<ItemEntity>,
+    pending: List<PendingActionEntity>,
+    departures: List<DeparturePlanEntity>,
+    events: List<CalendarEvent>,
+): List<FeedEntry> {
+    val openByParent = items.filter { it.kind == ItemKind.ACTION && !it.done }.groupingBy { it.parentId }.eachCount()
+    return items.map { FeedEntry.Own(it, openByParent[it.id] ?: 0) } +
+        pending.mapNotNull(::proposal) +
+        departures.map { FeedEntry.Departure(it) } +
+        events.map { FeedEntry.Event(it) }
+}
+
+/** Null si l'action n'est pas un rendez-vous lisible : une ligne abîmée ne doit pas bloquer l'écran. */
+private fun proposal(action: PendingActionEntity): FeedEntry.Proposal? {
+    if (action.type != PendingActionType.CALENDAR_EVENT) return null
+    return runCatching { FeedEntry.Proposal(action.id, draftFromJson(action.payloadJson), action.createdAt) }.getOrNull()
+}
+
+internal fun draftFromJson(json: String): CalendarEventDraft {
+    val payload = JSONObject(json)
+    return CalendarEventDraft(
+        title = payload.getString("title"),
+        startIso = payload.getString("startIso"),
+        durationMin = payload.getLong("durationMin"),
+        location = payload.optString("location").takeIf { it.isNotBlank() },
+    )
+}
+
+internal fun CalendarEventDraft.toJson(): String = JSONObject()
+    .put("title", title).put("startIso", startIso).put("durationMin", durationMin)
+    .apply { location?.let { put("location", it) } }
+    .toString()
+
+data class Section(val title: String, val entries: List<FeedEntry>)
+
+internal fun Long.toDay(zone: ZoneId): LocalDate = Instant.ofEpochMilli(this).atZone(zone).toLocalDate()
+
+private val FeedEntry.isDone get() = this is FeedEntry.Own && item.done
+private val FeedEntry.isNote get() = this is FeedEntry.Own && item.kind == ItemKind.NOTE
+
+private fun FeedEntry.isOn(day: LocalDate, zone: ZoneId): Boolean = when (this) {
+    is FeedEntry.Event -> day in event.firstDay..event.lastDay
+    else -> at?.toDay(zone) == day
+}
+
+/** Le plus proche d'abord ; sans date, à la fin et du plus récent au plus ancien. */
+private val byDate = compareBy<FeedEntry, Long?>(nullsLast()) { it.at }.thenByDescending { it.createdAt }
+private val byImportance = compareByDescending<FeedEntry> { it.importance }.then(byDate)
+
+/** Récap de la journée : ce qui demande une action d'abord. Chaque entrée n'apparaît qu'une fois. */
+internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId): List<Section> {
+    val rest = feed.toMutableList()
+    fun take(filter: (FeedEntry) -> Boolean): List<FeedEntry> = rest.filter(filter).also { rest.removeAll(it) }
+
+    val done = take { it.isDone }.filter { (it as FeedEntry.Own).item.updatedAt.toDay(zone) == today }
+    val toValidate = take { it is FeedEntry.Proposal }
+    val toDo = take { entry ->
+        entry is FeedEntry.Own && entry.item.kind == ItemKind.ACTION &&
+            (entry.at?.toDay(zone)?.let { it <= today } ?: (entry.importance == Importance.HIGH))
+    }
+    val schedule = take { it.isOn(today, zone) }
+    val added = take { it is FeedEntry.Own && it.createdAt.toDay(zone) == today }
+    return listOf(
+        Section("À valider", toValidate.sortedWith(byDate)),
+        Section("À faire", toDo.sortedWith(byImportance)),
+        Section("Au programme", schedule.sortedWith(byDate)),
+        Section("Ajouté aujourd'hui", added.sortedByDescending { it.createdAt }),
+        Section("Fait aujourd'hui", done.sortedByDescending { (it as FeedEntry.Own).item.updatedAt }),
+    ).filter { it.entries.isNotEmpty() }
+}
+
+enum class FeedFilter(val label: String) { ALL("Tous"), ACTIONS("Actions"), NOTES("Notes"), DATED("Rendez-vous") }
+
+enum class FeedSort(val label: String) { DATE("Date"), IMPORTANCE("Importance") }
+
+/** Notes, actions, rendez-vous à valider et départs. L'agenda du téléphone n'est montré que par jour. */
+internal fun allSections(
+    feed: List<FeedEntry>, filter: FeedFilter, sort: FeedSort, today: LocalDate, zone: ZoneId,
+): List<Section> {
+    val shown = feed.filter { entry ->
+        when (entry) {
+            is FeedEntry.Event -> false
+            is FeedEntry.Departure -> entry.at.toDay(zone) >= today && filter in setOf(FeedFilter.ALL, FeedFilter.DATED)
+            is FeedEntry.Proposal -> filter in setOf(FeedFilter.ALL, FeedFilter.DATED)
+            is FeedEntry.Own -> when (filter) {
+                FeedFilter.ALL -> true
+                FeedFilter.ACTIONS -> entry.item.kind == ItemKind.ACTION
+                FeedFilter.NOTES -> entry.item.kind == ItemKind.NOTE
+                FeedFilter.DATED -> false
+            }
+        }
+    }
+    val (done, open) = shown.partition { it.isDone }
+    val sections = when (sort) {
+        FeedSort.IMPORTANCE -> Importance.entries.reversed().map { level ->
+            Section(level.label, open.filter { it.importance == level }.sortedWith(byDate))
+        }
+        FeedSort.DATE -> {
+            fun dated(match: (LocalDate) -> Boolean) =
+                open.filter { entry -> entry.at?.toDay(zone)?.let(match) == true }.sortedWith(byDate)
+            listOf(
+                // Une note dont la date est passée n'est pas en retard : rien n'était à faire.
+                Section("En retard", dated { it < today }.filterNot { it.isNote }),
+                Section("Aujourd'hui", dated { it == today }),
+                Section("À venir", dated { it > today }),
+                Section("Sans date", open.filter { it.at == null }.sortedByDescending { it.createdAt }),
+                Section("Passé", dated { it < today }.filter { it.isNote }),
+            )
+        }
+    }
+    return (sections + Section("Terminé", done.sortedByDescending { (it as FeedEntry.Own).item.updatedAt }))
+        .filter { it.entries.isNotEmpty() }
+}
+
+/** Entrées d'un jour du calendrier. Une note sans date compte le jour où elle a été prise. */
+internal fun dayEntries(feed: List<FeedEntry>, day: LocalDate, zone: ZoneId): List<FeedEntry> =
+    feed.filter { it.isOn(day, zone) || (it.at == null && it.isNote && it.createdAt.toDay(zone) == day) }
+        .sortedWith(byDate)
+
+/** Tous les mots doivent être présents, sans tenir compte de la casse ni des accents. */
+internal fun matches(entry: FeedEntry, query: String): Boolean {
+    val text = plain(entry.title + " " + ((entry as? FeedEntry.Own)?.item?.details ?: ""))
+    return plain(query).split(' ').all { it in text }
+}
+
+private fun plain(text: String) =
+    java.text.Normalizer.normalize(text.trim().lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "").replace(Regex("\\s+"), " ")
+
+val Importance.label: String
+    get() = when (this) {
+        Importance.LOW -> "Basse"
+        Importance.NORMAL -> "Normale"
+        Importance.HIGH -> "Haute"
+    }

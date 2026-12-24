@@ -71,6 +71,32 @@ class SafVaultGateway(
         }
     }
 
+    override suspend fun write(uri: String, content: String): VaultNote {
+        val before = read(uri, Int.MAX_VALUE)
+        return onVault { tree ->
+            val doc = Uri.parse(uri)
+            try {
+                overwrite(doc, content)
+            } catch (e: Exception) {
+                // Pas de note tronquée laissée dans le vault.
+                runCatching { overwrite(doc, before) }
+                throw e
+            }
+            val rootId = DocumentsContract.getTreeDocumentId(tree)
+            val path = DocumentsContract.getDocumentId(doc).removePrefix(rootId).trimStart('/')
+            VaultNote(uri, path, lastModified = 0)
+        }
+    }
+
+    override suspend fun delete(uri: String) = onVault {
+        if (!DocumentsContract.deleteDocument(resolver, Uri.parse(uri))) throw IOException("Suppression refusée")
+    }
+
+    private fun overwrite(doc: Uri, content: String) {
+        val stream = resolver.openOutputStream(doc, "wt") ?: throw IOException("Écriture refusée")
+        stream.use { it.write(content.toByteArray()) }
+    }
+
     private suspend fun <T> onVault(block: (Uri) -> T): T = withContext(Dispatchers.IO) {
         val tree = treeUri() ?: throw VaultNotConfigured()
         if (resolver.persistedUriPermissions.none { it.uri == tree && it.isWritePermission }) {

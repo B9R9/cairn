@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import dev.cairn.agent.shared.ui.PresenceState
 
 /** Dictée en français. À utiliser sur le thread principal ; appeler [release] quand l'écran disparaît. */
 class SpeechCaptureController(
@@ -13,6 +14,9 @@ class SpeechCaptureController(
     private val onPartial: (String) -> Unit,
     private val onFinal: (String) -> Unit,
     private val onStopped: (error: String?) -> Unit,
+    private val onPresence: (PresenceState) -> Unit = {},
+    /** Niveau sonore, de 0 à 1. */
+    private val onLevel: (Float) -> Unit = {},
 ) {
     private var recognizer: SpeechRecognizer? = null
 
@@ -70,9 +74,12 @@ class SpeechCaptureController(
             )
         }
 
-        override fun onReadyForSpeech(params: Bundle?) = Unit
-        override fun onBeginningOfSpeech() = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
+        override fun onReadyForSpeech(params: Bundle?) = onPresence(PresenceState.LISTENING)
+        override fun onBeginningOfSpeech() = onPresence(PresenceState.SPEAKING)
+
+        /** Android donne environ -2 dB pour un silence et 10 dB pour une voix proche. */
+        override fun onRmsChanged(rmsdB: Float) = onLevel(((rmsdB + 2f) / 12f).coerceIn(0f, 1f))
+
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEndOfSpeech() = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
