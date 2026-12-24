@@ -212,9 +212,13 @@ private fun PeerScreen(
                     mine.response == Response.ACCEPTED -> "${peer.name} a accepté"
                     else -> "${peer.name} a refusé"
                 }
+                val others = item.people.filter { it.personId != peer.id && it.role == PersonRole.NEEDED }.mapNotNull { link ->
+                    val name = if (link.personId == ME) "toi" else people.find { it.id == link.personId }?.name
+                    name?.let { Involved(link.personId, it, link.role, link.response).label(shared = true) }
+                }
                 val moment = item.dueAt?.let { whenLabel(it, item.dueHasTime, today, zone) }
                 Text(
-                    listOfNotNull(author, moment, state).joinToString(" · "),
+                    (listOfNotNull(author, moment, state) + others).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (item.details.isNotBlank()) Text(item.details, style = MaterialTheme.typography.bodyMedium)

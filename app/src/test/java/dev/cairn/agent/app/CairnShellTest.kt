@@ -168,6 +168,10 @@ class CairnShellTest {
         compose.onNodeWithText("Répondre").performClick()
         compose.onNodeWithText("J'accepte").performClick()
         waitForText("De Léa\nTu as accepté")
+        compose.onNodeWithContentDescription("Retour").performClick()
+        openPeople()
+        compose.onNodeWithText("Léa").performClick()
+        waitForText("De Léa · Tu as accepté")
     }
 
     /** WorkManager programme aussi ses propres alarmes. */
