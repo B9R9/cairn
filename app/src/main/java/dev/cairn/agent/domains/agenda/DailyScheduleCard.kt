@@ -45,23 +45,27 @@ fun DailyScheduleCard(
         .observeByStatus(PendingActionStatus.PENDING)
         .collectAsState(initial = emptyList())
 
+    val confirmedActions by database.pendingActionDao()
+        .observeByStatus(PendingActionStatus.CONFIRMED)
+        .collectAsState(initial = emptyList())
+
     val departurePlans by database.departurePlanDao()
         .observeActive()
         .collectAsState(initial = emptyList())
 
     // Filtrer les actions du jour
-    val todayEvents = pendingActions.filter { action ->
+    val todayEvents = (pendingActions + confirmedActions).filter { action ->
         if (action.type != PendingActionType.CALENDAR_EVENT) return@filter false
         val payload = runCatching { org.json.JSONObject(action.payloadJson) }.getOrNull() ?: return@filter false
         val startIso = payload.optString("startIso")
         val startMillis = runCatching {
             java.time.OffsetDateTime.parse(startIso).toInstant().toEpochMilli()
         }.getOrNull() ?: return@filter false
-        startMillis in todayStart..todayEnd
-    }
+        startMillis in todayStart until todayEnd
+    }.sortedBy { java.time.OffsetDateTime.parse(org.json.JSONObject(it.payloadJson).optString("startIso")).toInstant() }
 
     // Filtrer les départs du jour
-    val todayDepartures = departurePlans.filter { it.departureTimeMillis in todayStart..todayEnd }
+    val todayDepartures = departurePlans.filter { it.departureTimeMillis in todayStart until todayEnd }
 
     if (todayEvents.isEmpty() && todayDepartures.isEmpty()) return
 
@@ -84,7 +88,7 @@ fun DailyScheduleCard(
                     time = time,
                     title = title,
                     subtitle = location,
-                    reminders = listOf("Validation 1-tap"),
+                    reminders = listOf(if (action.status == PendingActionStatus.PENDING) "À valider" else "Dans l'agenda"),
                     content = null,
                     onLink = location?.let { loc ->
                         {
@@ -100,7 +104,7 @@ fun DailyScheduleCard(
                 val time = timeFormat.format(Date(plan.departureTimeMillis))
                 val checklist = DepartureChecklists.fromCsv(plan.checklistCsv)
                 val reminders = listOf(
-                    "T-${plan.wakeOffsetMin} min",
+                    "Rappels : T-${plan.wakeOffsetMin} min",
                     "T-${plan.prepOffsetMin} min",
                     "T-${plan.finalOffsetMin} min",
                 )
@@ -142,7 +146,7 @@ private fun ScheduleItem(
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
-            "Rappels : ${reminders.joinToString(", ")}",
+            reminders.joinToString(", "),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.primary,
         )

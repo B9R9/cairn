@@ -30,6 +30,9 @@ interface PendingActionDao {
     @Query("SELECT * FROM pending_actions WHERE status = :status ORDER BY created_at DESC, id DESC")
     fun observeByStatus(status: PendingActionStatus): Flow<List<PendingActionEntity>>
 
+    @Query("SELECT status FROM pending_actions WHERE id = :id")
+    suspend fun statusOf(id: Long): PendingActionStatus?
+
     @Query("UPDATE pending_actions SET status = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: PendingActionStatus)
 

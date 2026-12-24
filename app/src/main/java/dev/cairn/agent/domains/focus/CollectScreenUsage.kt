@@ -25,13 +25,9 @@ object CollectScreenUsage {
         val startMillis = today.atStartOfDay(zone).toInstant().toEpochMilli()
         val endMillis = System.currentTimeMillis()
 
-        val stats = usm.queryUsageStats(
-            UsageStatsManager.INTERVAL_DAILY,
-            startMillis,
-            endMillis,
-        ) ?: return emptyList()
+        val stats = usm.queryAndAggregateUsageStats(startMillis, endMillis)
 
-        return stats
+        return stats.values
             .filter { it.totalTimeInForeground > 0 }
             .map { stat ->
                 AppUsage(
@@ -41,13 +37,5 @@ object CollectScreenUsage {
                 )
             }
             .sortedByDescending { it.minutesUsed }
-    }
-
-    /** Vérifie si la permission usage stats est accordée. */
-    fun hasUsagePermission(context: Context): Boolean {
-        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val end = System.currentTimeMillis()
-        val start = end - 1000L
-        return usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, start, end)?.isNotEmpty() == true
     }
 }

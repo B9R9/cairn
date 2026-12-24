@@ -10,16 +10,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.shared.db.CairnDatabase
-import dev.cairn.agent.shared.db.ScreenUsageLogEntity
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -34,15 +31,13 @@ fun FocusDashboardCard(
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now(ZoneId.systemDefault()).toString()
-    var usageLogs by remember { mutableStateOf<List<ScreenUsageLogEntity>>(emptyList()) }
+    val context = LocalContext.current
+    val usageLogs by remember(today) { database.screenUsageLogDao().observeByDate(today) }
+        .collectAsState(initial = emptyList())
 
     val pendingNotifications by database.queuedNotificationDao()
         .observePending()
         .collectAsState(initial = emptyList())
-
-    LaunchedEffect(today) {
-        usageLogs = database.screenUsageLogDao().byDate(today)
-    }
 
     val top3 = usageLogs.take(3)
     val pendingCount = pendingNotifications.size
@@ -60,7 +55,7 @@ fun FocusDashboardCard(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text(log.packageName, style = MaterialTheme.typography.bodyMedium)
+                        Text(appLabel(context, log.packageName), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             "${log.minutesUsed} min",
                             style = MaterialTheme.typography.bodyMedium,

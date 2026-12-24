@@ -83,7 +83,7 @@ fun CaptureScreen(
                 status = "Enregistré : ${result.path}"
                 indexVersion++
                 // Analyser le texte capturé pour détecter une action (agenda, départ…)
-                orchestrator?.let { orch ->
+                orchestrator?.takeUnless { isNoteCommand(text) }?.let { orch ->
                     val actionResult = orch.execute(UserInput(text))
                     when (actionResult) {
                         is CairnResult.PendingAction ->
