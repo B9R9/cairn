@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import dev.cairn.agent.Checks
 import dev.cairn.agent.domains.agenda.CalendarEvent
 import dev.cairn.agent.domains.agenda.CalendarEventDraft
@@ -95,7 +96,9 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
     val scope = rememberCoroutineScope()
     val zone = remember(refresh) { ZoneId.systemDefault() }
     val today = remember(refresh) { LocalDate.now(zone) }
-    fun toast(message: String) = Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
+    // Un Toast exige le thread principal, alors qu'une écriture en base peut reprendre sur un autre.
+    fun toast(message: String) =
+        ContextCompat.getMainExecutor(ctx).execute { Toast.makeText(ctx, message, Toast.LENGTH_LONG).show() }
 
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var showDiagnostic by rememberSaveable { mutableStateOf(false) }
