@@ -14,7 +14,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -43,18 +43,20 @@ internal fun IdeaRow(proposed: ProposedIdea, enabled: Boolean, onSelect: (Long, 
         idea.dueAt?.let { dueLabel(it, idea.dueHasTime) },
         "Important".takeIf { idea.important },
     ).joinToString(" · ")
-    ListItem(
-        headlineContent = { Text(idea.title) },
-        supportingContent = { Text(summary) },
-        leadingContent = {
-            Checkbox(
-                proposed.selected, { onSelect(proposed.id, it) },
-                Modifier.semantics { contentDescription = "Garder : ${idea.title}" },
-                enabled = enabled,
-            )
-        },
-        modifier = Modifier.clickable(enabled = enabled, onClickLabel = "Modifier", onClick = onOpen),
-    )
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = enabled, onClickLabel = "Modifier", onClick = onOpen).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(
+            proposed.selected, { onSelect(proposed.id, it) },
+            Modifier.semantics { contentDescription = "Garder : ${idea.title}" },
+            enabled = enabled,
+        )
+        Column {
+            Text(idea.title, style = MaterialTheme.typography.bodyLarge)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /** Plein écran, comme l'éditeur des autres entrées : le clavier laisse la place aux champs. */

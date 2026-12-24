@@ -95,7 +95,9 @@ class ExtractIdeasTest {
     }
 
     @Test fun `l'importance est repérée`() {
-        assertTrue(one("il faut absolument payer la facture").important)
+        val urgent = one("il faut absolument payer la facture")
+        assertTrue(urgent.important)
+        assertEquals("Payer la facture", urgent.title)
         assertFalse(one("il faut payer la facture").important)
     }
 

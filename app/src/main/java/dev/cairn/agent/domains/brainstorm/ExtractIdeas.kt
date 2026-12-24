@@ -87,7 +87,9 @@ class ExtractIdeas(private val clock: Clock = Clock.systemDefaultZone()) : IdeaE
         val afterCue = if (cue == null) "" else clean(part.text.drop(part.cueEnd))
         if (cue != null && afterCue.isEmpty()) return null
         val keepsCue = cue == null || !cue.strip || afterCue.lowercase(Locale.FRENCH).startsWith("qu")
-        val title = shorten(if (keepsCue) clean(part.text) else afterCue)
+        val text = if (keepsCue) clean(part.text) else afterCue
+        // L'urgence devient l'importance de l'item : inutile de la répéter en tête du titre.
+        val title = shorten(clean(text.replace(LEADING_URGENCY, "")))
         return Idea(
             kind = cue?.kind ?: ItemKind.ACTION,
             title = title,
@@ -142,6 +144,7 @@ private val SENTENCE_END = Regex("[.!?;](?=\\s|$)|[\\n…]+")
 private val DURATION = Regex("(?:pendant|dans|durant|depuis) \\d+ ?(?:h|min|jour|semaine|mois)\\p{L}*(?:\\d{2})?")
 private val PAST = Regex("(?<!\\p{L})(?:hier|derni(?:er|ère)|passée?)(?!\\p{L})")
 private val IMPORTANT = Regex("(?<!\\p{L})(?:urgent|urgente|important|importante|absolument|impérativement|en priorité)(?!\\p{L})")
+private val LEADING_URGENCY = Regex("^(?:absolument|impérativement) ", RegexOption.IGNORE_CASE)
 private val SPOKEN_HOUR = Regex("(\\d{1,2}) ?(?:heures?|h)(?: ?(\\d{2}))?(?![\\p{L}\\d])", RegexOption.IGNORE_CASE)
 private val EDGES = Regex(
     "^(?:[\\s,:-]+|(?:euh|heu|bah|ben|bon|alors|donc|voilà|du coup|en fait|et puis|et|ok|ouais|oui)(?=[\\s,]|$))+" +
