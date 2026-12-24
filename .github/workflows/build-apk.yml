@@ -22,6 +22,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Robolectric télécharge ses images Android depuis Maven Central pendant les tests, hors du cache
+      # Gradle : un refus du serveur faisait échouer la moitié des tests.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('app/build.gradle.kts', 'app/src/test/resources/robolectric.properties') }}
+          restore-keys: robolectric-
+
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
