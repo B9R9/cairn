@@ -46,6 +46,10 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // La trace complète dans le journal de la CI : le rapport HTML n'y est pas consultable.
+        unitTests.all {
+            it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
     }
 }
 
