@@ -1,19 +1,26 @@
 package dev.cairn.agent.app
 
+import android.app.AlarmManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.cairn.agent.domains.capture.ACTION_CAPTURE
 import dev.cairn.agent.CairnNotifListener
+import dev.cairn.agent.domains.departure.VoiceReminderReceiver
 import dev.cairn.agent.shared.orchestrator.CairnResult
 import dev.cairn.agent.shared.orchestrator.UserInput
 import kotlinx.coroutines.test.runTest
@@ -23,6 +30,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlarmManager
 
 @RunWith(RobolectricTestRunner::class)
 class CairnShellTest {
@@ -32,7 +41,7 @@ class CairnShellTest {
 
     @Test fun `l'app s'ouvre sur Aujourd'hui et les trois onglets repondent`() {
         tab("Aujourd'hui").assertIsSelected()
-        tab("Capture").performClick().assertIsSelected()
+        tab("Tout").performClick().assertIsSelected()
         tab("Réglages").performClick().assertIsSelected()
     }
 
@@ -48,7 +57,7 @@ class CairnShellTest {
         compose.onNodeWithText("Diagnostic système").assertIsDisplayed()
     }
 
-    @Test fun `la tuile rapide ouvre l'onglet Capture`() {
+    @Test fun `la tuile rapide ouvre une nouvelle entree`() {
         compose.runOnUiThread {
             val original = compose.activity.intent
             InstrumentationRegistry.getInstrumentation()
@@ -57,9 +66,67 @@ class CairnShellTest {
             compose.activity.intent = original
         }
 
-        tab("Capture").assertIsSelected()
-        compose.onNodeWithText("Capturer le presse-papiers").assertExists()
+        compose.onNodeWithText("Nouvelle entrée").assertIsDisplayed()
     }
+
+    private fun write(kind: String, title: String) {
+        compose.onNodeWithContentDescription("Ajouter").performClick()
+        compose.onNodeWithText("Écrire").performClick()
+        compose.onNodeWithText(kind).performClick()
+        compose.onNode(hasSetTextAction() and hasText(if (kind == "Départ") "Destination" else "Description courte"))
+            .performTextInput(title)
+    }
+
+    private fun waitForText(text: String) =
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test fun `une action s'ajoute, se modifie, se coche et se supprime`() {
+        write("Action", "Appeler Paul demain")
+        compose.onNodeWithText("Action : Demain").performClick()
+        compose.onNodeWithText("Enregistrer").performClick()
+
+        tab("Tout").performClick()
+        waitForText("Appeler Paul")
+        compose.onNodeWithText("À venir · 1").assertExists()
+
+        compose.onNodeWithText("Appeler Paul").performClick()
+        compose.onNodeWithContentDescription("Modifier").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Appeler Paul")).performTextReplacement("Appeler Marie")
+        compose.onNodeWithText("Enregistrer").performClick()
+        waitForText("Marquer comme fait")
+        compose.onNodeWithText("Appeler Marie").assertIsDisplayed()
+
+        compose.onNodeWithText("Marquer comme fait").performClick()
+        waitForText("À refaire")
+
+        compose.onNodeWithContentDescription("Supprimer").performClick()
+        compose.onNodeWithText("Supprimer").performClick()
+        waitForText("Rien ici pour l'instant.")
+    }
+
+    @Test fun `un rendez-vous sans acces a l'agenda reste a valider`() {
+        write("Note", "RDV dentiste demain à 14h30")
+        compose.onNodeWithText("Rendez-vous : Demain, 14:30").performClick()
+        compose.onNodeWithText("Enregistrer").performClick()
+
+        waitForText("À valider · 1")
+        compose.onNodeWithText("Valider").assertIsDisplayed()
+    }
+
+    @Test fun `creer un depart programme ses alarmes`() {
+        val alarms = shadowOf(compose.activity.getSystemService(AlarmManager::class.java))
+        assertTrue(alarms.scheduledAlarms.none { it.isDeparture() })
+
+        write("Départ", "Porvoo demain à 23h")
+        compose.onNodeWithText("Départ : Demain, 23:00").performClick()
+        compose.onNodeWithText("Enregistrer").performClick()
+
+        compose.waitUntil(5_000) { alarms.scheduledAlarms.count { it.isDeparture() } == 3 }
+    }
+
+    /** WorkManager programme aussi ses propres alarmes. */
+    private fun ShadowAlarmManager.ScheduledAlarm.isDeparture(): Boolean =
+        operation?.let { shadowOf(it).savedIntent.component?.className } == VoiceReminderReceiver::class.java.name
 
     @Test fun `CairnApp expose un orchestrateur utilisable`() = runTest {
         val app = ApplicationProvider.getApplicationContext<CairnApp>()

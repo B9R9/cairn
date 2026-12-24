@@ -36,6 +36,17 @@ private val MONTHS_FR = mapOf(
     "octobre" to 10, "novembre" to 11, "décembre" to 12, "decembre" to 12,
 )
 
+private val DURATION = Regex(
+    """pendant\s+(?:(\d{1,2})\s*h(?:eures?)?(?!\p{L})\s*(?:(\d{1,2})(?!\s*h|\d|:)\s*(?:min(?:utes?)?)?)?|(\d{1,3})\s*min(?:utes?)?)"""
+)
+
+/** null pour une heure impossible (« 25h »). */
+private fun timeOf(hour: String, minute: String): LocalTime? {
+    val h = hour.toInt()
+    val m = minute.ifEmpty { "0" }.toInt()
+    return if (h in 0..23 && m in 0..59) LocalTime.of(h, m) else null
+}
+
 /**
  * Parseur déterministe d'expressions temporelles françaises.
  * Pure fonction Kotlin, sans dépendance Android. Clock injectable pour les tests.
@@ -47,7 +58,7 @@ class ParseFrenchEvent(private val clock: Clock = Clock.systemDefaultZone()) {
         val text = input.trim()
         if (text.isEmpty()) return null
 
-        val lower = text.lowercase(Locale.FRENCH)
+        var lower = text.lowercase(Locale.FRENCH)
         val now = LocalDateTime.now(clock)
         val today = now.toLocalDate()
 
@@ -58,17 +69,31 @@ class ParseFrenchEvent(private val clock: Clock = Clock.systemDefaultZone()) {
         var startTime: LocalTime? = null
         var hasTemporalInfo = false
 
+        // --- Durée : "pendant 45 min", "pendant 2h", "pendant 1h30" ---
+        // Retirée du texte avant de chercher l'heure : « pendant 2h » n'est pas 02:00.
+        val durationMatch = DURATION.find(lower)
+        if (durationMatch != null) {
+            val (hours, minutesAfterHours, minutes) = durationMatch.destructured
+            val total = (hours.toLongOrNull() ?: 0) * 60 +
+                (minutesAfterHours.toLongOrNull() ?: 0) + (minutes.toLongOrNull() ?: 0)
+            if (total > 0) durationMin = total
+            hasTemporalInfo = true
+            lower = lower.replace(durationMatch.value, " ")
+            title = title.replace(durationMatch.value, " ", ignoreCase = true).trim()
+        }
+
         // --- Plage horaire : "de 14h à 15h30" (prioritaire) ---
         val rangePattern = Regex("""de\s+(\d{1,2})(?:h|:)(\d{2})?\s+(?:à|a)\s+(\d{1,2})(?:h|:)(\d{2})?""", RegexOption.IGNORE_CASE)
         val rangeMatch = rangePattern.find(lower)
-        if (rangeMatch != null) {
-            val startH = rangeMatch.groupValues[1].toInt()
-            val startM = rangeMatch.groupValues[2].ifEmpty { "0" }.toInt()
-            val endH = rangeMatch.groupValues[3].toInt()
-            val endM = rangeMatch.groupValues[4].ifEmpty { "0" }.toInt()
-            startTime = LocalTime.of(startH, startM)
-            val endTime = LocalTime.of(endH, endM)
-            durationMin = java.time.Duration.between(startTime, endTime).toMinutes()
+        val range = rangeMatch?.let {
+            val (startH, startM, endH, endM) = it.destructured
+            val from = timeOf(startH, startM)
+            val to = timeOf(endH, endM)
+            if (from != null && to != null) from to to else null
+        }
+        if (rangeMatch != null && range != null) {
+            startTime = range.first
+            durationMin = java.time.Duration.between(range.first, range.second).toMinutes()
             if (durationMin <= 0) durationMin = 60
             hasTemporalInfo = true
             title = title.replace(rangeMatch.value, "", ignoreCase = true).trim()
@@ -83,31 +108,19 @@ class ParseFrenchEvent(private val clock: Clock = Clock.systemDefaultZone()) {
             )
             for ((idx, pattern) in timePatterns.withIndex()) {
                 val match = pattern.find(lower)
-                if (match != null) {
-                    startTime = when (idx) {
-                        0 -> LocalTime.of(
-                            match.groupValues[1].toInt(),
-                            match.groupValues[2].ifEmpty { "0" }.toInt()
-                        )
-                        1 -> LocalTime.of(match.groupValues[1].toInt(), match.groupValues[2].toInt())
-                        2 -> LocalTime.of(12, 0)
-                        3 -> LocalTime.of(0, 0)
-                        else -> null
-                    }
+                val time = when {
+                    match == null -> null
+                    idx <= 1 -> timeOf(match.groupValues[1], match.groupValues[2])
+                    idx == 2 -> LocalTime.of(12, 0)
+                    else -> LocalTime.MIDNIGHT
+                }
+                if (match != null && time != null) {
+                    startTime = time
                     hasTemporalInfo = true
                     title = title.replace(match.value, "", ignoreCase = true).trim()
                     break
                 }
             }
-        }
-
-        // --- Durée : "pendant 45 min" ---
-        val durationPattern = Regex("""pendant\s+(\d+)\s*(?:min|minute)""", RegexOption.IGNORE_CASE)
-        val durationMatch = durationPattern.find(lower)
-        if (durationMatch != null) {
-            durationMin = durationMatch.groupValues[1].toLong()
-            hasTemporalInfo = true
-            title = title.replace(durationMatch.value, "", ignoreCase = true).trim()
         }
 
         // --- Date relative : aujourd'hui, demain, après-demain ---

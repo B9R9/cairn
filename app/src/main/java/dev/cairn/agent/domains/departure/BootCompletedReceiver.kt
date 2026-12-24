@@ -13,22 +13,13 @@ class BootCompletedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
 
-        val scope = CoroutineScope(Dispatchers.IO)
-        scope.launch {
-            val db = CairnDatabase.get(context)
-            val dao = db.departurePlanDao()
-            val scheduler = DepartureAlarmScheduler(context)
-
-            val now = System.currentTimeMillis()
-            val activePlans = dao.active()
-            for (plan in activePlans) {
-                if (plan.departureTimeMillis > now) {
-                    scheduler.schedule(plan)
-                } else {
-                    // Départ expiré pendant l'extinction : on le désactive
-                    dao.setActive(plan.id, false)
-                    scheduler.cancel(plan)
-                }
+        val app = context.applicationContext
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                ManageDepartures(app, CairnDatabase.get(app)).restoreAfterBoot()
+            } finally {
+                pending.finish()
             }
         }
     }

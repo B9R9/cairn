@@ -16,14 +16,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,6 +61,11 @@ fun BrainstormScreen(session: BrainstormSession, items: ItemRepository, onClose:
     }
 
     BackHandler(onBack = onClose)
+    if (state.isActive) {
+        val level by session.level.collectAsState()
+        ListeningContent(state, level, onStop = { BrainstormService.stop(ctx) }, onClose = onClose)
+        return
+    }
     BrainstormContent(
         state = state,
         notice = if (micRefused) "Autorisation du micro refusée." else downloadMessage,
@@ -75,7 +81,6 @@ fun BrainstormScreen(session: BrainstormSession, items: ItemRepository, onClose:
                 BrainstormService.start(ctx)
             }
         },
-        onStop = { BrainstormService.stop(ctx) },
         onOpenAppSettings = if (!micRefused) null else {
             {
                 ctx.startActivity(
@@ -103,7 +108,6 @@ internal fun BrainstormContent(
     state: BrainstormState,
     notice: String?,
     onStart: () -> Unit,
-    onStop: () -> Unit,
     onOpenAppSettings: (() -> Unit)?,
     onDownloadModel: () -> Unit,
     onSelect: (Long, Boolean) -> Unit,
@@ -118,53 +122,55 @@ internal fun BrainstormContent(
     var confirmDiscard by remember { mutableStateOf(false) }
     val stopped = state.phase == BrainstormPhase.STOPPED
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Brainstorming", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClose) { Text("Fermer") }
-            }
-        }
-        item { if (state.isActive) ListeningCard(state, onStop) else StartCard(state, onStart) }
-        (notice ?: state.message)?.let { message ->
-            item { Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
-        }
-        onOpenAppSettings?.let { open -> item { OutlinedButton(open) { Text("Ouvrir les autorisations") } } }
-        if (state.modelMissing && stopped) {
-            item { OutlinedButton(onDownloadModel) { Text("Installer le français") } }
-        }
-
-        if (state.ideas.isNotEmpty()) {
-            item { Text("Items proposés (${state.ideas.size})", style = MaterialTheme.typography.titleMedium) }
-            items(state.ideas, key = { "idea-${it.id}" }) { proposed ->
-                IdeaRow(proposed, enabled = state.phase != BrainstormPhase.SAVING, onSelect) { editing = proposed }
-            }
-        } else if (state.hasContent) {
-            item { Text("Aucune idée repérée pour l'instant.") }
-        }
-
-        if (state.others.isNotEmpty()) {
+    Surface(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.safeDrawingPadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             item {
-                Column {
-                    Text("Autres phrases", style = MaterialTheme.typography.titleMedium)
-                    Text("Elles ne seront pas gardées, sauf si tu en fais une note.", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            items(state.others) { sentence ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(sentence, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton({ onPromote(sentence) }, enabled = state.phase != BrainstormPhase.SAVING) { Text("En faire une note") }
+                    Text("Brainstorming", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClose) { Text("Fermer") }
                 }
             }
-        }
+            item { StartCard(state, onStart) }
+            (notice ?: state.message)?.let { message ->
+                item { Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            }
+            onOpenAppSettings?.let { open -> item { OutlinedButton(open) { Text("Ouvrir les autorisations") } } }
+            if (state.modelMissing && stopped) {
+                item { OutlinedButton(onDownloadModel) { Text("Installer le français") } }
+            }
 
-        if (stopped && state.hasContent) {
-            item {
-                SaveSection(state, onKeepTranscript, onSave) { confirmDiscard = true }
+            if (state.ideas.isNotEmpty()) {
+                item { Text("Items proposés (${state.ideas.size})", style = MaterialTheme.typography.titleMedium) }
+                items(state.ideas, key = { "idea-${it.id}" }) { proposed ->
+                    IdeaRow(proposed, enabled = state.phase != BrainstormPhase.SAVING, onSelect) { editing = proposed }
+                }
+            } else if (state.hasContent) {
+                item { Text("Aucune idée repérée pour l'instant.") }
+            }
+
+            if (state.others.isNotEmpty()) {
+                item {
+                    Column {
+                        Text("Autres phrases", style = MaterialTheme.typography.titleMedium)
+                        Text("Elles ne seront pas gardées, sauf si tu en fais une note.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                items(state.others) { sentence ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(sentence, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        TextButton({ onPromote(sentence) }, enabled = state.phase != BrainstormPhase.SAVING) { Text("En faire une note") }
+                    }
+                }
+            }
+
+            if (stopped && state.hasContent) {
+                item {
+                    SaveSection(state, onKeepTranscript, onSave) { confirmDiscard = true }
+                }
             }
         }
     }
@@ -199,26 +205,6 @@ private fun StartCard(state: BrainstormState, onStart: () -> Unit) {
             Button(onStart, enabled = state.phase == BrainstormPhase.STOPPED) {
                 Text(if (state.hasContent) "Reprendre l'écoute" else "Commencer l'écoute")
             }
-        }
-    }
-}
-
-@Composable
-private fun ListeningCard(state: BrainstormState, onStop: () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer,
-            contentColor = MaterialTheme.colorScheme.onErrorContainer,
-        ),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                if (state.phase == BrainstormPhase.STARTING) "Préparation du micro…" else "● Micro ouvert",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(state.partial.ifEmpty { "L'écoute continue écran éteint, jusqu'à ce que tu l'arrêtes." })
-            Button(onStop) { Text("Arrêter l'écoute") }
         }
     }
 }

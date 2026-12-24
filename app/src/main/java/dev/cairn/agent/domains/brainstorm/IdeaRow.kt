@@ -22,10 +22,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.domains.items.ItemKind
-import java.time.Instant
+import dev.cairn.agent.domains.items.whenLabel
+import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Un tap sur la ligne ouvre la modification ; la case décide si l'item sera créé. */
 @Composable
@@ -85,7 +84,4 @@ internal fun EditIdeaDialog(idea: Idea, onDismiss: () -> Unit, onConfirm: (Idea)
 }
 
 private fun dueLabel(millis: Long, hasTime: Boolean): String =
-    (if (hasTime) DAY_TIME else DAY).format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
-
-private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)
-private val DAY_TIME = DateTimeFormatter.ofPattern("EEE d MMM 'à' HH'h'mm", Locale.FRENCH)
+    ZoneId.systemDefault().let { zone -> whenLabel(millis, hasTime, LocalDate.now(zone), zone) }

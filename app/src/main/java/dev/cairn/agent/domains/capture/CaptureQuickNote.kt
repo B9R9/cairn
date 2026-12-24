@@ -96,6 +96,9 @@ class CaptureRoute(private val capture: CaptureQuickNote) : DeterministicRoute {
         }
 }
 
+/** « note : … » demande seulement une note : l'analyser l'enregistrerait une seconde fois via [CaptureRoute]. */
+fun isNoteCommand(text: String): Boolean = COMMAND.matches(text.trim())
+
 /** Texte du presse-papiers, ou null s'il est vide ou non textuel (image, fichier). App au premier plan requise. */
 fun clipboardText(context: Context): String? =
     context.getSystemService(ClipboardManager::class.java)

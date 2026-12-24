@@ -101,8 +101,8 @@ class ExtractIdeas(private val clock: Clock = Clock.systemDefaultZone()) : IdeaE
     private fun findDue(text: String): Due? {
         val lower = text.lowercase(Locale.FRENCH)
         if (PAST.containsMatchIn(lower)) return null
-        // Le parseur prendrait « pendant 2h » pour une heure, et rejette « 25h » par une exception.
-        val draft = runCatching { parser.parse(lower.replace(DURATION, " ")) }.getOrNull() ?: return null
+        // « dans 2h » et « depuis 2h » ne sont pas des heures, contrairement à ce que lirait le parseur.
+        val draft = parser.parse(lower.replace(DURATION, " ")) ?: return null
         val hasTime = draft.confidence == Confidence.FULL
         var start = OffsetDateTime.parse(draft.startIso).atZoneSameInstant(clock.zone)
         val today = LocalDate.now(clock)

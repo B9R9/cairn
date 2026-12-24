@@ -1,0 +1,158 @@
+package dev.cairn.agent.domains.items
+
+import androidx.compose.runtime.saveable.listSaver
+import dev.cairn.agent.domains.agenda.CalendarEventDraft
+import dev.cairn.agent.domains.agenda.Confidence
+import dev.cairn.agent.domains.departure.DepartureChecklists
+import dev.cairn.agent.domains.departure.DepartureContext
+import dev.cairn.agent.domains.departure.DeparturePlanEntity
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+internal enum class EntryKind(val label: String) {
+    NOTE("Note"), ACTION("Action"), EVENT("Rendez-vous"), DEPARTURE("Départ")
+}
+
+/** Contenu du formulaire d'ajout et de modification, commun à tous les types. */
+internal data class EntryForm(
+    val kind: EntryKind = EntryKind.NOTE,
+    val title: String = "",
+    val details: String = "",
+    val importance: Importance = Importance.NORMAL,
+    val date: LocalDate? = null,
+    val time: LocalTime? = null,
+    val durationMin: Long = 60,
+    val location: String = "",
+    val context: DepartureContext = DepartureContext.GENERAL,
+    /** Un élément par ligne. */
+    val checklist: String = DepartureChecklists.defaults(DepartureContext.GENERAL).joinToString("\n"),
+    val source: ItemSource = ItemSource.MANUAL,
+) {
+    fun millis(zone: ZoneId): Long? =
+        date?.atTime(time ?: LocalTime.MIDNIGHT)?.atZone(zone)?.toInstant()?.toEpochMilli()
+
+    /** Ce qui empêche d'enregistrer, ou null. */
+    fun problem(now: Long, zone: ZoneId): String? = when {
+        title.isBlank() -> "Écris une description courte."
+        kind == EntryKind.NOTE || kind == EntryKind.ACTION -> null
+        date == null || time == null -> "Choisis une date et une heure."
+        kind == EntryKind.DEPARTURE && millis(zone)!! <= now -> "Cette heure de départ est déjà passée."
+        else -> null
+    }
+
+    /** Changer de contexte remplace la checklist, sauf si elle a été personnalisée. */
+    fun withContext(next: DepartureContext): EntryForm {
+        val untouched = checklist == DepartureChecklists.defaults(context).joinToString("\n")
+        return copy(
+            context = next,
+            checklist = if (untouched) DepartureChecklists.defaults(next).joinToString("\n") else checklist,
+        )
+    }
+
+    /** Applique la date reconnue dans le titre. Une note avec date et heure devient un rendez-vous. */
+    fun withDetected(draft: CalendarEventDraft, zone: ZoneId): EntryForm {
+        val start = OffsetDateTime.parse(draft.startIso).atZoneSameInstant(zone)
+        val hasTime = draft.confidence == Confidence.FULL
+        return copy(
+            kind = if (kind == EntryKind.NOTE && hasTime) EntryKind.EVENT else kind,
+            title = draft.title.capitalized(),
+            date = start.toLocalDate(),
+            time = if (hasTime) start.toLocalTime() else null,
+            durationMin = draft.durationMin,
+            location = draft.location ?: location,
+        )
+    }
+
+    /** Texte dicté ou collé : il remplit le titre s'il est vide, sinon il s'ajoute aux détails. */
+    fun withText(text: String, from: ItemSource): EntryForm {
+        if (title.isNotBlank()) return copy(details = listOf(details, text.trim()).filter { it.isNotBlank() }.joinToString("\n"))
+        val (first, rest) = splitNoteText(text)
+        return copy(title = first, details = listOf(rest, details).filter { it.isNotBlank() }.joinToString("\n"), source = from)
+    }
+
+    fun newItem(parentId: Long?, zone: ZoneId) = NewItem(
+        kind = if (kind == EntryKind.NOTE) ItemKind.NOTE else ItemKind.ACTION,
+        title = title, details = details, importance = importance,
+        dueAt = millis(zone), dueHasTime = time != null, parentId = parentId, source = source,
+    )
+
+    fun applyTo(item: ItemEntity, zone: ZoneId) = item.copy(
+        title = title.trim(), details = details.trim(), importance = importance,
+        dueAt = millis(zone), dueHasTime = date != null && time != null,
+    )
+
+    fun draft(zone: ZoneId) = CalendarEventDraft(
+        title = title.trim(),
+        startIso = date!!.atTime(time!!).atZone(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+        durationMin = durationMin,
+        location = location.trim().ifEmpty { null },
+    )
+
+    /** [before] : départ modifié, dont les éléments déjà cochés le restent. */
+    fun plan(before: DeparturePlanEntity?, zone: ZoneId): DeparturePlanEntity {
+        val checked = before?.let { plan -> DepartureChecklists.items(plan.checklistCsv).filter { it.checked } }.orEmpty()
+        // La virgule sépare les éléments en base.
+        val labels = checklist.lines().map { it.replace(',', ' ').trim() }.filter { it.isNotEmpty() }
+        val csv = checked.fold(DepartureChecklists.toCsv(labels)) { csv, item ->
+            DepartureChecklists.setChecked(csv, item.label, true)
+        }
+        val base = before ?: DeparturePlanEntity(label = "", contextType = context, departureTimeMillis = 0, checklistCsv = "")
+        return base.copy(
+            label = title.trim(), contextType = context, departureTimeMillis = millis(zone)!!, checklistCsv = csv,
+        )
+    }
+
+    companion object {
+        /** Null pour un événement de l'agenda : il se modifie dans l'app d'agenda. */
+        fun of(entry: FeedEntry, zone: ZoneId): EntryForm? {
+            val at = entry.at?.let { Instant.ofEpochMilli(it).atZone(zone) }
+            val date = at?.toLocalDate()
+            val time = at?.toLocalTime()?.takeIf { entry.hasTime }
+            return when (entry) {
+                is FeedEntry.Own -> EntryForm(
+                    kind = if (entry.item.kind == ItemKind.NOTE) EntryKind.NOTE else EntryKind.ACTION,
+                    title = entry.item.title, details = entry.item.details, importance = entry.item.importance,
+                    date = date, time = time, source = entry.item.source,
+                )
+                is FeedEntry.Proposal -> EntryForm(
+                    kind = EntryKind.EVENT, title = entry.draft.title, date = date, time = time,
+                    durationMin = entry.draft.durationMin, location = entry.draft.location.orEmpty(),
+                )
+                is FeedEntry.Departure -> EntryForm(
+                    kind = EntryKind.DEPARTURE, title = entry.plan.label, date = date, time = time,
+                    context = entry.plan.contextType,
+                    checklist = DepartureChecklists.fromCsv(entry.plan.checklistCsv).joinToString("\n"),
+                )
+                is FeedEntry.Event -> null
+            }
+        }
+
+        val Saver = listSaver<EntryForm, String>(
+            save = {
+                listOf(
+                    it.kind.name, it.title, it.details, it.importance.name, it.date?.toString().orEmpty(),
+                    it.time?.toString().orEmpty(), "${it.durationMin}", it.location, it.context.name, it.checklist, it.source.name,
+                )
+            },
+            restore = {
+                EntryForm(
+                    EntryKind.valueOf(it[0]), it[1], it[2], Importance.valueOf(it[3]),
+                    it[4].ifEmpty { null }?.let(LocalDate::parse), it[5].ifEmpty { null }?.let(LocalTime::parse),
+                    it[6].toLong(), it[7], DepartureContext.valueOf(it[8]), it[9], ItemSource.valueOf(it[10]),
+                )
+            },
+        )
+    }
+}
+
+internal val DepartureContext.label: String
+    get() = when (this) {
+        DepartureContext.GRAVEL -> "Gravel"
+        DepartureContext.WORK -> "Travail"
+        DepartureContext.FAMILY -> "Famille"
+        DepartureContext.GENERAL -> "Autre"
+    }

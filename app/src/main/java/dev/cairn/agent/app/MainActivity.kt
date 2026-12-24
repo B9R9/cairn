@@ -5,13 +5,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import dev.cairn.agent.AlarmTestReceiver
+import dev.cairn.agent.domains.brainstorm.ACTION_BRAINSTORM
 import dev.cairn.agent.domains.capture.ACTION_CAPTURE
+import dev.cairn.agent.domains.focus.FocusSchedule
 
 class MainActivity : ComponentActivity() {
 
@@ -21,15 +21,19 @@ class MainActivity : ComponentActivity() {
     /** Incrémenté à chaque demande de capture (tuile rapide). */
     private var captureRequest by mutableIntStateOf(0)
 
+    /** Incrémenté à chaque appui sur la notification d'écoute. */
+    private var brainstormRequest by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AlarmTestReceiver.ensureChannel(this)
+        FocusSchedule.ensure(this)
         handleAlarmExtra(intent)
-        handleCaptureAction(intent)
+        handleAction(intent)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                CairnShell(refresh, captureRequest) { refresh++ }
+            CairnTheme {
+                CairnShell(refresh, captureRequest, brainstormRequest) { refresh++ }
             }
         }
     }
@@ -38,14 +42,18 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleAlarmExtra(intent)
-        handleCaptureAction(intent)
+        handleAction(intent)
         refresh++
     }
 
-    private fun handleCaptureAction(intent: Intent?) {
+    private fun handleAction(intent: Intent?) {
         if (intent?.action == ACTION_CAPTURE) {
             intent.action = null // Une rotation d'écran ne doit pas rejouer la demande.
             captureRequest++
+        }
+        if (intent?.action == ACTION_BRAINSTORM) {
+            intent.action = null
+            brainstormRequest++
         }
     }
 

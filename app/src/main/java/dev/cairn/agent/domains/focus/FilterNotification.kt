@@ -57,8 +57,8 @@ object FilterNotification {
     /** Clé de déduplication : package + title + body. */
     fun dedupeKey(sbn: StatusBarNotification): String {
         val n = sbn.notification
-        val title = n.extras.getString(Notification.EXTRA_TITLE) ?: ""
-        val text = n.extras.getString(Notification.EXTRA_TEXT) ?: ""
+        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         return dedupeKey(sbn.packageName, title, text)
     }
 

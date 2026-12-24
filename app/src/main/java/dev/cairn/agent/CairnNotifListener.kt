@@ -32,8 +32,8 @@ class CairnNotifListener : NotificationListenerService() {
         if (!FilterNotification.shouldQueue(sbn, packageName)) return
 
         val n = sbn.notification
-        val title = n.extras.getString(android.app.Notification.EXTRA_TITLE) ?: ""
-        val text = n.extras.getString(android.app.Notification.EXTRA_TEXT) ?: ""
+        val title = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString().orEmpty()
 
         // Déduplication fenêtre courte (même seconde)
         val now = System.currentTimeMillis()

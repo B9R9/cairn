@@ -58,6 +58,9 @@ interface ScreenUsageLogDao {
     @Query("SELECT * FROM screen_usage_logs WHERE date = :date ORDER BY minutes_used DESC")
     suspend fun byDate(date: String): List<ScreenUsageLogEntity>
 
+    @Query("SELECT * FROM screen_usage_logs WHERE date = :date ORDER BY minutes_used DESC")
+    fun observeByDate(date: String): Flow<List<ScreenUsageLogEntity>>
+
     @Query("SELECT * FROM screen_usage_logs WHERE date = :date AND package_name = :packageName")
     suspend fun byDateAndPackage(date: String, packageName: String): ScreenUsageLogEntity?
 
