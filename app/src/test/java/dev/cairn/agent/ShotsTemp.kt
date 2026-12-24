@@ -26,7 +26,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "fr-w412dp-h900dp-xhdpi")
 class ShotsTemp {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val wm = object : org.junit.rules.ExternalResource() {
+        override fun before() = androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext())
+    }
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     private fun shot(name: String) {
         compose.waitForIdle()
@@ -60,11 +63,12 @@ class ShotsTemp {
         compose.waitUntil(5000) { compose.onAllNodesWithText("Porvoo").fetchSemanticsNodes().isNotEmpty() }
         shot("1-today")
         compose.onNode(hasText("Tout") and hasClickAction()).performClick(); shot("2-all")
+        compose.onNode(hasText("Aujourd'hui") and hasClickAction()).performClick()
         compose.onNodeWithText("Week-end gravel dans le Jura").performClick(); shot("3-detail")
         compose.onNodeWithContentDescription("Modifier").performClick(); shot("4-edit")
         compose.onNodeWithContentDescription("Fermer").performClick()
         compose.onNodeWithContentDescription("Retour").performClick()
-        compose.onNodeWithText("Calendrier").performClick(); shot("5-calendar")
+        compose.onNode(hasText("Tout") and hasClickAction()).performClick(); compose.onNodeWithText("Calendrier").performClick(); shot("5-calendar")
         val state = mutableStateOf(PresenceState.LISTENING); val level = mutableStateOf(0f); val text = mutableStateOf("")
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { compose.activity.setContent { CairnTheme { VoiceContent(state.value, level.value, text.value, null, {}, {}, {}, {}) } } }
