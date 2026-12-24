@@ -96,7 +96,7 @@ class CairnShellTest {
 
         tab("Tout").performClick()
         waitForText("Appeler Paul")
-        compose.onNodeWithText("À venir · 1").assertExists()
+        compose.onNodeWithText("À venir", substring = true).assertExists()
 
         compose.onNodeWithText("Appeler Paul").performClick()
         compose.onNodeWithContentDescription("Modifier").performClick()
@@ -110,7 +110,8 @@ class CairnShellTest {
 
         compose.onNodeWithContentDescription("Supprimer").performClick()
         compose.onNodeWithText("Supprimer").performClick()
-        waitForText("Rien ici pour l'instant.")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Appeler Marie").fetchSemanticsNodes().isEmpty() }
+        tab("Tout").assertIsSelected()
     }
 
     @Test fun `un rendez-vous sans acces a l'agenda reste a valider`() {

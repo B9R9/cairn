@@ -49,14 +49,17 @@ internal fun VoiceScreen(onText: (String) -> Unit, onWrite: () -> Unit, onClose:
     var state by remember { mutableStateOf(PresenceState.PREPARING) }
     var level by remember { mutableFloatStateOf(0f) }
     var heard by remember { mutableStateOf("") }
+    /** Texte des écoutes précédentes : reprendre après une coupure le complète. */
+    var before by remember { mutableStateOf("") }
+    fun withBefore(text: String) = listOf(before, text).filter { it.isNotBlank() }.joinToString(" ")
     var error by remember { mutableStateOf<String?>(null) }
     val deliver by rememberUpdatedState(onText)
 
     val speech = remember {
         SpeechCaptureController(
             context,
-            onPartial = { heard = it },
-            onFinal = { deliver(it) },
+            onPartial = { heard = withBefore(it) },
+            onFinal = { deliver(withBefore(it)) },
             onStopped = { problem ->
                 state = PresenceState.STOPPED
                 error = problem
@@ -68,6 +71,7 @@ internal fun VoiceScreen(onText: (String) -> Unit, onWrite: () -> Unit, onClose:
     fun listen() {
         state = PresenceState.PREPARING
         error = null
+        before = heard
         speech.start()
     }
     LaunchedEffect(speech) { listen() }
@@ -121,7 +125,7 @@ internal fun VoiceContent(
             }
             Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onWrite) { Text("Écrire") }
-                if (state == PresenceState.STOPPED) Button(onRetry) { Text("Réessayer") }
+                if (state == PresenceState.STOPPED && heard.isBlank()) Button(onRetry) { Text("Réessayer") }
                 else Button(onFinish) { Text("Terminer") }
             }
         }

@@ -72,7 +72,8 @@ internal fun DetailScreen(
 
     val item = (entry as? FeedEntry.Own)?.item
     val own = feed.filterIsInstance<FeedEntry.Own>()
-    val children = own.filter { item != null && it.item.parentId == item.id }.sortedBy { it.item.done }
+    val children = own.filter { item != null && it.item.parentId == item.id }
+        .sortedWith(compareBy<FeedEntry.Own> { it.item.done }.thenByDescending { it.importance }.thenBy { it.item.createdAt })
     val parent = item?.parentId?.let { id -> own.find { it.item.id == id } }
 
     Scaffold(
