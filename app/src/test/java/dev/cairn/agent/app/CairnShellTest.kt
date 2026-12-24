@@ -92,6 +92,7 @@ class CairnShellTest {
         write("Action", "Appeler Paul demain")
         compose.onNodeWithText("Action : Demain").performClick()
         compose.onNodeWithText("Enregistrer").performClick()
+        waitForText("Tout")
 
         tab("Tout").performClick()
         waitForText("Appeler Paul")

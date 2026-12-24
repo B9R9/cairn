@@ -79,7 +79,7 @@ internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: 
                 )
             }
         }
-        Column(Modifier.weight(1f).padding(vertical = 10.dp), Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f).padding(top = 10.dp, bottom = 10.dp, end = 8.dp), Arrangement.spacedBy(2.dp)) {
             Text(
                 entry.title,
                 style = MaterialTheme.typography.bodyLarge,

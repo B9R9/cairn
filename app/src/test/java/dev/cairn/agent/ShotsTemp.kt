@@ -63,11 +63,12 @@ class ShotsTemp {
         compose.waitUntil(5000) { compose.onAllNodesWithText("Porvoo").fetchSemanticsNodes().isNotEmpty() }
         shot("1-today")
         compose.onNode(hasText("Tout") and hasClickAction()).performClick(); shot("2-all")
+        compose.onNode(hasText("Aujourd'hui") and hasClickAction()).performClick()
         compose.onNodeWithText("Week-end gravel dans le Jura").performClick(); shot("3-detail")
         compose.onNodeWithContentDescription("Modifier").performClick(); shot("4-edit")
         compose.onNodeWithContentDescription("Fermer").performClick()
         compose.onNodeWithContentDescription("Retour").performClick()
-        compose.onNodeWithText("Calendrier").performClick(); shot("5-calendar")
+        compose.onNode(hasText("Tout") and hasClickAction()).performClick(); compose.onNodeWithText("Calendrier").performClick(); shot("5-calendar")
         val state = mutableStateOf(PresenceState.LISTENING); val level = mutableStateOf(0f); val text = mutableStateOf("")
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { compose.activity.setContent { CairnTheme { VoiceContent(state.value, level.value, text.value, null, {}, {}, {}, {}) } } }

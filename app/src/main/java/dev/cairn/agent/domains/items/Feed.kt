@@ -129,7 +129,7 @@ internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId
     ).filter { it.entries.isNotEmpty() }
 }
 
-enum class FeedFilter(val label: String) { ALL("Tout"), ACTIONS("Actions"), NOTES("Notes"), DATED("Rendez-vous") }
+enum class FeedFilter(val label: String) { ALL("Tous"), ACTIONS("Actions"), NOTES("Notes"), DATED("Rendez-vous") }
 
 enum class FeedSort(val label: String) { DATE("Date"), IMPORTANCE("Importance") }
 
