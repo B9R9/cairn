@@ -49,17 +49,14 @@ internal fun VoiceScreen(onText: (String) -> Unit, onWrite: () -> Unit, onClose:
     var state by remember { mutableStateOf(PresenceState.PREPARING) }
     var level by remember { mutableFloatStateOf(0f) }
     var heard by remember { mutableStateOf("") }
-    /** Texte des écoutes précédentes : reprendre après une coupure le complète. */
-    var before by remember { mutableStateOf("") }
-    fun withBefore(text: String) = listOf(before, text).filter { it.isNotBlank() }.joinToString(" ")
     var error by remember { mutableStateOf<String?>(null) }
     val deliver by rememberUpdatedState(onText)
 
     val speech = remember {
         SpeechCaptureController(
             context,
-            onPartial = { heard = withBefore(it) },
-            onFinal = { deliver(withBefore(it)) },
+            onPartial = { heard = it },
+            onFinal = { deliver(it) },
             onStopped = { problem ->
                 state = PresenceState.STOPPED
                 error = problem
@@ -71,7 +68,6 @@ internal fun VoiceScreen(onText: (String) -> Unit, onWrite: () -> Unit, onClose:
     fun listen() {
         state = PresenceState.PREPARING
         error = null
-        before = heard
         speech.start()
     }
     LaunchedEffect(speech) { listen() }

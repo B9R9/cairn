@@ -25,12 +25,6 @@ jobs:
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
-      - name: TEMP rendu
-        if: always()
-        run: |
-          for f in app/schemas/*/4.json app/build/shots/*.jpg; do echo "@@FILE $f"; base64 -w 4000 "$f"; done; echo "@@FILE end"
-          grep -l "<failure" app/build/test-results/testDebugUnitTest/*.xml | xargs -r grep -h -A12 "<failure" | cut -c1-600 | head -150
-
       - name: Assemble debug APK
         run: ./gradlew --no-daemon assembleDebug
 
