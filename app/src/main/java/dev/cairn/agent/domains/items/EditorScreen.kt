@@ -54,6 +54,10 @@ import androidx.compose.ui.unit.dp
 import dev.cairn.agent.domains.agenda.ParseFrenchEvent
 import dev.cairn.agent.domains.capture.clipboardText
 import dev.cairn.agent.domains.departure.DepartureContext
+import dev.cairn.agent.domains.sharing.PeopleField
+import dev.cairn.agent.domains.sharing.PersonEntity
+import dev.cairn.agent.domains.sharing.PersonRole
+import dev.cairn.agent.domains.sharing.clashes
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -74,7 +78,11 @@ internal fun EditorScreen(
     today: LocalDate,
     zone: ZoneId,
     startWithVoice: Boolean,
-    onSave: suspend (EntryForm) -> String?,
+    people: List<PersonEntity>,
+    /** Sert à signaler ce que les personnes choisies ont déjà au même moment. */
+    feed: List<FeedEntry>,
+    editedId: Long?,
+    onSave: suspend (EntryForm, Map<Long, PersonRole>) -> String?,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -123,7 +131,7 @@ internal fun EditorScreen(
         }
         saving = true
         scope.launch {
-            status = onSave(form)
+            status = onSave(form, form.roles(people))
             saving = false
         }
     }
@@ -212,6 +220,7 @@ internal fun EditorScreen(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
             }
+            if (people.isNotEmpty()) People(form, people, feed, editedId, zone) { form = it }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ dictate() }) { Text("Dicter") }
@@ -232,6 +241,32 @@ internal fun EditorScreen(
             dismissButton = { TextButton({ confirmDiscard = false }) { Text("Continuer") } },
         )
     }
+}
+
+@Composable
+private fun People(
+    form: EntryForm, people: List<PersonEntity>, feed: List<FeedEntry>, editedId: Long?, zone: ZoneId,
+    onChange: (EntryForm) -> Unit,
+) {
+    val roles = remember(form.title, form.details, form.people, people) { form.roles(people) }
+    if (form.kind == EntryKind.EVENT || form.kind == EntryKind.DEPARTURE) {
+        if (roles.isNotEmpty()) {
+            Text(
+                "Un ${form.kind.label.lowercase()} ne se partage pas encore. Choisis Action pour garder les personnes.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
+    val at = form.millis(zone)?.takeIf { form.time != null }
+    val warnings = if (at == null) emptyList() else clashes(feed, editedId, at, roles.keys).map { (id, entry) ->
+        "${people.first { it.id == id }.name} a déjà « ${entry.title} » à ${timeLabel(entry.at!!, zone)}."
+    }
+    PeopleField(
+        people, roles, form.shared, warnings,
+        onRole = { id, role -> onChange(form.copy(people = form.people + (id to role))) },
+        onShared = { onChange(form.copy(shared = it)) },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

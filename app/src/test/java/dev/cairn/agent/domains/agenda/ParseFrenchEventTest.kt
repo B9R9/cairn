@@ -145,4 +145,8 @@ class ParseFrenchEventTest {
         result!!
         assertTrue(result.startIso.contains("2024-02-29T14:00"))
     }
+
+    @Test fun `une date au milieu de la phrase ne laisse pas d'espace avant la virgule`() {
+        assertEquals("Dîner, Léa prend le dessert", parser.parse("Dîner demain à 19h, Léa prend le dessert")?.title)
+    }
 }

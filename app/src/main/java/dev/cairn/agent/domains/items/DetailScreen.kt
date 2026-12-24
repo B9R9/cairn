@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import dev.cairn.agent.domains.agenda.CalendarEvents
 import dev.cairn.agent.domains.departure.DepartureChecklists
 import dev.cairn.agent.domains.departure.DeparturePlanEntity
+import dev.cairn.agent.domains.sharing.RespondButtons
+import dev.cairn.agent.domains.sharing.Response
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -52,6 +54,7 @@ internal class DetailActions(
     /** Ajoute une action rattachée à cette note. */
     val addAction: () -> Unit,
     val openInObsidian: (docUri: String) -> Unit,
+    val respond: (Response) -> Unit,
     val check: (plan: DeparturePlanEntity, label: String, checked: Boolean) -> Unit,
 )
 
@@ -102,9 +105,10 @@ internal fun DetailScreen(
                             Text(value, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
+                    if ((entry as? FeedEntry.Own)?.awaitsMe == true) RespondButtons(actions.respond)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         when (entry) {
-                            is FeedEntry.Own -> if (item!!.kind == ItemKind.ACTION) {
+                            is FeedEntry.Own -> if (item!!.kind == ItemKind.ACTION && !entry.awaitsMe) {
                                 Button({ list.setDone(item, !item.done) }) { Text(if (item.done) "À refaire" else "Marquer comme fait") }
                             }
                             is FeedEntry.Proposal -> Button({ list.validate(entry) }) { Text("Ajouter à l'agenda") }
@@ -180,6 +184,12 @@ private fun detailFacts(entry: FeedEntry, today: LocalDate, zone: ZoneId): List<
                 add((if (entry.item.kind == ItemKind.ACTION) "Échéance" else "Date") to moment(it, entry.item.dueHasTime))
             }
             if (entry.importance != Importance.NORMAL) add("Importance" to entry.importance.label)
+            if (entry.item.shared || entry.people.isNotEmpty()) {
+                add("Visibilité" to if (entry.item.shared) "Partagé, connexion simulée" else "Privé")
+            }
+            if (entry.people.isNotEmpty() || entry.author != null) {
+                add("Personnes" to entry.sharingLabels.joinToString("\n"))
+            }
             val source = when (entry.item.source) {
                 ItemSource.MANUAL -> ""
                 ItemSource.VOICE -> ", par la voix"
@@ -219,6 +229,7 @@ private fun links(entry: FeedEntry): List<QuickLink> = when (entry) {
 private fun deleteWarning(entry: FeedEntry, children: Int): String? = when (entry) {
     is FeedEntry.Own -> listOfNotNull(
         "Le fichier Obsidian est aussi supprimé.".takeIf { entry.item.docUri != null },
+        "Il disparaît aussi chez les autres.".takeIf { entry.item.shared },
         "Ses actions restent dans Cairn.".takeIf { children > 0 },
     ).joinToString(" ").ifEmpty { null }
     is FeedEntry.Departure -> "Ses rappels vocaux sont annulés."

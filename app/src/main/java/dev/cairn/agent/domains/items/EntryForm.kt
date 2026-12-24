@@ -6,6 +6,10 @@ import dev.cairn.agent.domains.agenda.Confidence
 import dev.cairn.agent.domains.departure.DepartureChecklists
 import dev.cairn.agent.domains.departure.DepartureContext
 import dev.cairn.agent.domains.departure.DeparturePlanEntity
+import dev.cairn.agent.domains.sharing.ME
+import dev.cairn.agent.domains.sharing.PersonEntity
+import dev.cairn.agent.domains.sharing.PersonRole
+import dev.cairn.agent.domains.sharing.recognizePeople
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -31,7 +35,16 @@ internal data class EntryForm(
     /** Un élément par ligne. */
     val checklist: String = DepartureChecklists.defaults(DepartureContext.GENERAL).joinToString("\n"),
     val source: ItemSource = ItemSource.MANUAL,
+    val shared: Boolean = false,
+    /** Rôles choisis à la main ; null : personne écartée. Ils passent avant ceux que Cairn reconnaît. */
+    val people: Map<Long, PersonRole?> = emptyMap(),
 ) {
+    /** Rôles à afficher et à enregistrer, limités aux personnes de [known]. */
+    fun roles(known: List<PersonEntity>): Map<Long, PersonRole> {
+        val all = recognizePeople(title + "\n" + details, known) + people
+        return known.mapNotNull { person -> all[person.id]?.let { person.id to it } }.toMap()
+    }
+
     fun millis(zone: ZoneId): Long? =
         date?.atTime(time ?: LocalTime.MIDNIGHT)?.atZone(zone)?.toInstant()?.toEpochMilli()
 
@@ -77,12 +90,12 @@ internal data class EntryForm(
     fun newItem(parentId: Long?, zone: ZoneId) = NewItem(
         kind = if (kind == EntryKind.NOTE) ItemKind.NOTE else ItemKind.ACTION,
         title = title, details = details, importance = importance,
-        dueAt = millis(zone), dueHasTime = time != null, parentId = parentId, source = source,
+        dueAt = millis(zone), dueHasTime = time != null, parentId = parentId, source = source, shared = shared,
     )
 
     fun applyTo(item: ItemEntity, zone: ZoneId) = item.copy(
         title = title.trim(), details = details.trim(), importance = importance,
-        dueAt = millis(zone), dueHasTime = date != null && time != null,
+        dueAt = millis(zone), dueHasTime = date != null && time != null, shared = shared,
     )
 
     fun draft(zone: ZoneId) = CalendarEventDraft(
@@ -108,7 +121,7 @@ internal data class EntryForm(
 
     companion object {
         /** Null pour un événement de l'agenda : il se modifie dans l'app d'agenda. */
-        fun of(entry: FeedEntry, zone: ZoneId): EntryForm? {
+        fun of(entry: FeedEntry, zone: ZoneId, known: List<PersonEntity>): EntryForm? {
             val at = entry.at?.let { Instant.ofEpochMilli(it).atZone(zone) }
             val date = at?.toLocalDate()
             val time = at?.toLocalTime()?.takeIf { entry.hasTime }
@@ -116,7 +129,10 @@ internal data class EntryForm(
                 is FeedEntry.Own -> EntryForm(
                     kind = if (entry.item.kind == ItemKind.NOTE) EntryKind.NOTE else EntryKind.ACTION,
                     title = entry.item.title, details = entry.item.details, importance = entry.item.importance,
-                    date = date, time = time, source = entry.item.source,
+                    date = date, time = time, source = entry.item.source, shared = entry.item.shared,
+                    // Une personne citée mais écartée à l'enregistrement ne doit pas revenir d'elle-même.
+                    people = recognizePeople(entry.item.title + "\n" + entry.item.details, known).mapValues { null } +
+                        entry.people.filter { it.personId != ME }.associate { it.personId to it.role },
                 )
                 is FeedEntry.Proposal -> EntryForm(
                     kind = EntryKind.EVENT, title = entry.draft.title, date = date, time = time,
@@ -136,6 +152,7 @@ internal data class EntryForm(
                 listOf(
                     it.kind.name, it.title, it.details, it.importance.name, it.date?.toString().orEmpty(),
                     it.time?.toString().orEmpty(), "${it.durationMin}", it.location, it.context.name, it.checklist, it.source.name,
+                    "${it.shared}", it.people.entries.joinToString(",") { (id, role) -> "$id:${role?.name.orEmpty()}" },
                 )
             },
             restore = {
@@ -143,6 +160,11 @@ internal data class EntryForm(
                     EntryKind.valueOf(it[0]), it[1], it[2], Importance.valueOf(it[3]),
                     it[4].ifEmpty { null }?.let(LocalDate::parse), it[5].ifEmpty { null }?.let(LocalTime::parse),
                     it[6].toLong(), it[7], DepartureContext.valueOf(it[8]), it[9], ItemSource.valueOf(it[10]),
+                    it[11].toBoolean(),
+                    it[12].split(',').filter(String::isNotEmpty).associate { entry ->
+                        val (id, role) = entry.split(':')
+                        id.toLong() to role.ifEmpty { null }?.let(PersonRole::valueOf)
+                    },
                 )
             },
         )

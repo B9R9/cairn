@@ -165,6 +165,7 @@ class ItemRepository(
             kind = item.kind, title = item.title.trim(), details = item.details.trim(),
             importance = item.importance, dueAt = item.dueAt, dueHasTime = item.dueHasTime,
             parentId = item.parentId, source = item.source, createdAt = time, updatedAt = time,
+            shared = item.shared, authorId = item.authorId,
         )
     }
 

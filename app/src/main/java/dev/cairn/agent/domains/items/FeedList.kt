@@ -104,7 +104,9 @@ internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: 
                 TextButton({ context.open(directions(place)) }) { Text("Itinéraire") }
             }
             is FeedEntry.Departure -> TextButton({ context.open(directions(entry.plan.label)) }) { Text("Itinéraire") }
-            is FeedEntry.Own -> if (entry.openActions > 0) {
+            is FeedEntry.Own -> if (entry.awaitsMe) {
+                TextButton({ actions.open(entry) }) { Text("Répondre") }
+            } else if (entry.openActions > 0) {
                 TextButton({ actions.open(entry) }) {
                     Text(if (entry.openActions == 1) "1 action" else "${entry.openActions} actions")
                 }
@@ -125,6 +127,7 @@ private fun facts(entry: FeedEntry, today: LocalDate, zone: ZoneId): String = bu
     when (entry) {
         is FeedEntry.Own -> {
             entry.item.dueAt?.let { add(whenLabel(it, entry.item.dueHasTime, today, zone)) }
+            addAll(entry.sharingLabels)
             entry.item.details.lineSequence().firstOrNull { it.isNotBlank() }?.let { add(it.trim()) }
             if (isEmpty() && entry.item.kind == ItemKind.NOTE) add(whenLabel(entry.createdAt, true, today, zone))
         }

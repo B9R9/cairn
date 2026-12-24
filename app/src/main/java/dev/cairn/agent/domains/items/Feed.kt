@@ -3,6 +3,12 @@ package dev.cairn.agent.domains.items
 import dev.cairn.agent.domains.agenda.CalendarEvent
 import dev.cairn.agent.domains.agenda.CalendarEventDraft
 import dev.cairn.agent.domains.departure.DeparturePlanEntity
+import dev.cairn.agent.domains.sharing.Involved
+import dev.cairn.agent.domains.sharing.ItemPersonEntity
+import dev.cairn.agent.domains.sharing.ME
+import dev.cairn.agent.domains.sharing.PersonEntity
+import dev.cairn.agent.domains.sharing.PersonRole
+import dev.cairn.agent.domains.sharing.Response
 import dev.cairn.agent.shared.db.PendingActionEntity
 import dev.cairn.agent.shared.db.PendingActionType
 import java.time.Instant
@@ -23,7 +29,25 @@ sealed interface FeedEntry {
     val importance: Importance get() = Importance.NORMAL
     val createdAt: Long
 
-    data class Own(val item: ItemEntity, val openActions: Int = 0) : FeedEntry {
+    data class Own(
+        val item: ItemEntity,
+        val openActions: Int = 0,
+        val people: List<Involved> = emptyList(),
+        /** Nom de la personne qui a envoyé l'item. */
+        val author: String? = null,
+    ) : FeedEntry {
+        private val mine get() = people.find { it.personId == ME && it.role == PersonRole.NEEDED && !item.done }
+        val awaitsMe get() = mine?.response == Response.PENDING
+        val declinedByMe get() = mine?.response == Response.DECLINED
+        val declinedByOther get() = item.shared && !item.done &&
+            people.any { it.personId != ME && it.role == PersonRole.NEEDED && it.response == Response.DECLINED }
+
+        /** « De Léa », « Paul n'a pas répondu »… */
+        val sharingLabels: List<String>
+            get() = listOfNotNull(author?.let { "De $it" }) + people.map { it.label(item.shared) } +
+                listOfNotNull("Partagé".takeIf { item.shared && author == null && people.isEmpty() })
+
+
         override val key get() = "item:${item.id}"
         override val title get() = item.displayTitle
         override val at get() = item.dueAt
@@ -62,9 +86,20 @@ internal fun buildFeed(
     pending: List<PendingActionEntity>,
     departures: List<DeparturePlanEntity>,
     events: List<CalendarEvent>,
+    people: List<PersonEntity> = emptyList(),
+    links: List<ItemPersonEntity> = emptyList(),
 ): List<FeedEntry> {
     val openByParent = items.filter { it.kind == ItemKind.ACTION && !it.done }.groupingBy { it.parentId }.eachCount()
-    return items.map { FeedEntry.Own(it, openByParent[it.id] ?: 0) } +
+    val names = people.associate { it.id to it.name } + (ME to "toi")
+    val involved = links.groupBy({ it.itemId }) { link ->
+        names[link.personId]?.let { Involved(link.personId, it, link.role, link.response) }
+    }
+    return items.map { item ->
+        FeedEntry.Own(
+            item, openByParent[item.id] ?: 0, involved[item.id].orEmpty().filterNotNull().sortedBy { it.name },
+            names[item.authorId],
+        )
+    } +
         pending.mapNotNull(::proposal) +
         departures.map { FeedEntry.Departure(it) } +
         events.map { FeedEntry.Event(it) }
@@ -113,6 +148,9 @@ internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId
     fun take(filter: (FeedEntry) -> Boolean): List<FeedEntry> = rest.filter(filter).also { rest.removeAll(it) }
 
     val done = take { it.isDone }.filter { (it as FeedEntry.Own).item.updatedAt.toDay(zone) == today }
+    val awaitsMe = take { it is FeedEntry.Own && it.awaitsMe }
+    val declined = take { it is FeedEntry.Own && it.declinedByOther }
+    take { it is FeedEntry.Own && it.declinedByMe }
     val toValidate = take { it is FeedEntry.Proposal }
     val toDo = take { entry ->
         entry is FeedEntry.Own && entry.item.kind == ItemKind.ACTION &&
@@ -121,6 +159,8 @@ internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId
     val schedule = take { it.isOn(today, zone) }
     val added = take { it is FeedEntry.Own && it.createdAt.toDay(zone) == today }
     return listOf(
+        Section("On t'attend", awaitsMe.sortedWith(byDate)),
+        Section("À revoir", declined.sortedWith(byDate)),
         Section("À valider", toValidate.sortedWith(byDate)),
         Section("À faire", toDo.sortedWith(byImportance)),
         Section("Au programme", schedule.sortedWith(byDate)),
@@ -129,7 +169,7 @@ internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId
     ).filter { it.entries.isNotEmpty() }
 }
 
-enum class FeedFilter(val label: String) { ALL("Tous"), ACTIONS("Actions"), NOTES("Notes"), DATED("Rendez-vous") }
+enum class FeedFilter(val label: String) { ALL("Tous"), ACTIONS("Actions"), NOTES("Notes"), DATED("Rendez-vous"), SHARED("Partagés") }
 
 enum class FeedSort(val label: String) { DATE("Date"), IMPORTANCE("Importance") }
 
@@ -147,6 +187,7 @@ internal fun allSections(
                 FeedFilter.ACTIONS -> entry.item.kind == ItemKind.ACTION
                 FeedFilter.NOTES -> entry.item.kind == ItemKind.NOTE
                 FeedFilter.DATED -> false
+                FeedFilter.SHARED -> entry.item.shared
             }
         }
     }
@@ -179,11 +220,13 @@ internal fun dayEntries(feed: List<FeedEntry>, day: LocalDate, zone: ZoneId): Li
 
 /** Tous les mots doivent être présents, sans tenir compte de la casse ni des accents. */
 internal fun matches(entry: FeedEntry, query: String): Boolean {
-    val text = plain(entry.title + " " + ((entry as? FeedEntry.Own)?.item?.details ?: ""))
+    val own = entry as? FeedEntry.Own
+    val text = plain(listOf(entry.title, own?.item?.details, own?.author, own?.people?.joinToString(" ") { it.name }).joinToString(" ") { it.orEmpty() })
     return plain(query).split(' ').all { it in text }
 }
 
-private fun plain(text: String) =
+/** Minuscules, sans accents, espaces simples. */
+internal fun plain(text: String) =
     java.text.Normalizer.normalize(text.trim().lowercase(), java.text.Normalizer.Form.NFD)
         .replace(Regex("\\p{M}+"), "").replace(Regex("\\s+"), " ")
 
