@@ -39,6 +39,10 @@ data class ItemEntity(
     @ColumnInfo(name = "doc_uri") val docUri: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    /** Faux : privé, personne d'autre ne le voit. */
+    @ColumnInfo(defaultValue = "0") val shared: Boolean = false,
+    /** Personne qui a envoyé l'item, ou null s'il vient de ce téléphone. */
+    @ColumnInfo(name = "author_id") val authorId: Long? = null,
 )
 
 /** Item à créer : voir [ItemRepository.create]. */
@@ -51,6 +55,8 @@ data class NewItem(
     val dueHasTime: Boolean = false,
     val parentId: Long? = null,
     val source: ItemSource = ItemSource.MANUAL,
+    val shared: Boolean = false,
+    val authorId: Long? = null,
 )
 
 @Dao

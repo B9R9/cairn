@@ -1,6 +1,8 @@
 package dev.cairn.agent.domains.items
 
 import dev.cairn.agent.domains.departure.ManageDepartures
+import dev.cairn.agent.domains.sharing.ManageSharing
+import dev.cairn.agent.domains.sharing.PersonRole
 import dev.cairn.agent.shared.db.PendingActionDao
 import dev.cairn.agent.shared.db.PendingActionEntity
 import dev.cairn.agent.shared.db.PendingActionType
@@ -11,6 +13,7 @@ internal class SaveEntry(
     private val items: ItemRepository,
     private val pending: PendingActionDao,
     private val departures: ManageDepartures,
+    private val sharing: ManageSharing,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     sealed interface Result {
@@ -20,16 +23,29 @@ internal class SaveEntry(
         data class Failed(val message: String) : Result
     }
 
-    /** [target] null : nouvelle entrée, rattachée à la note [parentId] si elle est donnée. */
-    suspend fun save(form: EntryForm, target: FeedEntry?, parentId: Long?, zone: ZoneId): Result {
+    /**
+     * [target] null : nouvelle entrée, rattachée à la note [parentId] si elle est donnée.
+     * [people] ne concerne que les notes et les actions.
+     */
+    suspend fun save(
+        form: EntryForm, target: FeedEntry?, parentId: Long?, zone: ZoneId, people: Map<Long, PersonRole>,
+    ): Result {
         when (target) {
-            is FeedEntry.Own ->
-                items.update(form.applyTo(target.item, zone))?.let { return Result.Failed(it) }
+            is FeedEntry.Own -> {
+                val item = form.applyTo(target.item, zone)
+                items.update(item)?.let { return Result.Failed(it) }
+                // Accepter pour samedi n'engage pas pour dimanche, et une réponse ne survit pas au retour en privé.
+                val moved = item.dueAt != target.item.dueAt || item.dueHasTime != target.item.dueHasTime
+                sharing.setPeople(item.id, people, askAgain = moved || !item.shared)
+            }
             is FeedEntry.Proposal -> pending.updatePayload(target.actionId, form.draft(zone).toJson())
             is FeedEntry.Departure -> departures.update(form.plan(target.plan, zone))
             is FeedEntry.Event -> error("Un événement se modifie dans l'app d'agenda.")
             null -> when (form.kind) {
-                EntryKind.NOTE, EntryKind.ACTION -> items.create(form.newItem(parentId, zone))
+                EntryKind.NOTE, EntryKind.ACTION -> {
+                    val id = items.create(form.newItem(parentId, zone))
+                    sharing.setPeople(id, people, askAgain = false)
+                }
                 EntryKind.DEPARTURE -> departures.create(form.plan(null, zone))
                 EntryKind.EVENT -> return Result.ToConfirm(
                     pending.insert(

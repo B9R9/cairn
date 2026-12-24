@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
@@ -132,6 +133,41 @@ class CairnShellTest {
         compose.onNodeWithText("Enregistrer").performClick()
 
         compose.waitUntil(5_000) { alarms.scheduledAlarms.count { it.isDeparture() } == 3 }
+    }
+
+    @Test fun `une personne nommee est proposee, puis repond depuis son telephone simule`() {
+        fun openPeople() {
+            tab("Réglages").performClick()
+            compose.onNodeWithText("Personnes et partage").performClick()
+        }
+        openPeople()
+        compose.onNodeWithText("Ajouter une personne").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Prénom")).performTextInput("Léa")
+        compose.onNodeWithText("Enregistrer").performClick()
+        waitForText("Voir son téléphone")
+
+        tab("Aujourd'hui").performClick()
+        write("Action", "Léa doit prendre le dessert")
+        compose.onNodeWithText("Il faut Léa").performScrollTo().assertIsSelected()
+        compose.onNodeWithText("Partager").performScrollTo().performClick()
+        compose.onNodeWithText("Visible par Léa").assertExists()
+        compose.onNodeWithText("Enregistrer").performClick()
+        waitForText("Léa n'a pas répondu")
+
+        openPeople()
+        waitForText("1 réponse attendue")
+        compose.onNodeWithText("Léa").performClick()
+        compose.onNodeWithText("J'accepte").performClick()
+        waitForText("De toi · Léa a accepté")
+
+        compose.onNode(hasSetTextAction()).performTextInput("Tu peux garder le chat ?")
+        compose.onNodeWithText("Te demander").performClick()
+        waitForText("Tu peux garder le chat ?")
+        tab("Aujourd'hui").performClick()
+        waitForText("On t'attend · 1")
+        compose.onNodeWithText("Répondre").performClick()
+        compose.onNodeWithText("J'accepte").performClick()
+        waitForText("De Léa\nTu as accepté")
     }
 
     /** WorkManager programme aussi ses propres alarmes. */

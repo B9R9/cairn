@@ -10,6 +10,9 @@ import dev.cairn.agent.domains.departure.DeparturePlanDao
 import dev.cairn.agent.domains.departure.DeparturePlanEntity
 import dev.cairn.agent.domains.items.ItemDao
 import dev.cairn.agent.domains.items.ItemEntity
+import dev.cairn.agent.domains.sharing.ItemPersonEntity
+import dev.cairn.agent.domains.sharing.PersonEntity
+import dev.cairn.agent.domains.sharing.SharingDao
 
 @Database(
     entities = [
@@ -19,8 +22,10 @@ import dev.cairn.agent.domains.items.ItemEntity
         ScreenUsageLogEntity::class,
         DeparturePlanEntity::class,
         ItemEntity::class,
+        PersonEntity::class,
+        ItemPersonEntity::class,
     ],
-    version = 4
+    version = 5
 )
 abstract class CairnDatabase : RoomDatabase() {
     abstract fun pendingActionDao(): PendingActionDao
@@ -29,6 +34,7 @@ abstract class CairnDatabase : RoomDatabase() {
     abstract fun screenUsageLogDao(): ScreenUsageLogDao
     abstract fun departurePlanDao(): DeparturePlanDao
     abstract fun itemDao(): ItemDao
+    abstract fun sharingDao(): SharingDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -94,7 +100,30 @@ abstract class CairnDatabase : RoomDatabase() {
             }
         }
 
-        internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        /** Les items existants restent privés. */
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `items` ADD COLUMN `shared` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `items` ADD COLUMN `author_id` INTEGER")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `people` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`nicknames` TEXT NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `item_people` (" +
+                        "`item_id` INTEGER NOT NULL, " +
+                        "`person_id` INTEGER NOT NULL, " +
+                        "`role` TEXT NOT NULL, " +
+                        "`response` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`item_id`, `person_id`), " +
+                        "FOREIGN KEY(`item_id`) REFERENCES `items`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+            }
+        }
+
+        internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 
         @Volatile private var instance: CairnDatabase? = null
 

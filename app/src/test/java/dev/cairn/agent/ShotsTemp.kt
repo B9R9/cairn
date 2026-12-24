@@ -14,6 +14,8 @@ import dev.cairn.agent.shared.db.*
 import dev.cairn.agent.shared.ui.PresenceState
 import java.io.File
 import java.time.*
+import dev.cairn.agent.domains.sharing.*
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -48,34 +50,29 @@ class ShotsTemp {
         val zone = ZoneId.systemDefault(); val today = LocalDate.now()
         fun at(d: Long, h: Int, m: Int = 0) = today.plusDays(d).atTime(h, m).atZone(zone).toInstant().toEpochMilli()
         runBlocking {
-            val note = app.items.createWithChildren(
-                NewItem(ItemKind.NOTE, "Week-end gravel dans le Jura", "Partir vendredi soir, deux nuits au gîte.\nhttps://www.jura-tourism.com\nGîte : 03 84 12 34 56"),
-                listOf(NewItem(ItemKind.ACTION, "Réserver le gîte", dueAt = at(0, 18), dueHasTime = true, importance = Importance.HIGH),
-                    NewItem(ItemKind.ACTION, "Réviser les freins du gravel avant le départ de vendredi", dueAt = at(2, 0))))
-            app.items.create(NewItem(ItemKind.ACTION, "Renvoyer le contrat signé", dueAt = at(-1, 0)))
-            app.items.create(NewItem(ItemKind.NOTE, "Idée : résumé audio du matin", "Lire l'agenda à voix haute au réveil"))
-            val done = app.items.create(NewItem(ItemKind.ACTION, "Acheter du pain")); app.items.setDone(done, true)
-            app.database.pendingActionDao().insert(PendingActionEntity(type = PendingActionType.CALENDAR_EVENT,
-                payloadJson = """{"title":"Dentiste","startIso":"${today.plusDays(5).atTime(14,30).atZone(zone).toOffsetDateTime()}","durationMin":45,"location":"12 rue Pasteur"}""", createdAt = 1))
-            app.departures.create(DeparturePlanEntity(label = "Porvoo", contextType = DepartureContext.GRAVEL, departureTimeMillis = at(0, 23, 50),
-                checklistCsv = DepartureChecklists.toCsv(DepartureChecklists.defaults(DepartureContext.GRAVEL))))
+            app.sharing.savePerson(PersonEntity(name = "Léa", nicknames = "ma sœur")); app.sharing.savePerson(PersonEntity(name = "Paul"))
+            val (lea, paul) = app.sharing.people.first()
+            app.sharing.receive(lea, NewItem(ItemKind.ACTION, "Garder le chat ce week-end", dueAt = at(2, 18), dueHasTime = true), PersonRole.NEEDED)
+            val a = app.items.create(NewItem(ItemKind.ACTION, "Réserver le gîte", dueAt = at(0, 18), dueHasTime = true, shared = true))
+            app.sharing.setPeople(a, mapOf(paul.id to PersonRole.NEEDED, lea.id to PersonRole.CONCERNED), false)
+            val b = app.items.create(NewItem(ItemKind.ACTION, "Paul doit rendre la remorque", shared = true))
+            app.sharing.setPeople(b, mapOf(paul.id to PersonRole.NEEDED), false); app.sharing.respond(b, paul.id, Response.DECLINED)
+            app.items.create(NewItem(ItemKind.NOTE, "Idée cadeau pour Léa", "Un livre"))
+            val c = app.items.create(NewItem(ItemKind.ACTION, "Apéro chez les voisins", dueAt = at(1, 18, 30), dueHasTime = true, shared = true))
+            app.sharing.setPeople(c, mapOf(lea.id to PersonRole.CONCERNED), false)
         }
-        compose.waitUntil(5000) { compose.onAllNodesWithText("Porvoo").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5000) { compose.onAllNodesWithText("Répondre").fetchSemanticsNodes().isNotEmpty() }
         shot("1-today")
-        compose.onNode(hasText("Tout") and hasClickAction()).performClick(); shot("2-all")
-        compose.onNode(hasText("Aujourd'hui") and hasClickAction()).performClick()
-        compose.onNodeWithText("Week-end gravel dans le Jura").performClick(); shot("3-detail")
-        compose.onNodeWithContentDescription("Modifier").performClick(); shot("4-edit")
-        compose.onNodeWithContentDescription("Fermer").performClick()
+        compose.onNodeWithText("Répondre").performClick(); shot("2-received")
         compose.onNodeWithContentDescription("Retour").performClick()
-        compose.onNode(hasText("Tout") and hasClickAction()).performClick(); compose.onNodeWithText("Calendrier").performClick(); shot("5-calendar")
-        val state = mutableStateOf(PresenceState.LISTENING); val level = mutableStateOf(0f); val text = mutableStateOf("")
-        compose.mainClock.autoAdvance = false
-        compose.runOnUiThread { compose.activity.setContent { CairnTheme { VoiceContent(state.value, level.value, text.value, null, {}, {}, {}, {}) } } }
-        compose.mainClock.advanceTimeBy(500); shot("6-listen"); compose.mainClock.advanceTimeBy(2500); shot("6-listen")
-        compose.runOnUiThread { state.value = PresenceState.SPEAKING; level.value = 0.9f; text.value = "Penser à réserver le gîte pour le week-end gravel" }
-        compose.mainClock.advanceTimeBy(1800); shot("7-speak")
-        compose.runOnUiThread { state.value = PresenceState.STOPPED; level.value = 0f }
-        compose.mainClock.advanceTimeBy(2000); shot("8-stop")
+        compose.onNodeWithContentDescription("Ajouter").performClick(); compose.onNodeWithText("Écrire").performClick()
+        compose.onNodeWithText("Action").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Description courte")).performTextInput("Dîner demain à 19h, Léa doit prendre le dessert")
+        compose.onNodeWithText("Action : Demain, 19:00").performClick()
+        compose.onNodeWithText("Partager").performScrollTo().performClick(); shot("3-editor")
+        compose.onNodeWithText("Enregistrer").performClick()
+        compose.onNode(hasText("Réglages") and hasClickAction()).performClick(); shot("4-settings")
+        compose.onNodeWithText("Personnes et partage").performClick(); shot("5-people")
+        compose.onNodeWithText("Léa").performClick(); shot("6-peer")
     }
 }

@@ -65,11 +65,16 @@ import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.FeedActions
 import dev.cairn.agent.domains.items.FeedEntry
+import dev.cairn.agent.domains.items.ItemSource
 import dev.cairn.agent.domains.items.QuickLink
 import dev.cairn.agent.domains.items.SaveEntry
 import dev.cairn.agent.domains.items.TodayScreen
 import dev.cairn.agent.domains.items.buildFeed
 import dev.cairn.agent.domains.items.open
+import dev.cairn.agent.domains.sharing.ME
+import dev.cairn.agent.domains.sharing.PeopleScreen
+import dev.cairn.agent.domains.sharing.PersonRole
+import dev.cairn.agent.domains.sharing.sharedItems
 import dev.cairn.agent.shared.db.PendingActionStatus
 import dev.cairn.agent.shared.db.VaultFtsEntity
 import java.time.LocalDate
@@ -99,6 +104,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
 
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var showDiagnostic by rememberSaveable { mutableStateOf(false) }
+    var showPeople by rememberSaveable { mutableStateOf(false) }
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     /** Garde filtres et défilement des onglets pendant qu'une entrée est ouverte. */
@@ -127,12 +133,18 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
     }
 
     // null tant que la base n'a pas répondu : l'écran ne doit pas annoncer une journée vide.
-    val items by remember { app.items.observeAll() }.collectAsState(initial = null)
+    val ownItems by remember { app.items.observeAll() }.collectAsState(initial = null)
+    val people by app.sharing.people.collectAsState(initial = null)
+    val links by app.sharing.links.collectAsState(initial = null)
+    // Modifier un item dont les personnes ne sont pas encore lues les effacerait.
+    val items = ownItems.takeIf { people != null && links != null }
     val pending by remember { app.database.pendingActionDao().observeByStatus(PendingActionStatus.PENDING) }
         .collectAsState(initial = emptyList())
     val departures by remember { app.database.departurePlanDao().observeActive() }
         .collectAsState(initial = emptyList())
-    val feed = remember(items, pending, departures, agenda) { buildFeed(items.orEmpty(), pending, departures, agenda) }
+    val feed = remember(items, pending, departures, agenda, people, links) {
+        buildFeed(items.orEmpty(), pending, departures, agenda, people.orEmpty(), links.orEmpty())
+    }
 
     fun confirmEvent(actionId: Long, draft: CalendarEventDraft) {
         scope.launch {
@@ -185,16 +197,19 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
             if (items != null) LaunchedEffect(edited) { editing = null }
             return
         }
+        // Après une rotation, les personnes citées ne sont pas encore reconnues.
+        val known = people ?: return
         val parentId = edited.removePrefix(NEW_CHILD).toLongOrNull()
-        val initial = target?.let { EntryForm.of(it, zone) } ?: when {
+        val initial = target?.let { EntryForm.of(it, zone, known) } ?: when {
             parentId != null -> EntryForm(EntryKind.ACTION)
             tab == Tab.ALL && showCalendar -> EntryForm(EntryKind.ACTION, date = day)
             else -> EntryForm()
         }
         EditorScreen(
             initial, isNew, app.parseFrenchEvent, today, zone, startWithVoice = edited == NEW_VOICE,
-            onSave = { form ->
-                when (val result = app.saveEntry.save(form, target, parentId, zone)) {
+            known, feed, (target as? FeedEntry.Own)?.item?.id,
+            onSave = { form, roles ->
+                when (val result = app.saveEntry.save(form, target, parentId, zone, roles)) {
                     is SaveEntry.Result.Failed -> result.message
                     else -> {
                         editing = null
@@ -226,6 +241,9 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
                     },
                     addAction = { (opened as? FeedEntry.Own)?.let { editing = NEW_CHILD + it.item.id } },
                     openInObsidian = { uri -> openInObsidian(Uri.decode(uri).substringAfterLast('/')) },
+                    respond = { response ->
+                        (opened as? FeedEntry.Own)?.let { scope.launch { app.sharing.respond(it.item.id, ME, response) } }
+                    },
                     check = { plan, label, checked -> scope.launch { app.departures.setChecked(plan.id, label, checked) } },
                 ),
             )
@@ -249,7 +267,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
                         selected = tab == entry,
-                        onClick = { tab = entry; showDiagnostic = false },
+                        onClick = { tab = entry; showDiagnostic = false; showPeople = false },
                         icon = { Icon(entry.icon, contentDescription = null) },
                         label = { Text(entry.label) },
                     )
@@ -293,7 +311,18 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
                         // key(refresh) force une relecture de tous les états au retour dans l'app.
                         key(refresh) { DiagnosticScreen(onChanged) }
                     }
-                    else -> SettingsTab { showDiagnostic = true }
+                    showPeople -> PeopleScreen(
+                        people.orEmpty(), sharedItems(items.orEmpty(), links.orEmpty()), app.sharing, today, zone,
+                        onReceive = { from, text, role ->
+                            val kind = if (role == PersonRole.NEEDED) EntryKind.ACTION else EntryKind.NOTE
+                            val written = EntryForm(kind).withText(text, ItemSource.MANUAL)
+                            val draft = runCatching { app.parseFrenchEvent.parse(written.title) }.getOrNull()
+                            val form = (draft?.let { written.withDetected(it, zone) } ?: written).copy(kind = kind)
+                            app.sharing.receive(from, form.newItem(null, zone), role)
+                        },
+                        onBack = { showPeople = false },
+                    )
+                    else -> SettingsTab(onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true })
                 }
             }
         }
@@ -313,13 +342,18 @@ private fun AddButton(onSpeak: () -> Unit, onWrite: () -> Unit) {
 }
 
 @Composable
-private fun SettingsTab(onDiagnostic: () -> Unit) {
+private fun SettingsTab(onDiagnostic: () -> Unit, onPeople: () -> Unit) {
     val app = LocalContext.current.applicationContext as CairnApp
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Réglages", style = MaterialTheme.typography.headlineSmall)
+        ListItem(
+            headlineContent = { Text("Personnes et partage") },
+            supportingContent = { Text("Qui est concerné, qui doit répondre, connexion simulée") },
+            modifier = Modifier.clickable(onClick = onPeople),
+        )
         ListItem(
             headlineContent = { Text("Diagnostic système") },
             supportingContent = { Text("Permissions, alarme, vault, notifications, temps d'écran") },
