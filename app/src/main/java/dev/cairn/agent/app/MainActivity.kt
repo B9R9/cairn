@@ -5,13 +5,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import dev.cairn.agent.AlarmTestReceiver
 import dev.cairn.agent.domains.capture.ACTION_CAPTURE
+import dev.cairn.agent.domains.focus.FocusSchedule
 
 class MainActivity : ComponentActivity() {
 
@@ -25,10 +24,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AlarmTestReceiver.ensureChannel(this)
+        FocusSchedule.ensure(this)
         handleAlarmExtra(intent)
         handleCaptureAction(intent)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            CairnTheme {
                 CairnShell(refresh, captureRequest) { refresh++ }
             }
         }

@@ -101,7 +101,7 @@ Ne lance un cycle que lorsque tous ses prérequis (`Prérequis`) sont `[x] DONE`
 
 ## 3. Tableau de suivi global des Cycles
 
-*En validation sur appareil : **`C02`**, **`C03`***
+*En validation sur appareil : **`C02`**, **`C03`**, **`C04`**, **`C05`***
 
 | État | Cycle | Phase | Fichier de tickets | Prérequis | Avancement Pulses | Pulse Tests | Validation Appareil | Friction moy. | Estimation agent IA | Modèles (local / agy / claude) |
 | :---: | :---: | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -109,8 +109,8 @@ Ne lance un cycle que lorsque tous ses prérequis (`Prérequis`) sont `[x] DONE`
 | `[x]` | **`C01`** | Phase 1 | [C01 — Socle Room, FTS5 & Orchestrateur](C01-socle-room-orchestrateur.md) | `C00` | `5 / 5` | `[x]` `C01-P5` | `[x]` Nothing Phone (3a) Lite | 2.4/5 (max 3) | ~2 h 25 | 3 / 1 / 1 |
 | `[?]` | **`C02`** | Phase 1 | [C02 — Vault Obsidian SAF, FTS5 & Capture](C02-vault-obsidian-capture.md) | `C01` | `8 / 8` | `[x]` `C02-P8` | `[ ]` | 3.2/5 (max 4) | ~4 h 25 | 1 / 3 / 1 |
 | `[?]` | **`C03`** | Phase 1 | [C03 — Agenda Déterministe & Pending Actions](C03-agenda-pending-actions.md) | `C01` | `4 / 4` | `[x]` `C03-P4` | `[ ]` | 3.0/5 (max 3) | ~2 h 35 | 1 / 2 / 1 |
-| `[ ]` | **`C04`** | Phase 2 | [C04 — Digest Notifications & Temps d'Écran](C04-focus-notifs-temps-ecran.md) | `C01`, `C02` | `0 / 5` | `[ ]` `C04-P5` | `[ ]` | 2.8/5 (max 4) | ~3 h 05 | 2 / 2 / 1 |
-| `[ ]` | **`C05`** | Phase 2 | [C05 — Départs Vocaux T-60/T-30/T-10 & TTS](C05-departs-vocaux-tts.md) | `C01` | `0 / 5` | `[ ]` `C05-P5` | `[ ]` | 3.0/5 (max 4) | ~3 h 20 | 2 / 1 / 2 |
+| `[?]` | **`C04`** | Phase 2 | [C04 — Digest Notifications & Temps d'Écran](C04-focus-notifs-temps-ecran.md) | `C01`, `C02` | `5 / 5` | `[x]` `C04-P5` | `[ ]` | 2.8/5 (max 4) | ~3 h 05 | 2 / 2 / 1 |
+| `[?]` | **`C05`** | Phase 2 | [C05 — Départs Vocaux T-60/T-30/T-10 & TTS](C05-departs-vocaux-tts.md) | `C01` | `5 / 5` | `[x]` `C05-P5` | `[ ]` | 3.0/5 (max 4) | ~3 h 20 | 2 / 1 / 2 |
 | `[ ]` | **`C06`** | Phase 2 | [C06 — Sport, Gravel & Journal Quotidien](C06-sport-gravel-journal.md) | `C02`, `C04` | `0 / 5` | `[ ]` `C06-P5` | `[ ]` | 2.8/5 (max 4) | ~3 h 05 | 2 / 1 / 2 |
 | `[ ]` | **`C07`** | Phase 3 | [C07 — Placards, Menu Pivot & Liste de Courses](C07-cuisine-placards-courses.md) | `C01`, `C02` | `0 / 5` | `[ ]` `C07-P5` | `[ ]` | 2.2/5 (max 3) | ~3 h 00 | 3 / 1 / 1 |
 | `[ ]` | **`C08`** | Phase 3 | [C08 — OCR Local ML Kit (Tickets & Placards)](C08-ocr-mlkit-tickets-placards.md) | `C02`, `C03`, `C07` | `0 / 4` | `[ ]` `C08-P4` | `[ ]` | 3.5/5 (max 4) | ~3 h 10 | 0 / 2 / 2 |
@@ -120,7 +120,7 @@ Ne lance un cycle que lorsque tous ses prérequis (`Prérequis`) sont `[x] DONE`
 | `[ ]` | **`C12`** | Phase 4 | [C12 — Contrats JSON (8 outils) & Cascade Niv. 1/2](C12-contrats-json-cascade.md) | `C02`–`C04`, `C06`, `C07`, `C09`, `C11` | `0 / 4` | `[ ]` `C12-P4` | `[ ]` | 3.5/5 (max 4) | ~3 h 10 | 0 / 2 / 2 |
 | `[ ]` | **`C13`** | Phase 4 | [C13 — Pilotage Deezer, Routines & Polissage v1.0](C13-deezer-routines-polissage.md) | `C05`, `C11`, `C12` | `0 / 4` | `[ ]` `C13-P4` | `[ ]` | 3.2/5 (max 4) | ~3 h 05 | 1 / 2 / 1 |
 
-**Progression globale :** `2 / 14` cycles terminés (`C00` et `C01` validés · `10 / 58` pulses terminées).
+**Progression globale :** `2 / 14` cycles terminés (`C00` et `C01` validés · `27 / 61` pulses terminées).
 
 ---
 

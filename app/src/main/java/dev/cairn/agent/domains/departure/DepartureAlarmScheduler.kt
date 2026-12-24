@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 
 /** Programme les jalons vocaux T-60, T-30, T-10 pour un plan de départ. */
 class DepartureAlarmScheduler(private val context: Context) {
@@ -28,9 +29,13 @@ class DepartureAlarmScheduler(private val context: Context) {
             }
             val triggerAt = plan.departureTimeMillis - offsetMin * 60_000L
             if (triggerAt <= now) continue // Jalon déjà passé, on le saute
-            scheduleStage(plan, stage, triggerAt)
+            scheduleStage(plan.id, stage, triggerAt)
         }
     }
+
+    /** Sans cette autorisation, les rappels peuvent arriver en retard. */
+    fun canScheduleExact(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
 
     /** Annule les 3 jalons d'un plan. */
     fun cancel(plan: DeparturePlanEntity) {
@@ -39,30 +44,23 @@ class DepartureAlarmScheduler(private val context: Context) {
         }
     }
 
-    /** Reprogramme tous les plans actifs (après reboot). */
-    fun rescheduleAll(dao: DeparturePlanDao, block: suspend () -> List<DeparturePlanEntity>) {
-        // Appelé depuis un coroutine
-    }
-
-    private fun scheduleStage(plan: DeparturePlanEntity, stage: Stage, triggerAt: Long) {
+    private fun scheduleStage(planId: Long, stage: Stage, triggerAt: Long) {
         val intent = Intent(context, VoiceReminderReceiver::class.java).apply {
-            putExtra(EXTRA_PLAN_ID, plan.id)
+            // Le reste est relu en base au déclenchement : la checklist a pu changer entre-temps.
+            putExtra(EXTRA_PLAN_ID, planId)
             putExtra(EXTRA_STAGE, stage.name)
-            putExtra(EXTRA_LABEL, plan.label)
-            putExtra(EXTRA_CONTEXT, plan.contextType.name)
-            putExtra(EXTRA_CHECKLIST_CSV, plan.checklistCsv)
         }
         val pendingIntent = PendingIntent.getBroadcast(
             context,
-            requestCode(plan.id, stage),
+            requestCode(planId, stage),
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        alarmManager.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            triggerAt,
-            pendingIntent,
-        )
+        if (canScheduleExact()) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        }
     }
 
     private fun cancelStage(planId: Long, stage: Stage) {
@@ -72,8 +70,9 @@ class DepartureAlarmScheduler(private val context: Context) {
             requestCode(planId, stage),
             intent,
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-        )
-        pendingIntent?.cancel()
+        ) ?: return
+        alarmManager.cancel(pendingIntent)
+        pendingIntent.cancel()
     }
 
     private fun requestCode(planId: Long, stage: Stage): Int =
@@ -82,8 +81,5 @@ class DepartureAlarmScheduler(private val context: Context) {
     companion object {
         const val EXTRA_PLAN_ID = "plan_id"
         const val EXTRA_STAGE = "stage"
-        const val EXTRA_LABEL = "label"
-        const val EXTRA_CONTEXT = "context"
-        const val EXTRA_CHECKLIST_CSV = "checklist_csv"
     }
 }

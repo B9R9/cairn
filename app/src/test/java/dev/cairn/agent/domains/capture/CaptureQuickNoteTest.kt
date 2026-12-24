@@ -118,4 +118,9 @@ class CaptureQuickNoteTest {
         assertNull(router.route("notez bien ceci"))
         assertNull(router.route("note"))
     }
+
+    @Test fun `seule une commande explicite est une demande de note`() {
+        assertTrue(isNoteCommand(" note : acheter du pain "))
+        assertTrue(!isNoteCommand("départ gravel demain à 8h"))
+    }
 }

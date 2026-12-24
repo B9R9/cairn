@@ -6,6 +6,7 @@ import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 enum class DepartureContext { GRAVEL, WORK, FAMILY, GENERAL }
@@ -29,6 +30,9 @@ interface DeparturePlanDao {
     @Insert
     suspend fun insert(plan: DeparturePlanEntity): Long
 
+    @Update
+    suspend fun update(plan: DeparturePlanEntity)
+
     @Query("SELECT * FROM departure_plans WHERE active = 1 ORDER BY departure_time_millis ASC")
     fun observeActive(): Flow<List<DeparturePlanEntity>>
 
@@ -47,6 +51,8 @@ interface DeparturePlanDao {
     @Query("DELETE FROM departure_plans WHERE id = :id")
     suspend fun delete(id: Long)
 }
+
+data class ChecklistItem(val label: String, val checked: Boolean)
 
 /** Checklists par défaut par contexte de départ. */
 object DepartureChecklists {
@@ -75,7 +81,25 @@ object DepartureChecklists {
         )
     }
 
+    /** Un élément coché est stocké avec ce préfixe : pas de colonne ni de migration en plus. */
+    private const val CHECKED = "[x] "
+
     fun toCsv(items: List<String>): String = items.joinToString(",")
-    fun fromCsv(csv: String): List<String> =
+
+    /** Libellés de tous les éléments, cochés ou non. */
+    fun fromCsv(csv: String): List<String> = items(csv).map { it.label }
+
+    fun items(csv: String): List<ChecklistItem> =
         csv.split(",").map { it.trim() }.filter { it.isNotBlank() }
+            .map { ChecklistItem(it.removePrefix(CHECKED), it.startsWith(CHECKED)) }
+
+    /** Éléments pas encore cochés, seuls énoncés par la voix. */
+    fun remaining(csv: String): List<String> = items(csv).filterNot { it.checked }.map { it.label }
+
+    fun setChecked(csv: String, label: String, checked: Boolean): String = toCsv(
+        items(csv).map { item ->
+            val isChecked = if (item.label == label) checked else item.checked
+            if (isChecked) CHECKED + item.label else item.label
+        }
+    )
 }

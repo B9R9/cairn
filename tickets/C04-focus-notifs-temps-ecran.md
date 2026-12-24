@@ -2,7 +2,7 @@
 
 ← [Retour à l'Index des Cycles](INDEX.md) · Réf. : [roadmap.md](../roadmap.md) · [spec.md](../spec.md)
 
-* **Statut du cycle :** `[ ] TODO`
+* **Statut du cycle :** `[?] REVIEW`
 * **Phase :** Phase 2 — Temps d'Écran, Notifications, Sport/Gravel & Départs Vocaux
 * **Prérequis (`depends_on`) :** `C01`, `C02`
 * **Débloque :** `C06`, `C09`, `C12`
