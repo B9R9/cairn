@@ -8,6 +8,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,7 +28,8 @@ class FocusScheduleTest {
         FocusSchedule.ensure(context)
 
         assertEquals(WorkInfo.State.ENQUEUED, work(FocusSchedule.DAILY_DIGEST).state)
-        assertEquals(WorkInfo.State.ENQUEUED, work(FocusSchedule.PERIODIC_SCREEN_TIME).state)
+        // Sans délai initial, le premier relevé peut déjà avoir démarré.
+        assertFalse(work(FocusSchedule.PERIODIC_SCREEN_TIME).state.isFinished)
     }
 
     @Test fun `changer l'heure deplace le prochain digest`() {
