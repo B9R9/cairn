@@ -108,6 +108,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var showDiagnostic by rememberSaveable { mutableStateOf(false) }
     var showPeople by rememberSaveable { mutableStateOf(false) }
+    var openPerson by rememberSaveable { mutableStateOf<Long?>(null) }
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     /** Garde filtres et défilement des onglets pendant qu'une entrée est ouverte. */
@@ -270,7 +271,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
                         selected = tab == entry,
-                        onClick = { tab = entry; showDiagnostic = false; showPeople = false },
+                        onClick = { tab = entry; showDiagnostic = false; showPeople = false; openPerson = null },
                         icon = { Icon(entry.icon, contentDescription = null) },
                         label = { Text(entry.label) },
                     )
@@ -323,6 +324,8 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
                             val form = (draft?.let { written.withDetected(it, zone) } ?: written).copy(kind = kind)
                             app.sharing.receive(from, form.newItem(null, zone), role)
                         },
+                        openId = openPerson,
+                        onOpen = { openPerson = it },
                         onBack = { showPeople = false },
                     )
                     else -> SettingsTab(onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true })

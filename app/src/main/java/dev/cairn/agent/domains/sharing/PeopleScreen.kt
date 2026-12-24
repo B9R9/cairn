@@ -54,10 +54,12 @@ internal fun PeopleScreen(
     zone: ZoneId,
     /** Texte écrit depuis un téléphone simulé. */
     onReceive: suspend (from: PersonEntity, text: String, role: PersonRole) -> Unit,
+    /** Personne dont le téléphone simulé est ouvert. */
+    openId: Long?,
+    onOpen: (Long?) -> Unit,
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var edited by remember { mutableStateOf<PersonEntity?>(null) }
 
     val peer = people.find { it.id == openId }
@@ -66,7 +68,7 @@ internal fun PeopleScreen(
             peer, people, shared, today, zone,
             onRespond = { itemId, response -> scope.launch { sharing.respond(itemId, peer.id, response) } },
             onSend = { text, role -> scope.launch { onReceive(peer, text, role) } },
-            onBack = { openId = null },
+            onBack = { onOpen(null) },
         )
         return
     }
@@ -99,7 +101,7 @@ internal fun PeopleScreen(
                 trailingContent = {
                     IconButton({ edited = person }) { Icon(Icons.Filled.Edit, "Modifier ${person.name}") }
                 },
-                modifier = Modifier.clickable { openId = person.id },
+                modifier = Modifier.clickable { onOpen(person.id) },
             )
         }
         item {
