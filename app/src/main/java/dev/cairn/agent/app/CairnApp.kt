@@ -7,6 +7,9 @@ import dev.cairn.agent.domains.agenda.CalendarEvents
 import dev.cairn.agent.domains.agenda.ConfirmCalendarEvent
 import dev.cairn.agent.domains.agenda.ParseFrenchEvent
 import dev.cairn.agent.domains.agenda.ScheduleEventRoute
+import dev.cairn.agent.domains.brainstorm.BrainstormSession
+import dev.cairn.agent.domains.brainstorm.BrainstormStore
+import dev.cairn.agent.domains.brainstorm.ExtractIdeas
 import dev.cairn.agent.domains.capture.CaptureQuickNote
 import dev.cairn.agent.domains.capture.CaptureRoute
 import dev.cairn.agent.domains.capture.IndexVaultNotes
@@ -19,6 +22,7 @@ import dev.cairn.agent.shared.vault.SafVaultGateway
 import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.orchestrator.DeterministicRouter
 import dev.cairn.agent.shared.orchestrator.WaterfallOrchestrator
+import java.io.File
 
 /** Dépendances partagées de l'app, créées au premier usage. */
 class CairnApp : Application() {
@@ -29,6 +33,8 @@ class CairnApp : Application() {
     val captureNote by lazy { CaptureQuickNote(vault, indexVault) }
 
     val items by lazy { ItemRepository(database, vault, indexVault, captureNote) }
+
+    val brainstorm by lazy { BrainstormSession(ExtractIdeas(), BrainstormStore(File(noBackupFilesDir, "brainstorm.json"))) }
 
     val calendarEvents by lazy { CalendarEvents(this) }
     val calendarWriter by lazy { AndroidCalendarWriter(this) }

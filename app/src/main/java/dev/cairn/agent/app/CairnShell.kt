@@ -52,6 +52,7 @@ import dev.cairn.agent.Checks
 import dev.cairn.agent.domains.agenda.CalendarEvent
 import dev.cairn.agent.domains.agenda.CalendarEventDraft
 import dev.cairn.agent.domains.agenda.CalendarEvents
+import dev.cairn.agent.domains.brainstorm.BrainstormScreen
 import dev.cairn.agent.domains.capture.ReadNoteScreen
 import dev.cairn.agent.domains.focus.FocusDashboardCard
 import dev.cairn.agent.domains.focus.FocusNotifications
@@ -90,7 +91,7 @@ private const val NEW_VOICE = "new:voice"
 private const val NEW_CHILD = "new:child:"
 
 @Composable
-internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit) {
+internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: Int, onChanged: () -> Unit) {
     val ctx = LocalContext.current
     val app = ctx.applicationContext as CairnApp
     val scope = rememberCoroutineScope()
@@ -108,9 +109,22 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
     val tabStates = rememberSaveableStateHolder()
     var vaultNote by remember { mutableStateOf<VaultFtsEntity?>(null) }
 
+    var brainstorming by rememberSaveable { mutableStateOf(false) }
+
+    /** Une dictée couperait le micro d'une séance en cours : on rouvre plutôt la séance. */
+    fun speak() {
+        if (app.brainstorm.state.value.isActive) brainstorming = true else editing = NEW_VOICE
+    }
+
     // Tuile rapide : ouvre la prise de note à la voix.
     LaunchedEffect(captureRequest) {
-        if (captureRequest > 0) editing = NEW_VOICE
+        if (captureRequest > 0) speak()
+    }
+    LaunchedEffect(brainstormRequest) {
+        if (brainstormRequest > 0) {
+            // Quitter l'éditeur ici perdrait la saisie en cours.
+            if (editing == null) brainstorming = true else toast("Termine ta saisie pour voir la séance.")
+        }
     }
 
     var vaultProblem by remember { mutableStateOf<String?>(null) }
@@ -178,6 +192,11 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
         validate = { validate(it.actionId, it.draft) },
     )
     val opened = openKey?.let { key -> feed.find { it.key == key } }
+
+    if (brainstorming) {
+        BrainstormScreen(app.brainstorm, app.items, onClose = { brainstorming = false })
+        return
+    }
 
     val edited = editing
     if (edited != null) {
@@ -260,7 +279,9 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
             }
         },
         floatingActionButton = {
-            if (tab != Tab.SETTINGS) AddButton(onSpeak = { editing = NEW_VOICE }, onWrite = { editing = NEW })
+            if (tab != Tab.SETTINGS) {
+                AddButton(onSpeak = ::speak, onWrite = { editing = NEW }, onBrainstorm = { brainstorming = true })
+            }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
@@ -304,13 +325,14 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, onChanged: () -> Unit
 }
 
 @Composable
-private fun AddButton(onSpeak: () -> Unit, onWrite: () -> Unit) {
+private fun AddButton(onSpeak: () -> Unit, onWrite: () -> Unit, onBrainstorm: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         FloatingActionButton({ expanded = true }) { Icon(Icons.Filled.Add, "Ajouter") }
         DropdownMenu(expanded, { expanded = false }) {
             DropdownMenuItem({ Text("Parler") }, { expanded = false; onSpeak() })
             DropdownMenuItem({ Text("Écrire") }, { expanded = false; onWrite() })
+            DropdownMenuItem({ Text("Brainstorming") }, { expanded = false; onBrainstorm() })
         }
     }
 }
