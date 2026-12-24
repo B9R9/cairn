@@ -25,4 +25,9 @@ interface VaultGateway {
     suspend fun listNotes(): List<VaultNote>
 
     suspend fun read(uri: String, maxChars: Int): String
+
+    /** Remplace le contenu d'une note existante. */
+    suspend fun write(uri: String, content: String): VaultNote
+
+    suspend fun delete(uri: String)
 }

@@ -8,6 +8,7 @@ import dev.cairn.agent.domains.agenda.ScheduleEventRoute
 import dev.cairn.agent.domains.capture.CaptureQuickNote
 import dev.cairn.agent.domains.capture.CaptureRoute
 import dev.cairn.agent.domains.capture.IndexVaultNotes
+import dev.cairn.agent.domains.items.ItemRepository
 import dev.cairn.agent.shared.vault.SafVaultGateway
 import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.orchestrator.DeterministicRouter
@@ -20,6 +21,8 @@ class CairnApp : Application() {
     val vault by lazy { SafVaultGateway(this) { Checks.vaultUri(this) } }
     val indexVault by lazy { IndexVaultNotes(vault, database.vaultFtsDao()) }
     val captureNote by lazy { CaptureQuickNote(vault, indexVault) }
+
+    val items by lazy { ItemRepository(database, vault, indexVault, captureNote) }
 
     val calendarWriter by lazy { AndroidCalendarWriter(this) }
     val parseFrenchEvent by lazy { ParseFrenchEvent() }

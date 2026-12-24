@@ -15,10 +15,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-enum class CaptureSource { VOICE, TEXT, CLIPBOARD }
+enum class CaptureSource { VOICE, TEXT, CLIPBOARD, BRAINSTORM }
 
 sealed interface CaptureResult {
-    data class Saved(val path: String) : CaptureResult
+    data class Saved(val path: String, val uri: String) : CaptureResult
     sealed interface Failure : CaptureResult { val message: String }
     data object EmptyText : Failure { override val message = "Rien à enregistrer." }
     data object VaultMissing : Failure {
@@ -80,7 +80,7 @@ class CaptureQuickNote(
         } catch (e: Exception) {
             android.util.Log.w("Cairn", "Note non indexée", e)
         }
-        return CaptureResult.Saved(note.path)
+        return CaptureResult.Saved(note.path, note.uri)
     }
 }
 
