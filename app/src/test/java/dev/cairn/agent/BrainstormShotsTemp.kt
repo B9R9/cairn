@@ -4,11 +4,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.testing.WorkManagerTestInitHelper
 import dev.cairn.agent.app.*
 import dev.cairn.agent.domains.brainstorm.*
 import java.io.File
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -18,7 +21,12 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "fr-w412dp-h900dp-xhdpi")
 class BrainstormShotsTemp {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val workManager = object : ExternalResource() {
+        override fun before() =
+            WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext())
+    }
+
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     private fun shot(name: String) = compose.runOnUiThread {
         val view = compose.activity.window.decorView

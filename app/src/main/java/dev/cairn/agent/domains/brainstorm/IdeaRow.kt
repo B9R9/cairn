@@ -1,17 +1,25 @@
 package dev.cairn.agent.domains.brainstorm
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,38 +57,39 @@ internal fun IdeaRow(proposed: ProposedIdea, enabled: Boolean, onSelect: (Long, 
     )
 }
 
+/** Plein écran, comme l'éditeur des autres entrées : le clavier laisse la place aux champs. */
 @Composable
-internal fun EditIdeaDialog(idea: Idea, onDismiss: () -> Unit, onConfirm: (Idea) -> Unit) {
+internal fun EditIdeaScreen(idea: Idea, onDismiss: () -> Unit, onConfirm: (Idea) -> Unit) {
     var draft by remember { mutableStateOf(idea) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Modifier l'item") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    draft.title, { draft = draft.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("Description courte") },
-                )
-                OutlinedTextField(
-                    draft.details, { draft = draft.copy(details = it) }, Modifier.fillMaxWidth(),
-                    label = { Text("Détails") }, maxLines = 5,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(draft.kind == ItemKind.ACTION, { draft = draft.copy(kind = ItemKind.ACTION) }, { Text("Action") })
-                    FilterChip(draft.kind == ItemKind.NOTE, { draft = draft.copy(kind = ItemKind.NOTE) }, { Text("Note") })
-                    FilterChip(draft.important, { draft = draft.copy(important = !draft.important) }, { Text("Important") })
-                }
-                draft.dueAt?.let { due ->
-                    TextButton({ draft = draft.copy(dueAt = null, dueHasTime = false) }) {
-                        Text("Retirer la date : ${dueLabel(due, draft.dueHasTime)}")
-                    }
+    BackHandler(onBack = onDismiss)
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Modifier l'item", style = MaterialTheme.typography.headlineSmall)
+            OutlinedTextField(
+                draft.title, { draft = draft.copy(title = it) }, Modifier.fillMaxWidth(), label = { Text("Description courte") },
+            )
+            OutlinedTextField(
+                draft.details, { draft = draft.copy(details = it) }, Modifier.fillMaxWidth(), label = { Text("Détails") },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(draft.kind == ItemKind.ACTION, { draft = draft.copy(kind = ItemKind.ACTION) }, { Text("Action") })
+                FilterChip(draft.kind == ItemKind.NOTE, { draft = draft.copy(kind = ItemKind.NOTE) }, { Text("Note") })
+                FilterChip(draft.important, { draft = draft.copy(important = !draft.important) }, { Text("Important") })
+            }
+            draft.dueAt?.let { due ->
+                OutlinedButton({ draft = draft.copy(dueAt = null, dueHasTime = false) }) {
+                    Text("Retirer la date : ${dueLabel(due, draft.dueHasTime)}")
                 }
             }
-        },
-        confirmButton = {
-            TextButton({ onConfirm(draft.copy(title = draft.title.trim())) }, enabled = draft.title.isNotBlank()) { Text("Valider") }
-        },
-        dismissButton = { TextButton(onDismiss) { Text("Annuler") } },
-    )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ onConfirm(draft.copy(title = draft.title.trim())) }, enabled = draft.title.isNotBlank()) { Text("Valider") }
+                OutlinedButton(onDismiss) { Text("Annuler") }
+            }
+        }
+    }
 }
 
 private fun dueLabel(millis: Long, hasTime: Boolean): String =

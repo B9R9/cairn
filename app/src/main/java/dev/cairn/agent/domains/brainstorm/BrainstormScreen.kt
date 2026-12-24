@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -122,9 +123,20 @@ internal fun BrainstormContent(
     var confirmDiscard by remember { mutableStateOf(false) }
     val stopped = state.phase == BrainstormPhase.STOPPED
 
+    val scroll = rememberLazyListState()
+
+    editing?.let { proposed ->
+        EditIdeaScreen(proposed.idea, onDismiss = { editing = null }) {
+            onEdit(proposed.id, it)
+            editing = null
+        }
+        return
+    }
+
     Surface(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.safeDrawingPadding(),
+            scroll,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -175,12 +187,6 @@ internal fun BrainstormContent(
         }
     }
 
-    editing?.let { proposed ->
-        EditIdeaDialog(proposed.idea, onDismiss = { editing = null }) {
-            onEdit(proposed.id, it)
-            editing = null
-        }
-    }
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
