@@ -26,7 +26,10 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "fr-w412dp-h900dp-xhdpi")
 class ShotsTemp {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule(order = 0) val wm = object : org.junit.rules.ExternalResource() {
+        override fun before() = androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext())
+    }
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
     private fun shot(name: String) {
         compose.waitForIdle()
