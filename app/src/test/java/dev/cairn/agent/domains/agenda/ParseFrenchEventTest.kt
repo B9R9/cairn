@@ -89,6 +89,26 @@ class ParseFrenchEventTest {
         assertEquals(45L, result.durationMin)
     }
 
+    @Test fun `duree en heures distincte de l'heure de debut`() {
+        val cases = mapOf(
+            "gravel demain à 8h pendant 2h" to 120L,
+            "gravel pendant 2h demain à 8h" to 120L,
+            "gravel demain à 8h pendant 1h30" to 90L,
+            "gravel demain à 8h pendant 2 heures" to 120L,
+        )
+        for ((text, minutes) in cases) {
+            val result = parser.parse(text)!!
+            assertEquals(text, minutes, result.durationMin)
+            assertTrue(text, result.startIso.contains("2025-01-16T08:00"))
+            assertEquals(text, "gravel", result.title)
+        }
+    }
+
+    @Test fun `une heure impossible n'est pas une heure`() {
+        assertEquals(Confidence.PARTIAL, parser.parse("rdv demain à 25h")!!.confidence)
+        assertEquals(Confidence.PARTIAL, parser.parse("rdv demain à 12:75")!!.confidence)
+    }
+
     @Test fun `sans heure confidence PARTIAL`() {
         val result = parser.parse("RDV dentiste demain")
         assertNotNull(result)

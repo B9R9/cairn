@@ -7,32 +7,35 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.shared.db.CairnDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
  * Carte des départs actifs sur l'onglet Aujourd'hui.
- * Affiche le prochain départ avec un bouton « Itinéraire » qui ouvre Google Maps.
+ * Affiche le prochain départ, sa checklist cochable et un bouton « Itinéraire » qui ouvre Google Maps.
  */
 @Composable
 fun DepartureCard(
     database: CairnDatabase,
+    onCancel: (DeparturePlanEntity) -> Unit,
+    onCheck: (planId: Long, item: String, checked: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -40,17 +43,17 @@ fun DepartureCard(
         .observeActive()
         .collectAsState(initial = emptyList())
 
-    val nextPlan = plans.firstOrNull() ?: return
+    val nextPlan = plans.firstOrNull { it.departureTimeMillis > System.currentTimeMillis() } ?: return
 
-    val timeFormat = SimpleDateFormat("HH:mm", Locale.FRENCH)
+    val timeFormat = SimpleDateFormat("EEEE d MMMM 'à' HH:mm", Locale.FRENCH)
     val departureTime = timeFormat.format(Date(nextPlan.departureTimeMillis))
-    val checklist = DepartureChecklists.fromCsv(nextPlan.checklistCsv)
+    val checklist = DepartureChecklists.items(nextPlan.checklistCsv)
 
     Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Prochain départ", style = MaterialTheme.typography.labelMedium)
             Text(
-                "${nextPlan.label} à $departureTime",
+                "${nextPlan.label}, $departureTime",
                 style = MaterialTheme.typography.titleMedium,
             )
             Text(
@@ -59,11 +62,17 @@ fun DepartureCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            if (checklist.isNotEmpty()) {
-                Text(
-                    checklist.take(3).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            checklist.forEach { item ->
+                Row(
+                    Modifier.fillMaxWidth().toggleable(item.checked, role = Role.Checkbox) { checked ->
+                        onCheck(nextPlan.id, item.label, checked)
+                    }.padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = item.checked, onCheckedChange = null)
+                    Text(item.label, style = MaterialTheme.typography.bodyMedium)
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -77,12 +86,7 @@ fun DepartureCard(
                     Text("Itinéraire")
                 }
                 OutlinedButton(
-                    onClick = {
-                        // Annuler le départ
-                        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
-                            database.departurePlanDao().setActive(nextPlan.id, false)
-                        }
-                    }
+                    onClick = { onCancel(nextPlan) }
                 ) {
                     Text("Annuler")
                 }

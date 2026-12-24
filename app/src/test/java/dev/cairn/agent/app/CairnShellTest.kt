@@ -1,5 +1,6 @@
 package dev.cairn.agent.app
 
+import android.app.AlarmManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,10 +11,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.cairn.agent.domains.capture.ACTION_CAPTURE
 import dev.cairn.agent.CairnNotifListener
+import dev.cairn.agent.domains.departure.VoiceReminderReceiver
 import dev.cairn.agent.shared.orchestrator.CairnResult
 import dev.cairn.agent.shared.orchestrator.UserInput
 import kotlinx.coroutines.test.runTest
@@ -23,6 +27,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlarmManager
 
 @RunWith(RobolectricTestRunner::class)
 class CairnShellTest {
@@ -60,6 +66,23 @@ class CairnShellTest {
         tab("Capture").assertIsSelected()
         compose.onNodeWithText("Capturer le presse-papiers").assertExists()
     }
+
+    @Test fun `creer un depart depuis Aujourd'hui programme ses alarmes`() {
+        val alarms = shadowOf(compose.activity.getSystemService(AlarmManager::class.java))
+        assertTrue(alarms.scheduledAlarms.none { it.isDeparture() })
+
+        compose.onNodeWithText("Nouveau départ").performScrollTo().performClick()
+        compose.onNodeWithText("Ex : départ pour Porvoo à 9h").performScrollTo()
+            .performTextInput("départ gravel demain à 23h")
+        compose.onNodeWithText("Créer le départ").performScrollTo().performClick()
+
+        compose.waitUntil(5_000) { alarms.scheduledAlarms.count { it.isDeparture() } == 3 }
+        compose.onNodeWithText("Prochain départ").assertExists()
+    }
+
+    /** WorkManager programme aussi ses propres alarmes. */
+    private fun ShadowAlarmManager.ScheduledAlarm.isDeparture(): Boolean =
+        operation?.let { shadowOf(it).savedIntent.component?.className } == VoiceReminderReceiver::class.java.name
 
     @Test fun `CairnApp expose un orchestrateur utilisable`() = runTest {
         val app = ApplicationProvider.getApplicationContext<CairnApp>()

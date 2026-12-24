@@ -1,10 +1,9 @@
 package dev.cairn.agent.domains.focus
 
 import android.content.Context
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import dev.cairn.agent.Checks
 import dev.cairn.agent.shared.db.CairnDatabase
 import java.time.LocalDate
 import java.time.ZoneId
@@ -18,7 +17,7 @@ class ScreenTimeWorker(appContext: Context, params: WorkerParameters) :
 
     override suspend fun doWork(): Result {
         val context = applicationContext
-        if (!CollectScreenUsage.hasUsagePermission(context)) {
+        if (!Checks.usageAllowed(context)) {
             return Result.success() // Permission non accordée, on réessaiera plus tard
         }
 
@@ -27,7 +26,7 @@ class ScreenTimeWorker(appContext: Context, params: WorkerParameters) :
         val today = LocalDate.now(ZoneId.systemDefault()).toString()
 
         val usages = CollectScreenUsage.collectToday(context)
-        val thresholds = loadThresholds(context)
+        val thresholds = ScreenTimeThresholds.all(context)
 
         for (usage in usages) {
             val threshold = thresholds[usage.packageName]
@@ -51,8 +50,14 @@ class ScreenTimeWorker(appContext: Context, params: WorkerParameters) :
             if (threshold != null && usage.minutesUsed >= threshold) {
                 val log = dao.byDateAndPackage(today, usage.packageName)
                 if (log != null && log.challengeTriggeredCount == 0) {
-                    postChallenge(usage.packageName, usage.minutesUsed, threshold)
-                    dao.incrementChallenge(today, usage.packageName)
+                    val name = appLabel(context, usage.packageName)
+                    val shown = FocusNotifications.show(
+                        context,
+                        NOTIFICATION_BASE + usage.packageName.hashCode().mod(1000),
+                        title = "Temps d'écran",
+                        summary = "$name : ${usage.minutesUsed} min aujourd'hui (seuil : $threshold min).",
+                    )
+                    if (shown) dao.incrementChallenge(today, usage.packageName)
                 }
             }
         }
@@ -64,33 +69,25 @@ class ScreenTimeWorker(appContext: Context, params: WorkerParameters) :
         return Result.success()
     }
 
-    private fun loadThresholds(context: Context): Map<String, Int> {
-        // Seuils par défaut ; à configurer via FocusSettingsScreen (P4)
-        val prefs = context.getSharedPreferences("cairn_focus_thresholds", Context.MODE_PRIVATE)
-        return prefs.all.mapNotNull { (key, value) ->
-            (value as? Int)?.let { key to it }
-        }.toMap()
-    }
-
-    private fun postChallenge(packageName: String, minutes: Int, threshold: Int) {
-        val appName = runCatching {
-            val pm = applicationContext.packageManager
-            pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
-        }.getOrDefault(packageName)
-
-        val notification = NotificationCompat.Builder(applicationContext, DigestWorker.CHANNEL_DIGEST)
-            .setSmallIcon(android.R.drawable.stat_notify_more)
-            .setContentTitle("Temps d'écran")
-            .setContentText("$appName : $minutes min aujourd'hui (seuil : $threshold min).")
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setAutoCancel(true)
-            .build()
-
-        NotificationManagerCompat.from(applicationContext)
-            .notify(DigestWorker.DIGEST_NOTIFICATION_ID + 1, notification)
-    }
-
     companion object {
+        /** Un identifiant par app : deux seuils franchis ne se remplacent pas. */
+        private const val NOTIFICATION_BASE = 10_000
         const val WORK_NAME = "cairn_screen_time_worker"
+    }
+}
+
+/** Seuils quotidiens en minutes, par package. */
+object ScreenTimeThresholds {
+    private const val PREFS = "cairn_focus_thresholds"
+
+    fun all(context: Context): Map<String, Int> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all
+            .mapNotNull { (key, value) -> (value as? Int)?.let { key to it } }.toMap()
+
+    /** [minutes] null ou nul retire le seuil. */
+    fun set(context: Context, packageName: String, minutes: Int?) {
+        val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (minutes == null || minutes <= 0) edit.remove(packageName) else edit.putInt(packageName, minutes)
+        edit.apply()
     }
 }

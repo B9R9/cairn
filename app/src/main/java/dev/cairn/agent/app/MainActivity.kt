@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import dev.cairn.agent.AlarmTestReceiver
 import dev.cairn.agent.domains.capture.ACTION_CAPTURE
+import dev.cairn.agent.domains.focus.FocusSchedule
 
 class MainActivity : ComponentActivity() {
 
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AlarmTestReceiver.ensureChannel(this)
+        FocusSchedule.ensure(this)
         handleAlarmExtra(intent)
         handleCaptureAction(intent)
         setContent {

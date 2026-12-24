@@ -1,11 +1,8 @@
 package dev.cairn.agent.domains.focus
 
 import android.content.Context
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import dev.cairn.agent.R
 import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.db.QueuedNotificationEntity
 
@@ -14,51 +11,43 @@ class DigestWorker(appContext: Context, params: WorkerParameters) :
     CoroutineWorker(appContext, params) {
 
     override suspend fun doWork(): Result {
-        val db = CairnDatabase.get(applicationContext)
-        val dao = db.queuedNotificationDao()
+        val dao = CairnDatabase.get(applicationContext).queuedNotificationDao()
 
         val pending = dao.pending()
-        if (pending.isEmpty()) return Result.success()
+        if (pending.isNotEmpty() && publish(pending)) {
+            // Par lots : SQLite limite le nombre de paramètres d'une requête.
+            pending.map { it.id }.chunked(500).forEach { dao.markDigested(it) }
+        }
 
-        postDigestNotification(pending)
-        dao.markDigested(pending.map { it.id })
+        // Lues ou non, les notifications de plus de 7 jours sont effacées.
+        dao.deleteOlderThan(System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000L)
 
-        // Nettoyer les anciennes notifications digérées (> 7 jours)
-        val weekAgo = System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000L
-        dao.deleteOlderThan(weekAgo)
-
+        if (FocusSchedule.DAILY_DIGEST in tags) FocusSchedule.realignDigest(applicationContext)
         return Result.success()
     }
 
-    private fun postDigestNotification(pending: List<QueuedNotificationEntity>) {
-        val count = pending.size
-        val apps = pending.map { it.packageName }.distinct().size
-
-        val title = if (count == 1) "1 notification" else "$count notifications"
-        val content = buildString {
-            append("${pending.take(3).joinToString(" · ") { truncate(it.title, 40) }}")
-            if (count > 3) append(" … et ${count - 3} autre(s)")
-        }
-
-        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_DIGEST)
-            .setSmallIcon(android.R.drawable.stat_notify_more)
-            .setContentTitle(title)
-            .setContentText(content)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(content))
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setAutoCancel(true)
-            .build()
-
-        NotificationManagerCompat.from(applicationContext)
-            .notify(DIGEST_NOTIFICATION_ID, notification)
+    /** Retourne false si rien n'a été affiché : les notifications restent alors en attente. */
+    private fun publish(pending: List<QueuedNotificationEntity>): Boolean {
+        val lines = digestLines(pending) { appLabel(applicationContext, it) }
+        return FocusNotifications.show(
+            applicationContext,
+            DIGEST_NOTIFICATION_ID,
+            title = if (pending.size == 1) "1 notification" else "${pending.size} notifications",
+            summary = lines.first(),
+            details = lines.joinToString("\n"),
+        )
     }
 
-    private fun truncate(s: String, max: Int): String =
-        if (s.length <= max) s else s.take(max - 1) + "…"
-
     companion object {
-        const val CHANNEL_DIGEST = "cairn_digest"
         const val DIGEST_NOTIFICATION_ID = 9001
         const val WORK_NAME = "cairn_digest_worker"
     }
 }
+
+/** Une ligne par app, la plus bavarde d'abord : « Messages (3) : Alice, Bob ». */
+internal fun digestLines(pending: List<QueuedNotificationEntity>, label: (String) -> String): List<String> =
+    pending.groupBy { it.packageName }.entries.sortedByDescending { it.value.size }.map { (app, items) ->
+        val titles = items.map { it.title }.filter { it.isNotBlank() }.distinct()
+        val shown = titles.take(3).joinToString(", ") { if (it.length <= 40) it else it.take(39) + "…" }
+        "${label(app)} (${items.size})" + if (shown.isEmpty()) "" else " : $shown"
+    }

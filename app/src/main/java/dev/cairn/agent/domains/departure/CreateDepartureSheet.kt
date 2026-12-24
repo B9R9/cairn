@@ -2,7 +2,6 @@ package dev.cairn.agent.domains.departure
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -20,24 +19,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import dev.cairn.agent.shared.db.CairnDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
- * Sheet de création d'un départ : libellé, contexte, heure.
- * Utilise le parseur FR pour extraire la date/heure du texte libre.
+ * Formulaire de création d'un départ : texte libre avec l'heure, et contexte pour la checklist.
+ * L'appelant enregistre le départ reçu dans [onCreate].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateDepartureSheet(
-    database: CairnDatabase,
-    parseFrenchEvent: dev.cairn.agent.domains.agenda.ParseFrenchEvent,
-    onCreated: () -> Unit,
+    parseDeparture: ParseDeparture,
+    onCreate: (DeparturePlanEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var label by remember { mutableStateOf("") }
@@ -88,30 +79,9 @@ fun CreateDepartureSheet(
 
         Button(
             onClick = {
-                val draft = parseFrenchEvent.parse(label)
-                if (draft == null) {
-                    error = "Impossible de détecter la date/heure. Ex : 'départ pour Porvoo à 9h'"
-                    return@Button
-                }
-                // Parser l'ISO en millis
-                val startMillis = try {
-                    java.time.OffsetDateTime.parse(draft.startIso).toInstant().toEpochMilli()
-                } catch (e: Exception) {
-                    error = "Date invalide."
-                    return@Button
-                }
-
-                val checklist = DepartureChecklists.defaults(contextType)
-                val plan = DeparturePlanEntity(
-                    label = draft.title.ifBlank { label },
-                    contextType = contextType,
-                    departureTimeMillis = startMillis,
-                    checklistCsv = DepartureChecklists.toCsv(checklist),
-                )
-
-                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                    database.departurePlanDao().insert(plan)
-                    onCreated()
+                when (val parsed = parseDeparture.parse(label, contextType)) {
+                    is ParsedDeparture.Invalid -> error = parsed.message
+                    is ParsedDeparture.Ready -> onCreate(parsed.plan)
                 }
             },
             modifier = Modifier.fillMaxWidth(),

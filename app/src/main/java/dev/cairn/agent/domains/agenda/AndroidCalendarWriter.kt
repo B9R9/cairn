@@ -39,13 +39,13 @@ class AndroidCalendarWriter(private val context: Context) {
         val projection = arrayOf(
             CalendarContract.Calendars._ID,
             CalendarContract.Calendars.IS_PRIMARY,
-            "calendar_access_level", // CAL_ACCESS_LEVEL
         )
         val cursor = context.contentResolver.query(
             CalendarContract.Calendars.CONTENT_URI,
             projection,
-            "calendar_access_level > ?",
-            arrayOf("0"), // CAL_ACCESS_NONE = 0
+            "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= ?",
+            // En dessous, le calendrier est en lecture seule (jours fériés, abonnements).
+            arrayOf(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR.toString()),
             "${CalendarContract.Calendars.IS_PRIMARY} DESC",
         ) ?: return null
 
