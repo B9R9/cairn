@@ -79,7 +79,11 @@ class CairnShellTest {
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithContentDescription("Toutes les apps").fetchSemanticsNodes().isNotEmpty()
             }
-            if (label == "Agenda") compose.onNodeWithContentDescription("Mois suivant").assertIsDisplayed()
+            if (label == "Agenda") {
+                compose.onNodeWithText("Liste").assertIsSelected()
+                compose.onNodeWithText("Mois").performClick()
+                compose.onNodeWithContentDescription("Mois suivant").assertIsDisplayed()
+            }
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
             waitForText("Tes notes et tes actions, avec la recherche Obsidian")
         }

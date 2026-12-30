@@ -42,6 +42,11 @@ internal data class CalendarView(
     val onMonth: (YearMonth) -> Unit,
     val onDay: (LocalDate) -> Unit,
     val onAllow: () -> Unit,
+    /** Liste de tout ce qui vient, jusqu'à [until] ; sinon le mois et un jour. */
+    val list: Boolean,
+    val onList: (Boolean) -> Unit,
+    val until: LocalDate,
+    val onMore: () -> Unit,
 )
 
 /** L'app Notes : toutes les notes et actions. */
@@ -125,9 +130,54 @@ internal fun NotesScreen(
     }
 }
 
-/** L'app Agenda : le mois, puis tout ce qui tombe le jour choisi. */
+/** L'app Agenda : tout ce qui vient, classé par date, ou le mois. */
 @Composable
 internal fun AgendaScreen(
+    feed: List<FeedEntry>, today: LocalDate, zone: ZoneId, calendar: CalendarView, actions: FeedActions,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+            FilterChip(calendar.list, { calendar.onList(true) }, { Text("Liste") })
+            FilterChip(!calendar.list, { calendar.onList(false) }, { Text("Mois") })
+        }
+        if (calendar.list) AgendaList(feed, today, zone, calendar, actions) else AgendaMonth(feed, today, zone, calendar, actions)
+    }
+}
+
+@Composable
+private fun AgendaList(
+    feed: List<FeedEntry>, today: LocalDate, zone: ZoneId, calendar: CalendarView, actions: FeedActions,
+) {
+    val days = remember(feed, today, calendar.until, zone) { agendaDays(feed, today, calendar.until, zone) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = ListPadding) {
+        if (!calendar.allowed) item { CalendarAccess(calendar.onAllow) }
+        days.forEach { (day, entries) ->
+            item(key = "day:$day") {
+                val name = when (day) {
+                    today -> "Aujourd'hui · "
+                    today.plusDays(1) -> "Demain · "
+                    else -> ""
+                }
+                SectionTitle(name + longDayLabel(day) + if (day.year == today.year) "" else " ${day.year}")
+            }
+            items(entries, key = { it.key }) { FeedRow(it, today, zone, actions) }
+        }
+        item {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    if (days.isEmpty()) "Rien de prévu jusqu'au ${longDayLabel(calendar.until).lowercase()} ${calendar.until.year}."
+                    else "Affiché jusqu'au ${longDayLabel(calendar.until).lowercase()} ${calendar.until.year}.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(calendar.onMore) { Text("Voir 3 mois de plus") }
+            }
+        }
+    }
+}
+
+/** Le mois, puis tout ce qui tombe le jour choisi. */
+@Composable
+private fun AgendaMonth(
     feed: List<FeedEntry>, today: LocalDate, zone: ZoneId, calendar: CalendarView, actions: FeedActions,
 ) {
     val counts = remember(feed, calendar.month) {

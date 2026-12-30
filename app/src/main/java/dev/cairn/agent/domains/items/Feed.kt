@@ -218,6 +218,17 @@ internal fun dayEntries(feed: List<FeedEntry>, day: LocalDate, zone: ZoneId): Li
     feed.filter { it.isOn(day, zone) || (it.at == null && it.isNote && it.createdAt.toDay(zone) == day) }
         .sortedWith(byDate)
 
+/**
+ * Ce qui a une date, jour par jour, de [today] à [until] inclus. Les jours vides n'y sont pas.
+ * Un événement de plusieurs jours n'apparaît qu'une fois : le premier jour, ou aujourd'hui s'il a déjà commencé.
+ */
+internal fun agendaDays(feed: List<FeedEntry>, today: LocalDate, until: LocalDate, zone: ZoneId): List<Pair<LocalDate, List<FeedEntry>>> =
+    feed.filter { it.at != null && (it as? FeedEntry.Own)?.item?.done != true }.mapNotNull { entry ->
+        val first = (entry as? FeedEntry.Event)?.event?.firstDay ?: entry.at!!.toDay(zone)
+        val last = (entry as? FeedEntry.Event)?.event?.lastDay ?: first
+        if (last < today || first > until) null else maxOf(first, today) to entry
+    }.groupBy({ it.first }, { it.second }).toSortedMap().map { (day, entries) -> day to entries.sortedWith(byDate) }
+
 /** Tous les mots doivent être présents, sans tenir compte de la casse ni des accents. */
 internal fun matches(entry: FeedEntry, query: String): Boolean {
     val own = entry as? FeedEntry.Own

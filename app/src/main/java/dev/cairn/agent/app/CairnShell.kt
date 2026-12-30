@@ -199,11 +199,19 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
     var agenda by remember { mutableStateOf(emptyList<CalendarEvent>()) }
     var agendaVersion by remember { mutableStateOf(0) }
+    var agendaList by rememberSaveable { mutableStateOf(true) }
+    var agendaMonths by rememberSaveable { mutableStateOf(3) }
+    /** Les événements de la liste de l'app Agenda, bien au-delà du mois affiché. */
+    var upcoming by remember { mutableStateOf(emptyList<CalendarEvent>()) }
     val calendarAllowed = remember(refresh, agendaVersion) { app.calendarEvents.allowed() }
     LaunchedEffect(refresh, agendaVersion, month) {
         agenda = app.calendarEvents.between(
             minOf(today, month.atDay(1).minusDays(6)), maxOf(today, month.atEndOfMonth().plusDays(6)), zone,
         )
+    }
+
+    LaunchedEffect(refresh, agendaVersion, agendaMonths, openApp) {
+        if (openApp == MiniApp.AGENDA) upcoming = app.calendarEvents.between(today, today.plusMonths(agendaMonths.toLong()), zone)
     }
 
     // null tant que la base n'a pas répondu : l'écran ne doit pas annoncer une journée vide.
@@ -219,6 +227,8 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     val feed = remember(items, pending, departures, agenda, people, links) {
         buildFeed(items.orEmpty(), pending, departures, agenda, people.orEmpty(), links.orEmpty())
     }
+
+    val agendaFeed = remember(feed, upcoming) { feed.filter { it !is FeedEntry.Event } + upcoming.map { FeedEntry.Event(it) } }
 
     fun confirmEvent(actionId: Long, draft: CalendarEventDraft) {
         scope.launch {
@@ -261,7 +271,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
         setDone = { item, done -> scope.launch { app.items.setDone(item.id, done) } },
         validate = { validate(it.actionId, it.draft) },
     )
-    val opened = openKey?.let { key -> feed.find { it.key == key } }
+    val opened = openKey?.let { key -> feed.find { it.key == key } ?: agendaFeed.find { it.key == key } }
 
     if (brainstorming) {
         BrainstormScreen(app.brainstorm, app.items, app.kitchen, onClose = { brainstorming = false })
@@ -347,7 +357,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
         val initial = target?.let { EntryForm.of(it, zone, known) } ?: when {
             parentId != null -> EntryForm(EntryKind.ACTION)
             proposal != null -> app.chat.form(proposal.first, proposal.second) ?: EntryForm()
-            tab == Tab.APPS && openApp == MiniApp.AGENDA -> EntryForm(EntryKind.ACTION, date = day)
+            tab == Tab.APPS && openApp == MiniApp.AGENDA -> EntryForm(EntryKind.ACTION, date = if (agendaList) today else day)
             else -> EntryForm()
         }
         EditorScreen(
@@ -477,12 +487,14 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         BackHandler { openApp = null }
                         OpenApp(openApp!!, { openApp = null }) {
                             if (openApp == MiniApp.AGENDA) AgendaScreen(
-                                feed, today, zone,
+                                if (agendaList) agendaFeed else feed, today, zone,
                                 CalendarView(
                                     month, day, calendarAllowed,
                                     onMonth = { month = it },
                                     onDay = { day = it; month = YearMonth.from(it) },
                                     onAllow = { calendarPermission.launch(CalendarEvents.PERMISSIONS) },
+                                    list = agendaList, onList = { agendaList = it },
+                                    until = today.plusMonths(agendaMonths.toLong()), onMore = { agendaMonths += 3 },
                                 ),
                                 listActions,
                             ) else NotesScreen(

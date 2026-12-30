@@ -99,6 +99,18 @@ class FeedTest {
         assertTrue(dayEntries(feed, today.plusDays(2), zone).isEmpty())
     }
 
+    @Test fun `l'agenda en liste va d'aujourd'hui a la limite, jour par jour`() {
+        val feed = listOf(
+            event("plus tard", at(28), at(28, 13)), event("séjour", at(22), at(26)), event("matin", at(25, 9), at(25, 10)),
+            item("appeler", due = at(25, 8)), item("en retard", due = at(20)), item("faite", due = at(25), done = true),
+            item("sans date"), event("trop loin", at(30), at(30, 13)),
+        )
+        assertEquals(
+            listOf(today to listOf("séjour"), today.plusDays(1) to listOf("appeler", "matin"), today.plusDays(4) to listOf("plus tard")),
+            agendaDays(feed, today, today.plusDays(5), zone).map { (day, entries) -> day to entries.map { it.title } },
+        )
+    }
+
     @Test fun `la recherche ignore casse et accents`() {
         val entry = item("Réserver le Gîte", details = "près d'Évian")
         assertTrue(matches(entry, "gite evian "))
