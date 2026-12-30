@@ -1,0 +1,119 @@
+poulet|Poulet|GRAM|volaille||2||f|volaille viande
+dinde|Dinde|GRAM|volaille||2||f|volaille viande
+hachepoulet|Poulet haché|GRAM|volaille|soja|2||f|volaille viande
+boeuf|Bœuf haché|GRAM|boeuf||2||f|viande
+boeufmorceaux|Bœuf à mijoter|GRAM|boeuf||3||f|viande
+porc|Porc|GRAM|porc||2||f|viande
+saucisse|Saucisses|PIECE|porc|gluten lait soja moutarde céleri oeuf|1||f|ail oignon poivre porc boeuf paprika
+blanc|Blanc de dinde|SLICE|volaille|lait soja gluten céleri moutarde|1||f|volaille viande poulet dinde
+pepperoni|Pepperoni|GRAM|porc|lait gluten soja moutarde|1||f|ail paprika piment porc boeuf
+saumon|Saumon|GRAM|poisson||3||f|
+saumonfume|Saumon fumé|GRAM|poisson|crustacé mollusque|3||f|
+colin|Colin|GRAM|poisson|crustacé mollusque|2|||
+poissonpane|Poisson pané|PACK|poisson gluten|lait oeuf moutarde céleri crustacé mollusque soja|1|||blé
+crevette|Crevettes|GRAM|poisson crustacé|mollusque sulfite poisson|3|||
+thon|Thon|CAN|poisson|soja crustacé mollusque|1|||
+sardine|Sardines|CAN|poisson|crustacé mollusque|1|||
+tofu|Tofu|GRAM|soja|gluten sésame|1||fp|légumineuse
+oeuf|Œufs|PIECE|oeuf||1||fp|
+lait|Lait|MILLILITER|lait||1||f|
+beurre|Beurre|GRAM|lait||1||f|
+creme|Crème|MILLILITER|lait||1||f|
+fraiche|Crème fraîche|MILLILITER|lait||1||f|
+fromage|Fromage|GRAM|lait|oeuf|1||f|
+parmesan|Parmesan|GRAM|lait|oeuf|2||f|
+mozza|Mozzarella|GRAM|lait||1||f|
+feta|Feta|GRAM|lait||1||fp|
+chevre|Chèvre|GRAM|lait||2||fp|
+halloumi|Halloumi|GRAM|lait||2||fp|
+ricotta|Ricotta|GRAM|lait||1||f|
+frais|Fromage frais|GRAM|lait||1||f|
+yaourt|Yaourt nature|GRAM|lait||1||f|
+rahka|Fromage blanc|GRAM|lait||1||f|
+brisee|Pâte brisée|PIECE|gluten|lait oeuf soja|1||f|blé
+feuilletee|Pâte feuilletée|PIECE|gluten|lait oeuf soja|1|||blé
+pizzapate|Pâte à pizza|PIECE|gluten|lait soja lupin sésame|1||f|blé levure
+gnocchi|Gnocchis|GRAM|gluten|oeuf lait soja sulfite moutarde|1||f|blé pomme terre
+houmous|Houmous|GRAM|sésame|soja lait noix|1||f|pois chiche ail citron
+pdt|Pommes de terre|GRAM|||1||f|
+carotte|Carottes|PIECE|||1||fv|
+oignon|Oignons|PIECE|||1||f|
+ail|Ail|PIECE|||1||b|
+poireau|Poireaux|PIECE|||1|9-4|fv|
+courgette|Courgettes|PIECE|||1|6-10|fv|
+aubergine|Aubergines|PIECE|||2|7-10|fv|
+poivron|Poivrons|PIECE|||2|6-10|fv|
+tomate|Tomates|PIECE|||1|5-10|fv|
+cerise|Tomates cerises|GRAM|||2|5-10|f|
+concombre|Concombre|PIECE|||1|4-10|f|
+salade|Salade|PIECE|||1|4-10|f|
+epinard|Épinards|GRAM|||1||v|
+petitpois|Petits pois|GRAM|||1||v|légumineuse
+haricot|Haricots verts|GRAM|||1||v|légumineuse
+mais|Maïs|GRAM|||1|||
+brocoli|Brocoli|GRAM|||1|6-11|fv|
+choufleur|Chou-fleur|GRAM|||1|7-12|fv|
+chou|Chou|GRAM|||1|8-4|fv|
+champignon|Champignons|GRAM|||2||fv|
+butternut|Courge|GRAM|||1|9-3|fv|
+patatedouce|Patates douces|GRAM|||1|9-4|fv|
+panais|Panais|GRAM|||1|9-4|fv|
+navet|Rutabaga|GRAM|||1|9-4|fv|
+celeri|Céleri-rave|GRAM|||1|9-4|f|
+betterave|Betteraves|GRAM|||1|8-4|fv|
+avocat|Avocats|PIECE|||2||f|
+citron|Citrons|PIECE|||1||f|agrume
+persil|Persil|PIECE|||1||f|
+gingembre|Gingembre|PIECE|||1||b|
+pomme|Pommes|PIECE|||1|8-3|f|
+banane|Bananes|PIECE|||1||f|
+poire|Poires|PIECE|||1|8-1|f|
+clementine|Clémentines|PIECE|||1|11-2|f|agrume mandarine
+orange|Oranges|PIECE|||1|11-4|f|agrume
+baies|Fruits rouges|GRAM|||2|||fraise framboise mûre myrtille groseille baie
+pates|Pâtes|GRAM|gluten|oeuf soja moutarde|1|||blé
+macaroni|Macaronis|GRAM|gluten|oeuf soja moutarde|1|||blé
+lasagne|Feuilles de lasagne|GRAM|gluten|oeuf soja moutarde|1|||blé
+nouilles|Nouilles|GRAM|gluten oeuf|soja moutarde lait|1|||blé oeuf
+riz|Riz|GRAM|||1|||
+risotto|Riz à risotto|GRAM|||1|||
+orge|Orge perlée|GRAM|gluten|soja|1|||
+semoule|Couscous|GRAM|gluten|soja moutarde|1|||blé
+boulgour|Boulgour|GRAM|gluten|soja moutarde|1|||blé
+quinoa|Quinoa|GRAM||gluten|2|||
+corail|Lentilles corail|GRAM||gluten|1||p|légumineuse
+lentille|Lentilles vertes|GRAM||gluten|1||p|légumineuse
+poischiche|Pois chiches|CAN|||1||p|légumineuse
+rouge|Haricots rouges|CAN|||1||p|légumineuse
+concassee|Tomates concassées|CAN|||1|||
+saucetomate|Sauce tomate|JAR||céleri lait|1|||ail oignon basilic
+saucepizza|Sauce à pizza|JAR||céleri lait gluten|1|||ail oignon basilic
+coco|Lait de coco|MILLILITER||sulfite noix|1|||
+pesto|Pesto|JAR|lait noix|arachide oeuf soja sésame|1|||ail basilic pignon cajou
+rosso|Pesto rosso|JAR|lait noix|arachide oeuf soja sulfite sésame|1|||tomate ail basilic pignon cajou
+tortilla|Tortillas|PIECE|gluten|lait soja lupin|1|||blé
+mie|Pain de mie|SLICE|gluten|lait soja oeuf sésame lupin noix|1|||blé levure
+pain|Pain|PIECE|gluten|lait soja oeuf sésame lupin noix|1|||blé levure
+seigle|Pain de seigle|SLICE|gluten|lait soja sésame|1|||
+avoine|Flocons d'avoine|GRAM|gluten|soja lait noix|1|||
+muesli|Muesli|GRAM|gluten noix|lait soja sésame arachide sulfite|1|||raisin noisette amande noix coco avoine
+amande|Amandes|GRAM|noix|arachide sésame|2|||noix
+miel|Miel|GRAM|||1||b|
+chocolat|Chocolat|GRAM|lait|soja noix arachide gluten|1|||cacao
+farine|Farine|GRAM|gluten|soja lupin|1||b|blé
+sucre|Sucre|GRAM|||1||b|
+levure|Levure|GRAM||gluten|1||b|
+chapelure|Chapelure|GRAM|gluten|lait oeuf soja sésame|1|||blé
+huile|Huile|MILLILITER|||1||b|
+vinaigre|Vinaigre|MILLILITER||sulfite|1||b|
+moutarde|Moutarde|GRAM|moutarde|sulfite|1||b|
+soja|Sauce soja|MILLILITER|soja gluten||1||b|blé
+bouillon|Bouillon|PIECE|céleri|gluten lait soja oeuf moutarde|1||b|oignon ail carotte poireau persil
+curry|Curry|GRAM||moutarde céleri gluten sésame arachide|1||b|ail curcuma coriandre cumin gingembre fenugrec
+paprika|Paprika|GRAM||moutarde céleri|1||b|
+cumin|Cumin|GRAM||moutarde céleri arachide sésame|1||b|
+herbes|Herbes de Provence|GRAM||moutarde céleri|1||b|
+cannelle|Cannelle|GRAM||noix|1||b|
+laitavoine|Lait d'avoine|MILLILITER|gluten|soja noix|1|||avoine
+yaourtsoja|Yaourt au soja|GRAM|soja|noix|1||f|légumineuse
+nouillesriz|Nouilles de riz|GRAM||gluten|1|||

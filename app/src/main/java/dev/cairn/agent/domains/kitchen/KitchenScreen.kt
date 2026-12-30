@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 
 private enum class Section(val label: String, val hint: String) {
     MEALS("Repas", "Quiche : 4 œufs, 20 cl de crème"),
+    RECIPES("Recettes", "Cherche : poulet courgette"),
     LIST("Liste", "6 pommes, 1 kg de farine"),
     PANTRY("Placard", "3 œufs, 1 l de lait, plus de beurre"),
 }
@@ -118,7 +119,7 @@ internal fun KitchenScreen(
     if (dictating) {
         // Le texte dicté reste modifiable avant d'être envoyé.
         VoiceScreen(
-            onText = { heard -> text = listOf(text.trim(), heard).filter { it.isNotEmpty() }.joinToString(", "); dictating = false },
+            onText = { heard -> text = listOf(text.trim(), heard).filter { it.isNotEmpty() }.joinToString(if (section == Section.RECIPES) " " else ", "); dictating = false },
             onWrite = { dictating = false },
             onClose = { dictating = false },
         )
@@ -133,6 +134,8 @@ internal fun KitchenScreen(
     fun send() {
         val done = when (section) {
             Section.MEALS -> kitchen.addRecipe(text, moment)
+            // La recherche suit déjà ce qui est écrit.
+            Section.RECIPES -> false
             Section.LIST -> kitchen.addExtras(text)
             Section.PANTRY -> kitchen.takeStock(text)
         }
@@ -142,13 +145,19 @@ internal fun KitchenScreen(
     Column(Modifier.fillMaxSize().imePadding()) {
         PrimaryTabRow(section.ordinal) {
             Section.entries.forEach { entry ->
-                Tab(section == entry, { section = entry; kitchen.dismiss() }, text = { Text(entry.label) })
+                Tab(section == entry, {
+                    // Une recherche n'est pas un article à ajouter, et l'inverse.
+                    if (section != entry && Section.RECIPES in listOf(section, entry)) text = ""
+                    section = entry
+                    kitchen.dismiss()
+                }, text = { Text(entry.label) })
             }
         }
         Column(Modifier.weight(1f)) {
             sections.SaveableStateProvider(section.name) {
                 when (section) {
                     Section.MEALS -> MealsSection(state, kitchen, moment) { moment = it }
+                    Section.RECIPES -> RecipesSection(state, kitchen, text)
                     Section.LIST -> ListSection(state, kitchen, photos, toast)
                     Section.PANTRY -> PantrySection(state, kitchen, photos)
                 }
@@ -160,12 +169,12 @@ internal fun KitchenScreen(
             Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
         ) {
             OutlinedTextField(
-                text, { text = it }, Modifier.weight(1f).semantics { contentDescription = "Ajouter : ${section.label}" },
+                text, { text = it }, Modifier.weight(1f).semantics { contentDescription = if (section == Section.RECIPES) "Chercher une recette" else "Ajouter : ${section.label}" },
                 placeholder = { Text(section.hint) }, maxLines = 4,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             IconButton(::dictate) { Icon(painterResource(R.drawable.ic_brainstorm_mic), "Dicter") }
-            FilledIconButton(::send, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Envoyer") }
+            if (section != Section.RECIPES) FilledIconButton(::send, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Envoyer") }
         }
     }
 }

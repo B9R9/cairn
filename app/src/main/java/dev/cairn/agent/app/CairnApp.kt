@@ -25,6 +25,7 @@ import dev.cairn.agent.domains.items.SaveEntry
 import dev.cairn.agent.domains.kitchen.KitchenStore
 import dev.cairn.agent.domains.kitchen.ManageKitchen
 import dev.cairn.agent.domains.kitchen.ReadReceipt
+import dev.cairn.agent.domains.kitchen.prepareRecipes
 import dev.cairn.agent.domains.sharing.ManageSharing
 import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.orchestrator.DeterministicRouter
@@ -32,9 +33,16 @@ import dev.cairn.agent.shared.orchestrator.WaterfallOrchestrator
 import dev.cairn.agent.shared.ui.LookStore
 import dev.cairn.agent.shared.vault.SafVaultGateway
 import java.io.File
+import kotlin.concurrent.thread
 
 /** Dépendances partagées de l'app, créées au premier usage. */
 class CairnApp : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // Des milliers de recettes à lire : autant que ce soit fait avant d'ouvrir Coursy.
+        thread(name = "livre de recettes") { prepareRecipes() }
+    }
+
     val database by lazy { CairnDatabase.get(this) }
 
     val looks by lazy { LookStore(this) }

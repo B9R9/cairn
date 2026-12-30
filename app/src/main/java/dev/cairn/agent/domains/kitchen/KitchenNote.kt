@@ -71,6 +71,7 @@ private val DISHES = listOf(
     "bœuf bourguignon", "parmentier", "purée", "gaufres", "pancakes", "wok", "maki", "makis", "pad thaï", "pho", "bo bun", "barbecue", "tarte", "tourte",
     "flammekueche", "pissaladière", "aligot", "truffade", "spaghettis bolognaise", "brochettes", "boulettes", "rôti", "couscoussier", "naans", "houmous",
     "kebab", "kebabs", "lohikeitto", "karjalanpiirakka", "hot-dogs", "wraps", "bagels", "nuggets", "steak-frites", "moules-frites", "poke bowl",
+    "shakshuka", "taboulé", "porridge",
 ).map(::foodKey).toSet()
 
 private fun isKnownFood(name: String, state: KitchenState, loose: Boolean): Boolean {
@@ -144,7 +145,7 @@ internal fun kitchenTarget(text: String, state: KitchenState = KitchenState()): 
     val meal = mealFrom(clean, known)
     if (meal != null && !BUY_HEAD.containsMatchIn(clean)) {
         val key = foodKey(meal.name)
-        val dish = recipes(state).any { foodKey(it.name) == key } || (key.substringBefore('-') in DISHES && key.count { it == '-' } < 6)
+        val dish = findRecipe(meal.name, state) != null || (key.substringBefore('-') in DISHES && key.count { it == '-' } < 6)
         // « dimanche midi poulet rôti » : un aliment à un moment de repas.
         val served = AT_TABLE.containsMatchIn(clean) && !NEED_HEAD.containsMatchIn(clean) && !MISSING_HEAD.containsMatchIn(clean) &&
             !OUT.containsMatchIn(clean) && key.count { it == '-' } < 5 && (1..3).any { key.split('-').take(it).joinToString("-") in FOODS }
@@ -168,7 +169,7 @@ internal fun kitchenPreview(target: KitchenTarget, text: String, state: KitchenS
             listOf(list(present), gone.joinToString { "${it.name} fini" }).filter { it.isNotEmpty() }.joinToString().ifEmpty { "Aucun article lu" }
         }
         KitchenTarget.MEAL -> mealFrom(text, state.known())?.let { meal ->
-            val items = meal.ingredients.ifEmpty { recipes(state).find { foodKey(it.name) == foodKey(meal.name) }?.ingredients.orEmpty() }
+            val items = meal.ingredients.ifEmpty { findRecipe(meal.name, state)?.ingredients.orEmpty() }
             "${meal.moment.label} : ${meal.name}, " + when (items.size) {
                 0 -> "ingrédients à compléter dans Coursy"
                 1 -> "1 ingrédient"

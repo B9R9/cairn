@@ -34,8 +34,9 @@ data class Ingredient(val name: String, val quantity: Double?, val unit: Measure
 enum class Moment(val label: String, val plural: String, val ideas: Int) {
     DINNER("Dîner", "Dîners", 14),
     LUNCH("Midi", "Midis", 10),
-    /** Un petit déjeuner compte pour la semaine. */
     BREAKFAST("Petit déjeuner", "Petits déjeuners", 5),
+    /** Jamais proposé avec les idées de la semaine. */
+    DESSERT("Dessert", "Desserts", 0),
 }
 
 data class Meal(
@@ -49,8 +50,13 @@ data class Meal(
     val eatenAt: Long? = null,
     /** Jour prévu, s'il a été dit. */
     val day: LocalDate? = null,
+    /** Pour [basePeople] personnes, comme [base]. */
+    val baseSteps: List<String> = emptyList(),
+    val minutes: Int? = null,
 ) {
     val ingredients get() = scale(base, basePeople, people)
+    val steps get() = scaleSteps(baseSteps, basePeople, people)
+    fun asRecipe() = Recipe(name, moment, base, basePeople, baseSteps, minutes)
 }
 
 /** Un seul vote pour la famille. [stars] vaut 0 sans note. */
@@ -74,6 +80,7 @@ data class KitchenState(
     /** Aliments à ne jamais proposer. */
     val avoided: List<String> = emptyList(),
     val ideas: List<Idea> = emptyList(),
+    val rules: FoodRules = FoodRules(),
 ) {
     /** Les repas datés d'abord, dans l'ordre des jours. */
     val planned get() = meals.filter { it.eatenAt == null }.sortedWith(compareBy(nullsLast()) { it.day })
@@ -104,7 +111,7 @@ internal fun scale(base: List<Ingredient>, from: Int, to: Int): List<Ingredient>
 
 internal fun Double.tidy() = round(this * 100) / 100
 
-private fun number(value: Double): String {
+internal fun decimal(value: Double): String {
     val tidy = value.tidy()
     return (if (tidy % 1.0 == 0.0) tidy.toLong().toString() else tidy.toString()).replace('.', ',')
 }
@@ -112,10 +119,10 @@ private fun number(value: Double): String {
 /** « 1,5 kg », « 20 cl », « 2 boîtes », ou rien si la quantité n'est pas connue. */
 internal fun quantityLabel(quantity: Double?, unit: MeasureUnit): String = when {
     quantity == null -> ""
-    unit == MeasureUnit.GRAM -> if (quantity >= 1000) "${number(quantity / 1000)} kg" else "${number(quantity)} g"
-    unit == MeasureUnit.MILLILITER -> if (quantity >= 1000) "${number(quantity / 1000)} l" else "${number(quantity / 10)} cl"
-    unit == MeasureUnit.PIECE -> number(quantity)
-    else -> "${number(quantity)} ${unit.label}${if (quantity >= 2) "s" else ""}"
+    unit == MeasureUnit.GRAM -> if (quantity >= 1000) "${decimal(quantity / 1000)} kg" else "${decimal(quantity)} g"
+    unit == MeasureUnit.MILLILITER -> if (quantity >= 1000) "${decimal(quantity / 1000)} l" else "${decimal(quantity / 10)} cl"
+    unit == MeasureUnit.PIECE -> decimal(quantity)
+    else -> "${decimal(quantity)} ${unit.label}${if (quantity >= 2) "s" else ""}"
 }
 
 internal fun Ingredient.quantityLabel() = quantityLabel(quantity, unit)
