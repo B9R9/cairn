@@ -45,8 +45,8 @@ class ShotsTest {
     }
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
 
-    private fun shot(name: String) {
-        compose.waitForIdle()
+    private fun shot(name: String, wait: Boolean = true) {
+        if (wait) compose.waitForIdle()
         compose.runOnUiThread {
             val view = compose.activity.window.decorView
             val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
@@ -87,6 +87,20 @@ class ShotsTest {
         }
         tab("Réglages"); shot("aube-reglages")
         compose.onNode(hasText("Apparence")).performScrollTo().performClick(); shot("aube-apparence")
+        compose.mainClock.autoAdvance = false
+        for ((name, theme, hour) in listOf(Triple("jour", Look.DAWN, 12), Triple("nuit", Look.DAWN, 22), Triple("galets", Look.PEBBLES, 12))) {
+            compose.runOnUiThread {
+                compose.activity.setContent {
+                    CairnTheme(theme, today.atTime(hour, 0).atZone(zone).toInstant()) { androidx.compose.runtime.key(name) { WithLaunchScreen(true) {} } }
+                }
+            }
+            compose.mainClock.advanceTimeByFrame()
+            compose.mainClock.advanceTimeBy(if (name == "jour") 350 else 1080); shot("0-$name-a", false)
+            if (name == "jour") { compose.mainClock.advanceTimeBy(730); shot("0-$name-b", false) }
+            compose.mainClock.advanceTimeBy(2000)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.runOnUiThread { compose.activity.setContent { CairnTheme(look, now) { CairnShell(0, 0, 0) {} } } }
         look = Look.PEBBLES
         tab("Cairn"); shot("galets-chat")
         tab("Aujourd'hui"); Thread.sleep(300); shot("galets-jour")

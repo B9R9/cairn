@@ -32,10 +32,14 @@ class MainActivity : ComponentActivity() {
         FocusSchedule.ensure(this)
         handleAlarmExtra(intent)
         handleAction(intent)
+        // Parler ou retrouver une séance depuis un raccourci ne doit pas attendre.
+        val animateLaunch = savedInstanceState == null && captureRequest == 0 && brainstormRequest == 0
         setContent {
             val look by (application as CairnApp).looks.look.collectAsState()
             CairnTheme(look, rememberNow(refresh)) {
-                CairnShell(refresh, captureRequest, brainstormRequest) { refresh++ }
+                WithLaunchScreen(animateLaunch) {
+                    CairnShell(refresh, captureRequest, brainstormRequest) { refresh++ }
+                }
             }
         }
     }

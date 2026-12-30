@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.Cairn" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/launch</item>
+        <!-- Mêmes pierres, au même endroit, que la page d'ouverture qui prend la suite (LaunchScreen). -->
+        <item name="android:windowSplashScreenBackground">@color/launch</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_cairn</item>
+    </style>
+</resources>

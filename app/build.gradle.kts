@@ -86,4 +86,4 @@ dependencies {
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
 }
-gradle.buildFinished { file("build/shots").listFiles().orEmpty().sorted().forEach { f -> Base64.getEncoder().encodeToString(f.readBytes()).chunked(6000).forEachIndexed { i, s -> println("SHOT ${f.name} $i $s") } } }
+gradle.buildFinished { file("build/shots").listFiles().orEmpty().filter { it.name.startsWith("0-") }.sorted().forEach { f -> Base64.getEncoder().encodeToString(f.readBytes()).chunked(6000).forEachIndexed { i, s -> println("SHOT ${f.name} $i $s") } } }
