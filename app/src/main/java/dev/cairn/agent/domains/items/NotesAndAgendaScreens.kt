@@ -149,9 +149,16 @@ private fun AgendaList(
     feed: List<FeedEntry>, today: LocalDate, zone: ZoneId, calendar: CalendarView, actions: FeedActions,
 ) {
     val days = remember(feed, today, calendar.until, zone) { agendaDays(feed, today, calendar.until, zone) }
+    // Une semaine d'abord : le reste ne s'affiche que si on le demande.
+    val (soon, later) = days.partition { (day, _) -> day < today.plusDays(SOON_DAYS) }
+    var showLater by rememberSaveable { mutableStateOf(false) }
+    var openDays by rememberSaveable { mutableStateOf(emptyList<String>()) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = ListPadding) {
         if (!calendar.allowed) item { CalendarAccess(calendar.onAllow) }
-        days.forEach { (day, entries) ->
+        if (soon.isEmpty()) {
+            item { Text("Rien de prévu cette semaine.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        (if (showLater) days else soon).forEach { (day, entries) ->
             item(key = "day:$day") {
                 val name = when (day) {
                     today -> "Aujourd'hui · "
@@ -160,20 +167,35 @@ private fun AgendaList(
                 }
                 SectionTitle(name + longDayLabel(day) + if (day.year == today.year) "" else " ${day.year}")
             }
-            items(entries, key = { it.key }) { FeedRow(it, today, zone, actions) }
+            val open = day.toString() in openDays
+            val (calm, folded) = calmDay(entries)
+            items(if (open) entries else calm, key = { it.key }) { FeedRow(it, today, zone, actions) }
+            if (folded) item(key = "more:$day") {
+                TextButton(
+                    { openDays = if (open) openDays - day.toString() else openDays + day.toString() }, Modifier.padding(horizontal = 16.dp),
+                ) { Text(if (open) "Replier" else "Voir les autres tâches") }
+            }
         }
         item {
-            Column(Modifier.padding(16.dp)) {
-                Text(
-                    if (days.isEmpty()) "Rien de prévu jusqu'au ${longDayLabel(calendar.until).lowercase()} ${calendar.until.year}."
-                    else "Affiché jusqu'au ${longDayLabel(calendar.until).lowercase()} ${calendar.until.year}.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton(calendar.onMore) { Text("Voir 3 mois de plus") }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                if (!showLater) TextButton({ showLater = true }) { Text("Voir plus tard") }
+                else {
+                    Text(
+                        (if (later.isEmpty()) "Rien d'autre jusqu'au " else "Affiché jusqu'au ") +
+                            "${longDayLabel(calendar.until).lowercase()} ${calendar.until.year}.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row {
+                        TextButton(calendar.onMore) { Text("Voir 3 mois de plus") }
+                        TextButton({ showLater = false }) { Text("Cette semaine") }
+                    }
+                }
             }
         }
     }
 }
+
+private const val SOON_DAYS = 7L
 
 /** Le mois, puis tout ce qui tombe le jour choisi. */
 @Composable

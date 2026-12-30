@@ -229,6 +229,16 @@ internal fun agendaDays(feed: List<FeedEntry>, today: LocalDate, until: LocalDat
         if (last < today || first > until) null else maxOf(first, today) to entry
     }.groupBy({ it.first }, { it.second }).toSortedMap().map { (day, entries) -> day to entries.sortedWith(byDate) }
 
+/** Au-delà, les tâches d'un jour sont repliées : une longue liste ne doit pas peser. */
+private const val CALM_TASKS = 3
+
+/** Les rendez-vous et les départs restent tous visibles, avec les tâches les plus importantes. Faux si rien n'est replié. */
+internal fun calmDay(entries: List<FeedEntry>): Pair<List<FeedEntry>, Boolean> {
+    val tasks = entries.filter { it is FeedEntry.Own }
+    val kept = tasks.sortedWith(byImportance).take(CALM_TASKS).toSet()
+    return entries.filter { it !is FeedEntry.Own || it in kept } to (tasks.size > kept.size)
+}
+
 /** Tous les mots doivent être présents, sans tenir compte de la casse ni des accents. */
 internal fun matches(entry: FeedEntry, query: String): Boolean {
     val own = entry as? FeedEntry.Own
