@@ -53,10 +53,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.R
 import dev.cairn.agent.domains.items.VoiceScreen
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 
 private enum class Section(val label: String, val hint: String) {
-    MEALS("Repas", "Quiche : 4 œufs, 20 cl de crème"),
+    WEEK("Semaine", "Croque-monsieur, ou Quiche : 4 œufs, 20 cl de crème"),
+    IDEAS("Idées", ""),
     RECIPES("Recettes", "Cherche : poulet courgette"),
     LIST("Liste", "6 pommes, 1 kg de farine"),
     PANTRY("Placard", "3 œufs, 1 l de lait, plus de beurre"),
@@ -75,8 +77,9 @@ internal fun KitchenScreen(
     val context = LocalContext.current
     val state by kitchen.state.collectAsState()
     val message by kitchen.message.collectAsState()
-    var section by rememberSaveable { mutableStateOf(Section.MEALS) }
-    var moment by rememberSaveable { mutableStateOf(Moment.DINNER) }
+    var section by rememberSaveable { mutableStateOf(Section.WEEK) }
+    var openMeal by rememberSaveable { mutableStateOf<Long?>(null) }
+    var slot by remember { mutableStateOf<Slot?>(null) }
     var text by rememberSaveable { mutableStateOf("") }
     var dictating by rememberSaveable { mutableStateOf(false) }
     val sections = rememberSaveableStateHolder()
@@ -133,38 +136,55 @@ internal fun KitchenScreen(
 
     fun send() {
         val done = when (section) {
-            Section.MEALS -> kitchen.addRecipe(text, moment)
+            Section.WEEK -> kitchen.addRecipe(text)
             // La recherche suit déjà ce qui est écrit.
-            Section.RECIPES -> false
+            Section.IDEAS, Section.RECIPES -> false
             Section.LIST -> kitchen.addExtras(text)
             Section.PANTRY -> kitchen.takeStock(text)
         }
         if (done) text = ""
     }
 
+    fun go(next: Section) {
+        // Une recherche n'est pas un article à ajouter, et l'inverse.
+        if (section != next && Section.RECIPES in listOf(section, next)) text = ""
+        if (next != Section.RECIPES) slot = null
+        section = next
+    }
+
+    state.planned.find { it.id == openMeal }?.let { meal ->
+        Column(Modifier.fillMaxSize().imePadding()) {
+            MealPage(meal, state, kitchen, LocalDate.now(), Modifier.weight(1f)) { openMeal = null }
+            message?.let { MessageCard(it, state, kitchen) }
+        }
+        return
+    }
+
     Column(Modifier.fillMaxSize().imePadding()) {
         PrimaryTabRow(section.ordinal) {
             Section.entries.forEach { entry ->
-                Tab(section == entry, {
-                    // Une recherche n'est pas un article à ajouter, et l'inverse.
-                    if (section != entry && Section.RECIPES in listOf(section, entry)) text = ""
-                    section = entry
-                    kitchen.dismiss()
-                }, text = { Text(entry.label) })
+                // Sans les marges habituelles : cinq onglets tiennent sur un téléphone.
+                Tab(section == entry, { go(entry); kitchen.dismiss() }) {
+                    Text(entry.label, Modifier.padding(vertical = 14.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
             }
         }
         Column(Modifier.weight(1f)) {
             sections.SaveableStateProvider(section.name) {
                 when (section) {
-                    Section.MEALS -> MealsSection(state, kitchen, moment) { moment = it }
-                    Section.RECIPES -> RecipesSection(state, kitchen, text)
+                    Section.WEEK -> WeekSection(
+                        state, kitchen, LocalDate.now(), onOpen = { openMeal = it.id; kitchen.dismiss() },
+                        onChoose = { day, moment -> go(Section.RECIPES); slot = Slot(day, moment) }, onIdeas = { go(Section.IDEAS) },
+                    )
+                    Section.IDEAS -> IdeasSection(state, kitchen) { go(Section.WEEK) }
+                    Section.RECIPES -> RecipesSection(state, kitchen, text, slot, onForget = { slot = null }) { go(Section.WEEK) }
                     Section.LIST -> ListSection(state, kitchen, photos, toast)
                     Section.PANTRY -> PantrySection(state, kitchen, photos)
                 }
             }
         }
         message?.let { MessageCard(it, state, kitchen) }
-        Row(
+        if (section != Section.IDEAS) Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
         ) {

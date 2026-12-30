@@ -59,9 +59,9 @@ class KitchenStore(private val target: File) {
         .put("cart", JSONArray(s.cart))
         .put("ratings", array(s.ratings.values) { JSONObject().put("name", it.name).put("stars", it.stars).put("refused", it.refused) })
         .put("avoided", JSONArray(s.avoided))
-        .put("ideas", array(s.ideas) { (recipe, picked) ->
+        .put("ideas", array(s.ideas) { (recipe, picked, passed) ->
             JSONObject().put("name", recipe.name).put("moment", recipe.moment.name).put("people", recipe.people)
-                .put("ingredients", array(recipe.ingredients, ::write)).put("picked", picked)
+                .put("ingredients", array(recipe.ingredients, ::write)).put("picked", picked).put("passed", passed)
                 .put("steps", JSONArray(recipe.steps)).put("minutes", recipe.minutes)
         })
         .put("rules", JSONObject()
@@ -96,7 +96,7 @@ class KitchenStore(private val target: File) {
                     it.getJSONArray("ingredients").objects(::ingredient), it.getInt("people"),
                     it.steps(), it.minutes(),
                 ),
-                it.getBoolean("picked"),
+                it.getBoolean("picked"), it.optBoolean("passed"),
             )
         },
         // Absent des fichiers d'avant les régimes et les allergies.
