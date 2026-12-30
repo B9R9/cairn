@@ -22,7 +22,6 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.testing.WorkManagerTestInitHelper
 import dev.cairn.agent.domains.capture.ACTION_CAPTURE
-import dev.cairn.agent.CairnNotifListener
 import dev.cairn.agent.domains.departure.VoiceReminderReceiver
 import dev.cairn.agent.shared.orchestrator.CairnResult
 import dev.cairn.agent.shared.orchestrator.UserInput
@@ -294,16 +293,15 @@ class CairnShellTest {
         assertTrue(app.orchestrator.execute(UserInput("bonjour")) is CairnResult.Error)
     }
 
-    /** Renommer ces composants ferait perdre l'accès aux notifications et le raccourci de l'écran d'accueil. */
-    @Test fun `les noms de composants de la version 0_1_0-diag sont conserves`() {
+    /** Renommer ce composant ferait perdre le raccourci de l'écran d'accueil. */
+    @Test fun `l'ecran d'accueil garde son nom et Cairn ne lit plus les notifications`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val launcher = context.packageManager.getLaunchIntentForPackage(context.packageName)
 
         assertEquals(ComponentName(context.packageName, "dev.cairn.agent.MainActivity"), launcher?.component)
-        assertEquals("dev.cairn.agent.CairnNotifListener", CairnNotifListener::class.java.name)
         val services = context.packageManager.queryIntentServices(
             Intent("android.service.notification.NotificationListenerService").setPackage(context.packageName), 0
         )
-        assertEquals(listOf("dev.cairn.agent.CairnNotifListener"), services.map { it.serviceInfo.name })
+        assertTrue(services.isEmpty())
     }
 }

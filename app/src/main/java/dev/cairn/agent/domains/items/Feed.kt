@@ -150,8 +150,16 @@ private fun FeedEntry.isOn(day: LocalDate, zone: ZoneId): Boolean = when (this) 
 private val byDate = compareBy<FeedEntry, Long?>(nullsLast()) { it.at }.thenByDescending { it.createdAt }
 private val byImportance = compareByDescending<FeedEntry> { it.importance }.then(byDate)
 
-/** Récap de la journée : ce qui demande une action d'abord. Chaque entrée n'apparaît qu'une fois. */
-internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId): List<Section> {
+/** Fini à l'instant [now]. Sans heure, ou toute la journée, ce n'est jamais fini avant demain. */
+private fun FeedEntry.isOver(now: Long) = hasTime && (if (this is FeedEntry.Event) event.endMillis else at!!) <= now
+
+private fun FeedEntry.isAhead(now: Long) = hasTime && at!! > now
+
+/**
+ * Récap de la journée à l'instant [now] : ce qui demande une action d'abord, ce qui est passé vers la fin.
+ * Chaque entrée n'apparaît qu'une fois. Une tâche dont l'heure est passée reste à faire.
+ */
+internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId, now: Long): List<Section> {
     val rest = feed.toMutableList()
     fun take(filter: (FeedEntry) -> Boolean): List<FeedEntry> = rest.filter(filter).also { rest.removeAll(it) }
 
@@ -164,22 +172,25 @@ internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId
         entry is FeedEntry.Own && entry.item.kind == ItemKind.ACTION &&
             (entry.at?.toDay(zone)?.let { it <= today } ?: (entry.importance == Importance.HIGH))
     }
-    val schedule = take { it.isOn(today, zone) }
+    val over = take { it.isOn(today, zone) && it.isOver(now) }
+    val ahead = take { it.isOn(today, zone) && it.isAhead(now) }
+    val current = take { it.isOn(today, zone) }
     val added = take { it is FeedEntry.Own && it.createdAt.toDay(zone) == today }
     return listOf(
         Section("On t'attend", awaitsMe.sortedWith(byDate)),
         Section("À revoir", declined.sortedWith(byDate)),
         Section("À valider", toValidate.sortedWith(byDate)),
         Section(TO_DO, toDo.sortedWith(byImportance)),
-        Section(SCHEDULE, schedule.sortedWith(byDate)),
+        Section("En ce moment", current.sortedWith(byDate)),
+        Section(AHEAD, ahead.sortedWith(byDate)),
         Section("Ajouté aujourd'hui", added.sortedByDescending { it.createdAt }),
+        Section(OVER, over.sortedWith(byDate)),
         Section("Fait aujourd'hui", done.sortedByDescending { (it as FeedEntry.Own).item.updatedAt }),
     ).filter { it.entries.isNotEmpty() }
 }
 
 /** Ce qui vient ensuite aujourd'hui, à une heure précise. */
-internal fun nextOf(sections: List<Section>, now: Long): FeedEntry? =
-    sections.find { it.title == SCHEDULE }?.entries?.filter { it.hasTime && (it.at ?: 0) >= now }?.minByOrNull { it.at!! }
+internal fun nextOf(sections: List<Section>): FeedEntry? = sections.find { it.title == AHEAD }?.entries?.first()
 
 /** Sans [entry], déjà montrée ailleurs sur l'écran. */
 internal fun List<Section>.without(entry: FeedEntry?): List<Section> =

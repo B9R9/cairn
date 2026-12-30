@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
-/** Notification reçue et mise en attente pour le digest groupé. */
+/** Table de l'ancien résumé des notifications, retiré : à supprimer avec la prochaine migration. */
 @Entity(tableName = "queued_notifications")
 data class QueuedNotificationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -24,20 +24,11 @@ interface QueuedNotificationDao {
     @Insert
     suspend fun insert(notification: QueuedNotificationEntity): Long
 
-    @Query("SELECT * FROM queued_notifications WHERE digested = 0 ORDER BY received_at ASC")
-    fun observePending(): Flow<List<QueuedNotificationEntity>>
+    @Query("SELECT COUNT(*) FROM queued_notifications")
+    suspend fun count(): Int
 
-    @Query("SELECT * FROM queued_notifications WHERE digested = 0 ORDER BY received_at ASC")
-    suspend fun pending(): List<QueuedNotificationEntity>
-
-    @Query("UPDATE queued_notifications SET digested = 1 WHERE id IN (:ids)")
-    suspend fun markDigested(ids: List<Long>)
-
-    @Query("DELETE FROM queued_notifications WHERE received_at < :cutoff")
-    suspend fun deleteOlderThan(cutoff: Long)
-
-    @Query("SELECT COUNT(*) FROM queued_notifications WHERE digested = 0")
-    suspend fun pendingCount(): Int
+    @Query("DELETE FROM queued_notifications")
+    suspend fun clear()
 }
 
 /** Log journalier de temps d'écran par application. Clé primaire composite (date, package_name). */
