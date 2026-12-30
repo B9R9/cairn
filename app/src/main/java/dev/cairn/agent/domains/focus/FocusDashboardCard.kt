@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,12 +21,11 @@ import java.time.ZoneId
 
 /**
  * Carte Focus sur l'onglet Aujourd'hui :
- * top 3 temps d'écran + compteur de notifications en attente de digest.
+ * top 3 temps d'écran.
  */
 @Composable
 fun FocusDashboardCard(
     database: CairnDatabase,
-    onReadDigestNow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now(ZoneId.systemDefault()).toString()
@@ -35,14 +33,9 @@ fun FocusDashboardCard(
     val usageLogs by remember(today) { database.screenUsageLogDao().observeByDate(today) }
         .collectAsState(initial = emptyList())
 
-    val pendingNotifications by database.queuedNotificationDao()
-        .observePending()
-        .collectAsState(initial = emptyList())
-
     val top3 = usageLogs.take(3)
-    val pendingCount = pendingNotifications.size
 
-    if (top3.isEmpty() && pendingCount == 0) return
+    if (top3.isEmpty()) return
 
     Card(modifier = modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -61,21 +54,6 @@ fun FocusDashboardCard(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                    }
-                }
-            }
-
-            if (pendingCount > 0) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        "$pendingCount notification(s) en attente",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Button(onClick = onReadDigestNow) {
-                        Text("Lire")
                     }
                 }
             }

@@ -92,22 +92,6 @@ object Checks {
         written
     }
 
-    fun notifListenerEnabled(ctx: Context): Boolean {
-        if (NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)) return true
-        // Repli : lecture directe du réglage système.
-        val raw = android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")
-        return raw?.split(":")?.any { it.startsWith(ctx.packageName + "/") } == true
-    }
-
-    fun notifStatus(ctx: Context): String {
-        if (!notifListenerEnabled(ctx)) return "Accès non accordé"
-        val count = DiagStore.getLong(ctx, CairnNotifListener.KEY_COUNT)
-        val lastPkg = DiagStore.getString(ctx, CairnNotifListener.KEY_LAST_PACKAGE)
-        val lastAt = DiagStore.getLong(ctx, CairnNotifListener.KEY_LAST_AT)
-        return if (count == 0L) "Accès OK, aucune notification reçue pour l'instant"
-        else "Accès OK : $count notifications reçues, dernière de $lastPkg à ${DiagStore.formatTime(lastAt)}"
-    }
-
     fun usageAllowed(ctx: Context): Boolean {
         val ops = ctx.getSystemService(AppOpsManager::class.java)
         val mode = ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
@@ -149,7 +133,6 @@ object Checks {
         appendLine("Alarme exacte autorisée : ${if (AlarmTestReceiver.canScheduleExact(ctx)) "oui" else "non"}")
         appendLine("Alarme + voix : ${alarmStatus(ctx)}")
         appendLine("Vault Obsidian : ${vaultStatus(ctx)}")
-        appendLine("Notifications : ${notifStatus(ctx)}")
         appendLine("Temps d'écran : ${usageStatus(ctx)}")
         appendLine()
         appendLine("Journal :")

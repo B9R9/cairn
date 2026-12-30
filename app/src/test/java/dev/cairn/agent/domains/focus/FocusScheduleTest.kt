@@ -1,12 +1,17 @@
 package dev.cairn.agent.domains.focus
 
 import android.content.Context
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
-import java.time.LocalTime
-import java.time.ZonedDateTime
+import dev.cairn.agent.shared.db.CairnDatabase
+import dev.cairn.agent.shared.db.QueuedNotificationEntity
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Before
@@ -23,34 +28,28 @@ class FocusScheduleTest {
     private fun work(name: String): WorkInfo =
         WorkManager.getInstance(context).getWorkInfosForUniqueWork(name).get().single()
 
-    @Test fun `l'ouverture de l'app planifie le digest et le temps d'ecran`() {
+    @Test fun `l'ouverture de l'app planifie le temps d'ecran`() {
         FocusSchedule.ensure(context)
         FocusSchedule.ensure(context)
 
-        assertEquals(WorkInfo.State.ENQUEUED, work(FocusSchedule.DAILY_DIGEST).state)
         // Sans délai initial, le premier relevé peut déjà être en cours.
         assertFalse(work(FocusSchedule.PERIODIC_SCREEN_TIME).state.isFinished)
     }
 
-    @Test fun `changer l'heure deplace le prochain digest`() {
-        FocusSchedule.ensure(context)
-        val time = LocalTime.now().plusHours(3).withSecond(0).withNano(0)
+    @Test fun `ce que l'ancien resume des notifications a garde est efface`() = runTest {
+        val db = Room.inMemoryDatabaseBuilder(context, CairnDatabase::class.java).build()
+        db.queuedNotificationDao().insert(QueuedNotificationEntity(packageName = "chat", title = "Alice", body = "Privé", receivedAt = 1))
+        RetiredDigest.WORKS.forEach {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                it, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ScreenTimeWorker>().setInitialDelay(1, TimeUnit.DAYS).build(),
+            )
+        }
 
-        FocusSettings.setDigestTime(context, time)
-        FocusSchedule.realignDigest(context)
+        RetiredDigest.erase(context, db)
 
-        val expected = FocusSchedule.nextOccurrence(ZonedDateTime.now(), time).toInstant().toEpochMilli()
-        assertEquals(expected, work(FocusSchedule.DAILY_DIGEST).nextScheduleTimeMillis)
-    }
-
-    @Test fun `le digest garde son heure locale au changement d'heure`() {
-        // Passage à l'heure d'été en France dans la nuit du 27 au 28 mars 2027.
-        val now = ZonedDateTime.parse("2027-03-27T18:00:05+01:00[Europe/Paris]")
-
-        assertEquals(
-            ZonedDateTime.parse("2027-03-28T18:00:00+02:00[Europe/Paris]"),
-            FocusSchedule.nextOccurrence(now, LocalTime.of(18, 0)),
-        )
+        assertEquals(0, db.queuedNotificationDao().count())
+        RetiredDigest.WORKS.forEach { assertEquals(WorkInfo.State.CANCELLED, work(it).state) }
+        db.close()
     }
 
     @Test fun `un seuil vide ou nul est retire`() {

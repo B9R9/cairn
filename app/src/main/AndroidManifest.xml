@@ -101,16 +101,6 @@
             android:foregroundServiceType="microphone" />
 
         <service
-            android:name=".CairnNotifListener"
-            android:exported="true"
-            android:label="@string/notif_listener_label"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-
-        <service
             android:name=".domains.capture.CairnQuickTileService"
             android:exported="true"
             android:icon="@drawable/ic_tile_capture"

@@ -84,9 +84,9 @@ import dev.cairn.agent.domains.chat.shareText
 import dev.cairn.agent.domains.chat.shoppingText
 import dev.cairn.agent.domains.chat.spokenReply
 import dev.cairn.agent.domains.focus.FocusDashboardCard
-import dev.cairn.agent.domains.focus.FocusNotifications
 import dev.cairn.agent.domains.focus.FocusSchedule
 import dev.cairn.agent.domains.focus.FocusSettingsScreen
+import dev.cairn.agent.domains.focus.RetiredDigest
 import dev.cairn.agent.domains.items.AgendaScreen
 import dev.cairn.agent.domains.items.CalendarView
 import dev.cairn.agent.domains.items.DetailActions
@@ -210,6 +210,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     var vaultProblem by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(refresh) { vaultProblem = app.items.sync() }
     LaunchedEffect(refresh) { FocusSchedule.refreshScreenTime(ctx) }
+    LaunchedEffect(Unit) { RetiredDigest.erase(ctx, app.database) }
 
     var day by rememberSaveable { mutableStateOf(today) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
@@ -497,14 +498,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         feed, today, zone, rememberLazyListState(), calendarAllowed,
                         onAllowCalendar = { calendarPermission.launch(CalendarEvents.PERMISSIONS) }, listActions,
                     ) {
-                        FocusDashboardCard(
-                            database = app.database,
-                            onReadDigestNow = {
-                                if (FocusNotifications.canShow(ctx)) FocusSchedule.digestNow(ctx)
-                                else toast("Autorise les notifications de Cairn pour lire le digest.")
-                            },
-                            modifier = Modifier.padding(16.dp),
-                        )
+                        FocusDashboardCard(app.database, Modifier.padding(16.dp))
                     }
                     tab == Tab.APPS -> {
                         BackHandler { openApp = null }
@@ -620,7 +614,7 @@ private fun SettingsTab(
         )
         ListItem(
             headlineContent = { Text("Diagnostic système") },
-            supportingContent = { Text("Permissions, alarme, vault, notifications, temps d'écran") },
+            supportingContent = { Text("Permissions, alarme, vault, temps d'écran") },
             modifier = Modifier.clickable(onClick = onDiagnostic),
         )
         ListItem(
