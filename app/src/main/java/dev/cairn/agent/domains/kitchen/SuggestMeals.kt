@@ -1,59 +1,143 @@
 package dev.cairn.agent.domains.kitchen
 
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.math.ceil
+import kotlin.random.Random
+
 private const val RECENT_MILLIS = 14 * 24 * 60 * 60 * 1000L
 
-/** Le livre intégré, et les recettes de la famille déjà mises au menu. */
-internal fun recipes(state: KitchenState): List<Recipe> {
-    val own = state.meals.filter { it.base.isNotEmpty() }.sortedByDescending { it.id }.map { Recipe(it.name, it.moment, it.base, it.basePeople) }
-    return (own + RECIPE_BOOK).distinctBy { foodKey(it.name) }
+/** Un plat possible, avec ce qui sert à le comparer aux autres. */
+private class Candidate(val recipe: Recipe, val key: String, val facts: List<FoodFacts>, val combined: Boolean, val kind: String, traits: Set<String>) {
+    val foods = facts.filter { !it.cupboard }
+    val meat = MEATS.any { it in traits }
+    val protein: String = (facts.firstNotNullOfOrNull { f -> PROTEINS.find { it in f.contains } })
+        ?: facts.find { it.plantProtein }?.id ?: "légumes"
+    val vegetables = foods.filter { it.vegetable }.map { it.key }
+    var base = 0.0
+
+    private companion object {
+        val PROTEINS = MEATS + "poisson"
+    }
 }
 
-private fun List<Ingredient>.perishable() = filter { FOODS[it.food]?.perishable == true }.map { it.food }.toSet()
+private fun candidate(book: BookRecipe, moment: Moment) =
+    Candidate(book.recipe.copy(moment = moment), book.key, book.facts, book.combined, book.kind, book.traits)
+
+private fun candidate(own: Recipe): Candidate {
+    val facts = own.ingredients.mapNotNull { FACTS[it.food] }
+    val traits = own.ingredients.flatMap { item -> traitsOf(item.name).filterValues { it }.keys }.toSet()
+    return Candidate(own, foodKey(own.name), facts, false, bookRecipe(own.name)?.kind ?: "maison", traits)
+}
+
+/** Ce que les étoiles disent de chaque aliment, entre -1 et 1. */
+private fun tastes(state: KitchenState): Map<String, Double> {
+    val votes = HashMap<String, MutableList<Double>>()
+    state.ratings.values.filter { it.stars > 0 }.forEach { rating ->
+        findRecipe(rating.name, state)?.ingredients.orEmpty().forEach { votes.getOrPut(it.food) { mutableListOf() } += (rating.stars - 3) / 2.0 }
+    }
+    return votes.mapValues { (_, l) -> l.sum() / (l.size + 1) }
+}
 
 /**
  * Plus d'idées que de repas, construites sur les mêmes produits frais pour ne rien laisser perdre.
  * Les idées cochées restent ; les autres sont remplacées autant que possible.
  */
-internal fun suggestMeals(state: KitchenState, moment: Moment, now: Long): List<Idea> {
+internal fun suggestMeals(state: KitchenState, moment: Moment, now: Long, random: Random = Random.Default): List<Idea> {
+    val filter = RecipeFilter(state)
+    val month = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).monthValue
     val kept = state.ideas.filter { it.picked && it.recipe.moment == moment }
     val seen = state.ideas.filter { !it.picked }.map { foodKey(it.recipe.name) }.toSet()
     val busy = (state.planned.map { it.name } + kept.map { it.recipe.name }).map(::foodKey).toSet()
     val recent = state.eaten.filter { now - it.eatenAt!! < RECENT_MILLIS }.map { foodKey(it.name) }.toSet()
-    val avoided = state.avoided.map(::foodKey)
-    fun Recipe.isWelcome(): Boolean {
-        val rating = state.ratings[foodKey(name)]
-        // « noix » écarte aussi « huile de noix » : mieux vaut trop écarter qu'une allergie.
-        val foods = ingredients.map { "-${it.food}-" } + "-${foodKey(name)}-"
-        return rating?.refused != true && (rating?.stars ?: 0) !in 1..2 && avoided.none { a -> foods.any { "-$a-" in it } }
+    val home = state.stock.map { it.food }.toSet()
+    val tastes = tastes(state)
+
+    val own = state.meals.filter { it.base.isNotEmpty() && it.moment == moment }.sortedByDescending { it.id }.map { it.asRecipe() }
+        .distinctBy { foodKey(it.name) }.filter(filter::accepts).map(::candidate)
+    val ownKeys = own.map { it.key }.toSet()
+    val left = (own + RECIPE_BOOK.filter { moment in it.moments && it.key !in ownKeys && filter.accepts(it) }.map { candidate(it, moment) })
+        .filter { it.key !in busy }.toMutableList()
+
+    left.forEach { c ->
+        val stars = state.stars(c.recipe.name)
+        c.base = random.nextDouble() * 3 + (if (c.combined) 0.0 else 2.6) + (if (stars > 0) (stars - 3) * 2.5 else 0.0) -
+            c.foods.sumOf { it.cost } * 0.22 + c.foods.sumOf { f ->
+                (tastes[f.key] ?: 0.0) * 1.6 + (if (f.key !in home) 0.0 else if (f.fresh) 1.4 else 0.5) - (if (f.inSeason(month)) 0.0 else 1.6)
+            } - (if (moment == Moment.DINNER && c.vegetables.isEmpty()) 2.0 else 0.0) -
+            (if (c.key in recent) 100.0 else 0.0) - (if (c.key in seen) 30.0 else 0.0)
     }
 
-    val home = state.stock.map { it.food }.toSet()
-    val fresh = (state.planned.flatMap { it.base } + state.ideas.filter { it.picked }.flatMap { it.recipe.ingredients } + state.stock)
-        .perishable().toMutableSet()
-    val proteins = (state.planned.filter { it.moment == moment }.map { it.base } + kept.map { it.recipe.ingredients })
-        .mapNotNull(::proteinOf).toMutableList()
-    val left = recipes(state).filter { it.moment == moment && foodKey(it.name) !in busy && it.isWelcome() }.toMutableList()
+    val bought = HashMap<String, Int>()
+    val count = HashMap<String, Int>()
+    fun add(map: MutableMap<String, Int>, key: String) { map[key] = (map[key] ?: 0) + 1 }
+    fun remember(c: Candidate) {
+        add(count, "protéine ${c.protein}"); add(count, "plat ${c.kind}")
+        c.vegetables.forEach { add(count, "légume $it") }
+        if (c.combined) add(count, "combinaison")
+        if (c.meat) add(count, "viande")
+    }
+    (state.planned.flatMap { it.base } + state.ideas.filter { it.picked && it.recipe.moment != moment }.flatMap { it.recipe.ingredients })
+        .forEach { bought.putIfAbsent(it.food, 1) }
+    kept.forEach { idea ->
+        remember(bookRecipe(idea.recipe.name)?.let { candidate(it, moment) } ?: candidate(idea.recipe))
+        idea.recipe.ingredients.forEach { add(bought, it.food) }
+    }
 
-    fun score(recipe: Recipe): Int {
-        val key = foodKey(recipe.name)
-        val foods = recipe.ingredients.perishable()
-        val protein = proteinOf(recipe.ingredients)
-        return 3 * foods.count { it in fresh } - 2 * foods.count { it !in fresh } +
-            2 * recipe.ingredients.count { it.food in home } +
-            (if (state.stars(recipe.name) >= 4) 4 else 0) -
-            2 * proteins.count { it == protein } -
-            (if (moment != Moment.BREAKFAST && key in recent) 100 else 0) -
-            (if (key in seen) 30 else 0)
+    fun score(c: Candidate, taken: Int): Double {
+        var s = c.base
+        c.foods.forEach { f ->
+            val times = bought[f.key]
+            s += when {
+                times == null -> if (!f.fresh) 0.0 else if (taken > 2) -0.9 else -0.2
+                !f.fresh -> 0.25
+                times < 3 -> 1.7
+                times < 5 -> 0.6
+                else -> -0.8
+            }
+        }
+        val sameProtein = count["protéine ${c.protein}"] ?: 0
+        val sameKind = count["plat ${c.kind}"] ?: 0
+        s -= sameProtein * sameProtein * 1.1 + sameKind * sameKind * (if (moment == Moment.BREAKFAST) 0.3 else 1.2)
+        c.vegetables.forEach { s -= maxOf(0, (count["légume $it"] ?: 0) - 1) * 1.3 }
+        if (state.rules.diet == Diet.FLEXITARIAN && c.meat && (count["viande"] ?: 0) >= ceil(moment.ideas * 0.25)) s -= 40
+        if (c.combined) s -= maxOf(0.0, (count["combinaison"] ?: 0) - moment.ideas * 0.5) * 2
+        return s
     }
     return kept + buildList {
         while (size < moment.ideas - kept.size && left.isNotEmpty()) {
-            val best = left.maxBy(::score)
+            val best = left.maxBy { score(it, size) }
             left -= best
-            add(Idea(best))
-            fresh += best.ingredients.perishable()
-            proteinOf(best.ingredients)?.let { proteins += it }
+            add(Idea(best.recipe))
+            remember(best)
+            best.foods.forEach { add(bought, it.key) }
         }
     }
+}
+
+/**
+ * Le livre, les plats les plus proches du texte d'abord : chaque mot doit être dans le nom ou les ingrédients.
+ * Ce que la famille ne mange pas n'y est pas.
+ */
+internal fun searchBook(state: KitchenState, text: String = "", moment: Moment? = null): List<BookRecipe> {
+    val filter = RecipeFilter(state)
+    val words = foodKey(text).split('-').filter { it != "?" }
+    val stars = state.ratings.filterValues { it.stars > 0 }
+    return RECIPE_BOOK.mapNotNull { book ->
+        if ((moment != null && moment !in book.moments) || !filter.accepts(book)) return@mapNotNull null
+        val name = book.key.split('-')
+        var score = (if (book.combined) 0.0 else 3.0) + (stars[book.key]?.stars ?: 0)
+        words.forEach { word ->
+            score += when {
+                word in name -> 3.0
+                name.any { it.startsWith(word) } -> 2.0
+                book.facts.any { food -> food.key.split('-').any { it.startsWith(word) } } -> 0.5
+                else -> return@mapNotNull null
+            }
+        }
+        if (words.isNotEmpty()) score -= name.size * 0.12
+        book to score
+    }.sortedByDescending { it.second }.map { it.first }
 }
 
 /** Pourquoi cette idée va avec les autres : un produit frais partagé, ou déjà à la maison. */

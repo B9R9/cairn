@@ -66,9 +66,9 @@ class KitchenNoteTest {
     }
 
     @Test fun `un plat connu apporte sa recette, un inconnu attend ses ingredients`() {
-        assertNull(kitchen.addNote(MEAL, "Samedi midi on mange une shakshuka", saturday))
+        assertNull(kitchen.addNote(MEAL, "Samedi midi on mange un croque au thon", saturday))
         val known = state.planned.single()
-        assertEquals("Shakshuka", known.name)
+        assertEquals("Croque au thon", known.name)
         assertEquals(Moment.LUNCH, known.moment)
         assertEquals(saturday, known.day)
         assertTrue(known.base.isNotEmpty())

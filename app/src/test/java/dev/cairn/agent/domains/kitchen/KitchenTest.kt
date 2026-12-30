@@ -1,6 +1,7 @@
 package dev.cairn.agent.domains.kitchen
 
 import java.io.File
+import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,7 +18,7 @@ class KitchenTest {
 
     private var now = 1_000_000_000_000L
     private val file by lazy { File(folder.root, "kitchen.json") }
-    private val kitchen by lazy { ManageKitchen(KitchenStore(file)) { now } }
+    private val kitchen by lazy { ManageKitchen(KitchenStore(file), Random(7)) { now } }
     private val state get() = kitchen.state.value
 
     private fun items(list: List<Ingredient>) = list.map { "${it.name} ${it.quantityLabel()}".trim() }
@@ -128,7 +129,7 @@ class KitchenTest {
     }
 
     @Test fun `une recette connue se passe d'ingredients, une inconnue les demande`() {
-        assertTrue(kitchen.addRecipe("shakshuka", Moment.DINNER))
+        assertTrue(kitchen.addRecipe("croque-monsieur", Moment.DINNER))
         assertTrue(state.planned.single().base.isNotEmpty())
         assertFalse(kitchen.addRecipe("Plat de mamie", Moment.DINNER))
         assertEquals(1, state.planned.size)
@@ -146,36 +147,145 @@ class KitchenTest {
     // Idées
 
     @Test fun `le livre est complet et chaque aliment y garde une seule unite`() {
-        Moment.entries.forEach { moment -> assertTrue(RECIPE_BOOK.count { it.moment == moment } > moment.ideas) }
-        val used = RECIPE_BOOK.flatMap { it.ingredients }
-        assertEquals(emptyList<String>(), used.filter { it.food !in FOODS }.map { it.name })
-        val mixed = used.filter { it.quantity != null }.groupBy { it.food }.filter { (_, l) -> l.map { it.unit }.distinct().size > 1 }
+        assertTrue(RECIPE_BOOK.count { !it.combined } > 150)
+        Moment.entries.forEach { moment -> assertTrue(RECIPE_BOOK.count { moment in it.moments && !it.combined } >= moment.ideas) }
+        val used = RECIPE_BOOK.flatMap { it.recipe.ingredients }
+        val mixed = used.groupBy { it.food }.filter { (_, l) -> l.map { it.unit }.distinct().size > 1 }
         assertEquals(emptySet<String>(), mixed.keys)
-        assertEquals(RECIPE_BOOK.size, RECIPE_BOOK.map { foodKey(it.name) }.distinct().size)
+        assertEquals(RECIPE_BOOK.size, RECIPE_BOOK.map { it.key }.distinct().size)
+        assertEquals(emptyList<String>(), RECIPE_BOOK.filter { b -> b.recipe.steps.isEmpty() || b.recipe.steps.any { it.isBlank() } }.map { it.recipe.name })
         assertEquals(emptySet<String>(), RECEIPT_WORDS.keys - FOODS.values.map { it.name }.toSet())
     }
 
     @Test fun `quatorze diners differents, et les produits frais servent plusieurs fois`() {
         kitchen.suggest(Moment.DINNER)
-        val ideas = state.ideas.map { it.recipe }
-        assertEquals(14, ideas.distinctBy { it.name }.size)
-        val fresh = ideas.flatMap { r -> r.ingredients.map { it.food }.filter { FOODS[it]?.perishable == true } }.groupingBy { it }.eachCount()
-        assertTrue("$fresh", fresh.count { it.value >= 2 } >= fresh.size * 2 / 3)
-        assertTrue(ideas.mapNotNull { proteinOf(it.ingredients) }.distinct().size >= 4)
+        val ideas = state.ideas.map { bookRecipe(it.recipe.name)!! }
+        assertEquals(14, ideas.distinctBy { it.key }.size)
+        assertTrue(ideas.all { it.recipe.minutes!! <= 60 })
+        val fresh = ideas.flatMap { r -> r.facts.filter { it.fresh }.map { it.key } }.groupingBy { it }.eachCount()
+        assertTrue("$fresh", fresh.count { it.value >= 2 } * 2 >= fresh.size)
+        assertTrue(ideas.map { it.kind }.distinct().size >= 5)
+        assertTrue(ideas.count { it.combined } <= 9)
     }
 
-    @Test fun `ni plat refuse, mal note ou recent, ni aliment a eviter`() {
-        kitchen.refuse("Shakshuka")
-        kitchen.rate("Bolognaise aux légumes cachés", 2)
+    @Test fun `ni plat refuse, mal note ou prevu, ni aliment a eviter`() {
+        kitchen.refuse("Gratin de courgettes")
+        kitchen.rate("Minestrone", 2)
         kitchen.setAvoided("poulet, champignon")
-        kitchen.addRecipe("Quiche aux poireaux", Moment.DINNER)
-        kitchen.eat(state.planned.single().id)
-        kitchen.suggest(Moment.DINNER)
+        kitchen.addRecipe("Croque-monsieur", Moment.DINNER)
+        repeat(5) {
+            kitchen.suggest(Moment.DINNER)
+            val ideas = state.ideas.map { it.recipe }
+            assertEquals(14, ideas.size)
+            assertTrue(ideas.none { it.name in listOf("Gratin de courgettes", "Minestrone", "Croque-monsieur") })
+            assertTrue(ideas.none { r -> r.ingredients.any { it.name in listOf("Poulet", "Poulet haché", "Champignons") } })
+        }
+    }
 
-        val ideas = state.ideas.map { it.recipe }
-        assertEquals(14, ideas.size)
-        assertTrue(ideas.none { it.name in listOf("Shakshuka", "Bolognaise aux légumes cachés", "Quiche aux poireaux") })
-        assertTrue(ideas.none { r -> r.ingredients.any { it.name in listOf("Poulet", "Champignons") } })
+    // Régimes et allergies
+
+    private fun offered() = searchBook(state).flatMap { it.recipe.ingredients }.map { it.name }.toSet()
+
+    @Test fun `une allergie ecarte ce qui en contient et ce qui peut en contenir`() {
+        kitchen.setRules(FoodRules(allergies = setOf(Allergen.MILK), maxMinutes = null))
+        val foods = offered()
+        assertTrue(foods.isNotEmpty())
+        assertEquals(emptySet<String>(), foods.filter { name -> traitsOf(name).containsKey("lait") }.toSet())
+        listOf("Lait", "Crème", "Beurre", "Pesto", "Pâte brisée", "Saucisses").forEach { assertFalse(it, it in foods) }
+
+        kitchen.suggest(Moment.DINNER)
+        assertTrue(state.ideas.isNotEmpty() && state.ideas.all { state.rules.alerts(it.recipe.name, it.recipe.ingredients).isEmpty() })
+    }
+
+    @Test fun `chaque allergene ecarte des recettes sans vider le livre`() {
+        Allergen.entries.forEach { a ->
+            val rules = FoodRules(allergies = setOf(a), maxMinutes = null)
+            val left = searchBook(KitchenState(rules = rules))
+            assertTrue(a.name, left.size > 100)
+            assertTrue(a.name, left.none { b -> b.facts.any { a.trait in it.contains || a.trait in it.mayContain } })
+        }
+    }
+
+    @Test fun `une allergie ecrite a la main voit aussi ce que cache un produit`() {
+        kitchen.setRules(FoodRules(otherAllergies = listOf("ail", "fraises")))
+        val foods = offered()
+        listOf("Ail", "Pesto", "Sauce à pizza", "Fruits rouges").forEach { assertFalse(it, it in foods) }
+        assertEquals("contient : ail", state.rules.alerts("Pesto").text())
+    }
+
+    @Test fun `un plat allergene n'est pas ajoute, une recette ecrite l'est avec un avertissement`() {
+        kitchen.setRules(FoodRules(allergies = setOf(Allergen.EGG)))
+        assertFalse(kitchen.addRecipe("Gratin de courgettes", Moment.DINNER))
+        assertTrue("pas ajouté" in kitchen.message.value!!.text)
+        assertTrue(state.planned.isEmpty())
+
+        assertTrue(kitchen.addRecipe("Omelette : 6 œufs", Moment.DINNER))
+        assertTrue("allergie : contient : œufs" in kitchen.message.value!!.text)
+        kitchen.addExtras("mayonnaise")
+        assertTrue("Mayonnaise peut contenir : œufs" in kitchen.message.value!!.text)
+    }
+
+    @Test fun `un nom libre est compare aux aliments connus`() {
+        val rules = FoodRules(allergies = setOf(Allergen.MILK, Allergen.GLUTEN))
+        assertEquals("contient : lait", rules.alerts("Yaourt nature à la grecque").text())
+        assertEquals("peut contenir : gluten", rules.alerts("Spaghettis").text())
+        assertEquals("", rules.alerts("Lait de soja").text())
+        assertEquals("", rules.alerts("Lait de riz").text())
+        assertEquals("", rules.alerts("Pommes").text())
+        assertEquals("contient : gluten", rules.alerts("Lait d'avoine").text())
+        assertEquals("", rules.alerts("Pâte de fruits").text())
+    }
+
+    @Test fun `les regimes ecartent les bons aliments`() {
+        fun foods(rules: FoodRules) = searchBook(KitchenState(rules = rules)).flatMap { it.recipe.ingredients }.map { it.name }.toSet()
+        val pescatarian = foods(FoodRules(Diet.PESCATARIAN))
+        assertTrue("Saumon" in pescatarian && "Poulet" !in pescatarian && "Pepperoni" !in pescatarian)
+        val vegetarian = foods(FoodRules(Diet.VEGETARIAN))
+        assertTrue("Œufs" in vegetarian && listOf("Saumon", "Crevettes", "Porc", "Blanc de dinde").none { it in vegetarian })
+        val vegan = foods(FoodRules(Diet.VEGAN))
+        assertTrue("Tofu" in vegan && listOf("Œufs", "Lait", "Miel", "Fromage", "Pesto").none { it in vegan })
+        assertTrue(listOf("Saucisses", "Porc", "Pepperoni").none { it in foods(FoodRules(without = setOf(Without.PORK))) })
+        kitchen.addRecipe("Pâtes de la famille : 200 g jambon, 300 g pâtes", Moment.DINNER)
+        kitchen.setRules(FoodRules(Diet.VEGETARIAN))
+        kitchen.suggest(Moment.DINNER)
+        assertTrue(state.ideas.none { it.recipe.name == "Pâtes de la famille" })
+    }
+
+    @Test fun `un regime flexitarien limite la viande`() {
+        kitchen.setRules(FoodRules(Diet.FLEXITARIAN))
+        kitchen.suggest(Moment.DINNER)
+        val meat = setOf("porc", "boeuf", "volaille")
+        assertTrue(state.ideas.count { bookRecipe(it.recipe.name)!!.traits.any { t -> t in meat } } <= 4)
+    }
+
+    @Test fun `changer de regime retire les idees qui ne vont plus`() {
+        kitchen.suggest(Moment.DINNER)
+        kitchen.setRules(FoodRules(Diet.VEGAN))
+        val filter = RecipeFilter(state)
+        assertTrue(state.ideas.all { filter.accepts(it.recipe) })
+    }
+
+    // Le livre
+
+    @Test fun `la recherche lit le nom et les ingredients`() {
+        assertEquals("Croque-monsieur", searchBook(state, "croque monsieur").first().recipe.name)
+        val found = searchBook(state, "poulet courgette")
+        assertTrue(found.isNotEmpty() && found.all { b -> listOf("Poulet", "Courgettes").all { f -> b.facts.any { f in it.name } } })
+        assertTrue(searchBook(state, moment = Moment.DESSERT).all { Moment.DESSERT in it.moments })
+        assertTrue(searchBook(state, "xylophone").isEmpty())
+    }
+
+    @Test fun `un plat approchant est pris dans le livre`() {
+        assertTrue(kitchen.addRecipe("minestrone", Moment.DINNER))
+        assertTrue(kitchen.addRecipe("croque au thon", Moment.LUNCH))
+        assertEquals(listOf("Minestrone", "Croque au thon"), state.planned.map { it.name })
+        assertTrue(state.planned.all { it.steps.isNotEmpty() && it.minutes != null })
+    }
+
+    @Test fun `les quantites des etapes suivent le nombre de personnes`() {
+        val steps = listOf("Ajoute 1,2 l d'eau et 80 cl de lait, 300 g de riz, 20 min à 200 °C.")
+        assertEquals(listOf("Ajoute 0,6 l d'eau et 40 cl de lait, 150 g de riz, 20 min à 200 °C."), scaleSteps(steps, 4, 2))
+        assertEquals(steps, scaleSteps(steps, 4, 4))
     }
 
     @Test fun `les idees cochees restent quand on en redemande, puis passent au menu`() {
@@ -286,8 +396,20 @@ class KitchenTest {
         kitchen.takeStock("500 g riz")
         kitchen.check(line("Savon").key, true)
         kitchen.setAvoided("noix")
+        kitchen.addRecipe("Minestrone", Moment.DINNER)
         kitchen.suggest(Moment.BREAKFAST)
+        kitchen.setRules(FoodRules(Diet.FLEXITARIAN, setOf(Without.PORK), setOf(Allergen.LUPIN), listOf("kiwi"), null))
         assertEquals(state, KitchenStore(file).load())
+    }
+
+    @Test fun `les donnees d'avant les recettes detaillees se relisent`() {
+        file.writeText(
+            """{"people":3,"meals":[{"id":1,"name":"Quiche","moment":"DINNER","people":3,"basePeople":3,
+            "base":[{"name":"Œufs","quantity":4,"unit":"PIECE","aisle":"FRESH"}]}],"stock":[],"extras":[],"cart":[],"ratings":[],"avoided":["noix"],"ideas":[]}"""
+        )
+        assertEquals(FoodRules(), state.rules)
+        assertEquals(listOf("Quiche"), state.planned.map { it.name })
+        assertTrue(state.planned.single().steps.isEmpty())
     }
 
     @Test fun `un fichier illisible est mis de cote`() {

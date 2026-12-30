@@ -1,6 +1,7 @@
 package dev.cairn.agent.domains.kitchen
 
 import java.time.LocalDate
+import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,7 +10,11 @@ import kotlinx.coroutines.flow.asStateFlow
 data class KitchenMessage(val text: String, val undo: KitchenState? = null, val rate: String? = null)
 
 /** Repas, liste et placard. À utiliser sur le thread principal. */
-class ManageKitchen(private val store: KitchenStore, private val now: () -> Long = System::currentTimeMillis) {
+class ManageKitchen(
+    private val store: KitchenStore,
+    private val random: Random = Random.Default,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
     private val _state = MutableStateFlow(store.load() ?: KitchenState())
     val state: StateFlow<KitchenState> = _state.asStateFlow()
 
@@ -34,18 +39,47 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
         val s = _state.value
         val (name, written) = parseRecipe(text, s.known())
         if (name.isBlank()) return false
-        val recipe = if (written.isNotEmpty()) Recipe(name, moment, written, s.people) else recipes(s).find { foodKey(it.name) == foodKey(name) }
-        if (recipe == null) {
-            say("Je ne connais pas « $name ». Écris ses ingrédients après deux points : « Quiche : 4 œufs, 20 cl de crème ».")
-            return false
+        if (written.isNotEmpty()) {
+            val recipe = Recipe(name, moment, written, s.people)
+            change(s.plan(listOf(recipe)), "${recipe.name} est au menu, la liste est à jour." + warning(s, recipe))
+            return true
         }
+        val exact = findRecipe(name, s)
+        if (exact != null) return !refusedForAllergy(s, exact) && planOne(s, exact)
+        val near = searchBook(s, name).let { found -> found.find { moment in it.moments } ?: found.firstOrNull() }
+        if (near != null) return planOne(s, near.recipe)
+        say("Je ne connais pas « $name ». Écris ses ingrédients après deux points : « Quiche : 4 œufs, 20 cl de crème ».")
+        return false
+    }
+
+    private fun planOne(s: KitchenState, recipe: Recipe): Boolean {
         change(s.plan(listOf(recipe)), "${recipe.name} est au menu, la liste est à jour.")
         return true
     }
 
+    fun planRecipe(recipe: Recipe) {
+        val s = _state.value
+        if (!refusedForAllergy(s, recipe)) planOne(s, recipe)
+    }
+
+    private fun refusedForAllergy(s: KitchenState, recipe: Recipe): Boolean {
+        val alerts = s.rules.alerts(recipe.name, recipe.ingredients)
+        if (alerts.isNotEmpty()) say("${recipe.name} : pas ajouté à cause d'une allergie, ${alerts.text()}.")
+        return alerts.isNotEmpty()
+    }
+
+    private fun warning(s: KitchenState, recipe: Recipe): String =
+        s.rules.alerts(recipe.name, recipe.ingredients).let { if (it.isEmpty()) "" else " Attention, allergie : ${it.text()}." }
+
+    private fun warning(s: KitchenState, items: Collection<Ingredient>): String =
+        items.mapNotNull { item -> s.rules.alerts(item.name).takeIf { it.isNotEmpty() }?.let { "${item.name} ${it.text()}" } }
+            .let { if (it.isEmpty()) "" else " Attention, allergie : ${it.joinToString(". ")}." }
+
     private fun KitchenState.plan(recipes: List<Recipe>, day: LocalDate? = null): KitchenState {
         val first = (meals.maxOfOrNull { it.id } ?: 0) + 1
-        return copy(meals = meals + recipes.mapIndexed { i, r -> Meal(first + i, r.name, r.moment, people, r.ingredients, r.people, day = day) })
+        return copy(meals = meals + recipes.mapIndexed { i, r ->
+            Meal(first + i, r.name, r.moment, people, r.ingredients, r.people, day = day, baseSteps = r.steps, minutes = r.minutes)
+        })
     }
 
     /** Pour un repas noté sans recette. Renvoie faux si aucun ingrédient n'est lu. */
@@ -55,7 +89,7 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
         val items = parseIngredients(text, s.known())
         if (items.isEmpty()) return false
         val next = meal.copy(base = items, basePeople = meal.people)
-        change(s.copy(meals = s.meals.map { if (it.id == id) next else it }), "${meal.name} : la liste est à jour.")
+        change(s.copy(meals = s.meals.map { if (it.id == id) next else it }), "${meal.name} : la liste est à jour." + warning(s, next.asRecipe()))
         return true
     }
 
@@ -75,16 +109,16 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
                         extras = s.extras.filter { it.key !in items } + items.values,
                         stock = s.stock.filter { it.food !in finished }, cart = s.cart - items.keys,
                     ),
-                    items.values.joinToString { it.name } + " : sur la liste.",
+                    items.values.joinToString { it.name } + " : sur la liste." + warning(s, items.values),
                 )
             }
             KitchenTarget.PANTRY -> if (!takeStock(stockText(text))) return "Je ne lis aucun article dans cette note."
             KitchenTarget.MEAL -> {
                 val meal = mealFrom(text, s.known()) ?: return "Je ne lis pas de plat dans cette note."
-                val book = recipes(s).find { foodKey(it.name) == foodKey(meal.name) }
+                val book = findRecipe(meal.name, s)
                 val recipe = if (meal.ingredients.isEmpty() && book != null) book.copy(moment = meal.moment)
                 else Recipe(meal.name, meal.moment, meal.ingredients, s.people)
-                change(s.plan(listOf(recipe), day), "${recipe.name} est au menu.")
+                change(s.plan(listOf(recipe), day), "${recipe.name} est au menu." + warning(s, recipe))
             }
         }
         return null
@@ -98,8 +132,14 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
 
     fun setPeople(people: Int) { if (people in PEOPLE) change(_state.value.copy(people = people)) }
 
-    fun setAvoided(text: String) =
-        change(_state.value.copy(avoided = text.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()))
+    fun setAvoided(text: String) = change(_state.value.copy(avoided = text.words()))
+
+    /** Les idées qui ne conviennent plus disparaissent ; les repas prévus restent, signalés. */
+    fun setRules(rules: FoodRules) {
+        val next = _state.value.copy(rules = rules)
+        val filter = RecipeFilter(next)
+        change(next.copy(ideas = next.ideas.filter { filter.accepts(it.recipe) }))
+    }
 
     fun removeMeal(id: Long) {
         val s = _state.value
@@ -126,7 +166,8 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
     fun again(id: Long) {
         val s = _state.value
         val meal = s.meals.find { it.id == id } ?: return
-        change(s.plan(listOf(Recipe(meal.name, meal.moment, meal.base, meal.basePeople))), "${meal.name} est de nouveau au menu.")
+        val recipe = meal.asRecipe()
+        if (!refusedForAllergy(s, recipe)) change(s.plan(listOf(recipe)), "${meal.name} est de nouveau au menu.")
     }
 
     /** Toucher la note déjà donnée l'efface. */
@@ -144,7 +185,8 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
 
     fun suggest(moment: Moment) {
         val s = _state.value
-        val ideas = suggestMeals(s, moment, now())
+        val ideas = suggestMeals(s, moment, now(), random)
+        if (ideas.isEmpty()) return say("Aucune recette ne correspond. Change de régime, de temps ou d'aliments à éviter dans « Le foyer ».")
         change(s.copy(ideas = s.ideas.filter { it.recipe.moment != moment } + ideas))
     }
 
@@ -187,7 +229,7 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
         if (items.isEmpty()) return false
         change(
             s.copy(extras = s.extras.filter { it.key !in items } + items.values, cart = s.cart - items.keys),
-            items.values.joinToString { it.name } + " : sur la liste.",
+            items.values.joinToString { it.name } + " : sur la liste." + warning(s, items.values),
         )
         return true
     }
@@ -254,7 +296,7 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
         }
         change(
             s.copy(stock = store(s.stock, bought), extras = extras, cart = s.cart.filter { it.substringBefore('/') !in foods }.toSet()),
-            if (bought.size == 1) "1 article au placard." else "${bought.size} articles au placard. La liste garde ce qui manque.",
+            (if (bought.size == 1) "1 article au placard." else "${bought.size} articles au placard. La liste garde ce qui manque.") + warning(s, bought),
         )
     }
 
@@ -284,7 +326,7 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
             listOfNotNull(
                 present.takeIf { it.isNotEmpty() }?.joinToString { it.name }?.plus(" : à la maison."),
                 gone.takeIf { it.isNotEmpty() }?.joinToString { it.name }?.plus(" : fini."),
-            ).joinToString(" "),
+            ).joinToString(" ") + warning(s, present),
         )
         return true
     }
@@ -314,3 +356,6 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
         val PEOPLE = 1..20
     }
 }
+
+/** « fraise, kiwi » : un mot ou une expression par virgule. */
+internal fun String.words() = split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }.distinct()

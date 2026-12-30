@@ -9,7 +9,9 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -131,12 +133,33 @@ class KitchenScreenTest {
         openCoursy()
         tap("Midis")
         tap("Proposer des idées")
-        compose.onNodeWithContentDescription("Choisir : Salade de pâtes au thon").performClick()
+        compose.onAllNodesWithContentDescription("Choisir : ", substring = true).onFirst().performClick()
         compose.onNodeWithText("Ajouter 1 repas", substring = true).assertIsEnabled().performClick()
         compose.onNodeWithText("Repas prévus · 1").assertIsDisplayed()
 
         tap("Liste")
         tap("Panier Prisma")
-        compose.onNodeWithText("tonnikala").assertIsDisplayed()
+        compose.onNodeWithText("Ou article par article", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun `une recette cherchee dans le livre arrive au menu avec ses etapes`() {
+        openCoursy()
+        tap("Recettes")
+        compose.onNode(hasSetTextAction()).performTextInput("minestrone")
+        waitForText("Minestrone")
+        tap("Minestrone")
+        compose.onNodeWithText("Préparation").assertIsDisplayed()
+        tap("Ajouter au menu")
+        tap("Repas")
+        compose.onNodeWithText("Repas prévus · 1").assertIsDisplayed()
+    }
+
+    @Test fun `une allergie est signalee dans la liste`() {
+        openCoursy()
+        tap("Le foyer")
+        tap("Lait")
+        tap("Liste")
+        send("beurre")
+        compose.onNodeWithText("Allergie, contient : lait").assertIsDisplayed()
     }
 }

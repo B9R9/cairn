@@ -52,8 +52,9 @@ private val PIECE_WEIGHT = mapOf(
     "Brocoli" to 350, "Chou" to 1000, "Salade" to 200, "Poires" to 170, "Oranges" to 200, "Mandarines" to 80,
 ).mapKeys { foodKey(it.key) }
 
-private val BOOK_USE: Map<String, Ingredient> =
-    RECIPE_BOOK.flatMap { it.ingredients }.filter { it.quantity != null }.groupBy { it.food }.mapValues { it.value.first() }
+private val BOOK_USE: Map<String, Ingredient> by lazy {
+    RECIPE_BOOK.flatMap { book -> book.facts.map { it.key }.zip(book.recipe.ingredients) }.filter { it.second.quantity != null }.distinctBy { it.first }.toMap()
+}
 
 private fun String.number() = replace(" ", "").replace(',', '.').toDoubleOrNull()
 

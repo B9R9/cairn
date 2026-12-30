@@ -79,7 +79,7 @@ internal fun ListSection(state: KitchenState, kitchen: ManageKitchen, photos: Re
         list.toBuy.groupBy { it.item.aisle }.forEach { (aisle, lines) ->
             item(key = aisle.name) { SectionTitle(aisle.label) }
             items(lines, key = { it.key }) { line ->
-                BuyRow(line, line.key in state.cart, { kitchen.check(line.key, it) }) { kitchen.alreadyHave(line.key) }
+                BuyRow(line, state.rules, line.key in state.cart, { kitchen.check(line.key, it) }) { kitchen.alreadyHave(line.key) }
             }
         }
         if (list.toBuy.isNotEmpty()) item {
@@ -102,7 +102,7 @@ internal fun ListSection(state: KitchenState, kitchen: ManageKitchen, photos: Re
 }
 
 @Composable
-private fun BuyRow(line: ShoppingLine, checked: Boolean, onCheck: (Boolean) -> Unit, onHave: () -> Unit) {
+private fun BuyRow(line: ShoppingLine, rules: FoodRules, checked: Boolean, onCheck: (Boolean) -> Unit, onHave: () -> Unit) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().clickable { onCheck(!checked) }.heightIn(min = 56.dp).padding(start = 4.dp),
@@ -117,6 +117,7 @@ private fun BuyRow(line: ShoppingLine, checked: Boolean, onCheck: (Boolean) -> U
             )
             val note = listOfNotNull(line.meals.joinToString().ifEmpty { null }, line.atHome?.let { "déjà $it à la maison" })
             if (note.isNotEmpty()) Text(note.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = quiet)
+            AlertText(remember(line.item.name, rules) { rules.alerts(line.item.name) })
         }
         Text(line.label, style = MaterialTheme.typography.bodyMedium)
         IconButton(onHave) { Icon(Icons.Filled.Close, "On a déjà : ${line.item.name}", tint = quiet) }
