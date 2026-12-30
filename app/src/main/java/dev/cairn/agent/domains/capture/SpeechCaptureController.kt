@@ -34,6 +34,8 @@ class SpeechCaptureController(
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
                     .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                    // Sans ce réglage, la voix peut partir en ligne même si le français est installé sur le téléphone.
+                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             )
         }
     }
