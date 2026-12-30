@@ -39,7 +39,7 @@ import java.time.ZoneId
 /** Laisse le dernier élément visible au-dessus du bouton +. */
 internal val ListPadding = PaddingValues(bottom = 96.dp)
 
-/** Récap de la journée. */
+/** Récap de la journée. [weather] : le temps qu'il fait, en une ligne. */
 @Composable
 internal fun TodayScreen(
     feed: List<FeedEntry>,
@@ -49,6 +49,7 @@ internal fun TodayScreen(
     calendarAllowed: Boolean,
     onAllowCalendar: () -> Unit,
     actions: FeedActions,
+    weather: String? = null,
 ) {
     val all = todaySections(feed, today, zone, LocalNow.current.toEpochMilli())
     val next = nextOf(all)
@@ -57,7 +58,7 @@ internal fun TodayScreen(
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = ListPadding) {
         item {
             // Le jour seul sur sa ligne : « Mercredi », puis « 30 décembre ».
-            LookHeader(longDayLabel(today).replaceFirst(' ', '\n'), 120.dp) { next?.let { Next(it, zone, actions) } }
+            LookHeader(longDayLabel(today).replaceFirst(' ', '\n'), 120.dp, subtitle = weather) { next?.let { Next(it, zone, actions) } }
         }
         sections(sections, today, zone, actions, open) { open = if (it in open) open - it else open + it }
         if (sections.isEmpty() && next == null) {

@@ -109,6 +109,7 @@ import dev.cairn.agent.domains.sharing.ME
 import dev.cairn.agent.domains.sharing.PeopleScreen
 import dev.cairn.agent.domains.sharing.PersonRole
 import dev.cairn.agent.domains.sharing.sharedItems
+import dev.cairn.agent.domains.weather.WeatherScreen
 import dev.cairn.agent.shared.db.PendingActionStatus
 import dev.cairn.agent.shared.db.VaultFtsEntity
 import dev.cairn.agent.shared.ui.LocalLook
@@ -163,6 +164,8 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     var showPeople by rememberSaveable { mutableStateOf(false) }
     var showMisread by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
+    var showWeather by rememberSaveable { mutableStateOf(false) }
+    val weather by app.weather.state.collectAsState()
     val look by app.looks.look.collectAsState()
     var openPerson by rememberSaveable { mutableStateOf<Long?>(null) }
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -443,7 +446,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
                         selected = tab == entry,
-                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; showMisread = false; showAppearance = false; openPerson = null },
+                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; showMisread = false; showAppearance = false; showWeather = false; openPerson = null },
                         colors = tabColors(),
                         icon = { Icon(entry.icon, contentDescription = null) },
                         label = { Text(entry.label) },
@@ -496,6 +499,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                     tab == Tab.TODAY -> TodayScreen(
                         feed, today, zone, rememberLazyListState(), calendarAllowed,
                         onAllowCalendar = { calendarPermission.launch(CalendarEvents.PERMISSIONS) }, listActions,
+                        weather.latest?.takeIf { it.isFresh(LocalNow.current.toEpochMilli()) }?.summary(),
                     )
                     tab == Tab.APPS -> {
                         BackHandler { openApp = null }
@@ -544,10 +548,11 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         onRemove = { app.misreadings.remove(it) },
                         onBack = { showMisread = false },
                     )
+                    showWeather -> WeatherScreen(app.weather, onBack = { showWeather = false })
                     showAppearance -> AppearanceScreen(look, app.looks::choose, onBack = { showAppearance = false })
                     else -> SettingsTab(
                         look, onAppearance = { showAppearance = true }, misreadings.size, onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true },
-                        onMisread = { showMisread = true },
+                        onMisread = { showMisread = true }, city = weather.city?.name, onWeather = { showWeather = true },
                     )
                 }
             }
@@ -592,6 +597,7 @@ private fun AddButton(onSpeak: () -> Unit, onWrite: () -> Unit, onBrainstorm: ()
 @Composable
 private fun SettingsTab(
     look: Look, onAppearance: () -> Unit, misread: Int, onDiagnostic: () -> Unit, onPeople: () -> Unit, onMisread: () -> Unit,
+    city: String?, onWeather: () -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as CairnApp
     Column(
@@ -618,6 +624,11 @@ private fun SettingsTab(
             headlineContent = { Text("Apparence") },
             supportingContent = { Text("Thème ${look.label}") },
             modifier = Modifier.clickable(onClick = onAppearance),
+        )
+        ListItem(
+            headlineContent = { Text("Météo") },
+            supportingContent = { Text(city ?: "Choisis ta ville pour voir le temps qu'il fait") },
+            modifier = Modifier.clickable(onClick = onWeather),
         )
         FocusSettingsScreen(app.database)
     }

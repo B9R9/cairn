@@ -4,12 +4,16 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
@@ -40,6 +44,30 @@ internal fun skyColors(altitude: Float): SkyColors = when {
     altitude >= -4f -> mix(ROSE, GOLD, (altitude + 4f) / 5f)
     altitude >= -12f -> mix(NIGHT, DUSK, (altitude + 12f) / 8f)
     else -> NIGHT
+}
+
+private val GREY_DAY = colors(0xFFC2CBDA, 0xFFECE7EA, 0xFFB4B9CF, 0xFF938FB5, 0xFF6F6796)
+private val GREY_NIGHT = colors(0xFF1A1930, 0xFF35324F, 0xFF403D5E, 0xFF312E4C, 0xFF242139)
+private val STORM_DAY = colors(0xFFABB1C9, 0xFFD9CFDD, 0xFF8F8FB0, 0xFF6D6A94, 0xFF4F4878)
+
+/** Les mêmes couleurs sous la météo [mood]. Le haut du ciel reste clair le jour et sombre la nuit : le titre s'y lit. */
+internal fun skyColors(sky: Sky, mood: SkyMood): SkyColors {
+    val clear = skyColors(sky.altitude)
+    val grey = when {
+        sky.night -> GREY_NIGHT
+        mood == SkyMood.STORM -> STORM_DAY
+        else -> GREY_DAY
+    }
+    val dull = mix(clear, grey, when (mood) {
+        SkyMood.CLEAR -> 0f
+        SkyMood.CLOUDS -> 0.2f
+        SkyMood.OVERCAST, SkyMood.SNOW -> 0.75f
+        SkyMood.FOG, SkyMood.RAIN -> 0.8f
+        SkyMood.STORM -> 0.95f
+    })
+    // La neige se pose sur les reliefs.
+    return if (mood != SkyMood.SNOW) dull
+    else dull.copy(ridges = dull.ridges.map { lerp(it, Color.White, if (sky.night) 0.22f else 0.5f) })
 }
 
 private fun mix(from: SkyColors, to: SkyColors, share: Float) = SkyColors(
@@ -76,15 +104,20 @@ private val STARS = listOf(
  * et l'horizon, placé [picture] plus bas. Le premier plan se fond dans [ground].
  */
 @Composable
-internal fun DawnScene(sky: Sky, ground: Color, picture: Dp, modifier: Modifier = Modifier, skyTop: () -> Float = { 0f }) {
+internal fun DawnScene(sky: Sky, ground: Color, picture: Dp, modifier: Modifier = Modifier, mood: SkyMood = LocalMood.current, skyTop: () -> Float = { 0f }) {
     val path = remember { Path() }
     Canvas(modifier) {
-        val colors = skyColors(sky.altitude)
+        val colors = skyColors(sky, mood)
         val top = skyTop()
         val horizon = (top + picture.toPx() * 0.8f).coerceAtMost(size.height * 0.8f)
         clipRect {
             drawRect(Brush.verticalGradient(listOf(colors.top, colors.bottom), endY = horizon + 30.dp.toPx()))
-            val stars = ((-4f - sky.altitude) / 8f).coerceIn(0f, 1f)
+            val shine = when (mood) {
+                SkyMood.CLEAR -> 1f
+                SkyMood.CLOUDS -> 0.6f
+                else -> 0f
+            }
+            val stars = ((-4f - sky.altitude) / 8f).coerceIn(0f, 1f) * shine
             if (stars > 0f) STARS.forEachIndexed { i, (x, y) ->
                 drawCircle(Color.White.copy(alpha = stars * (0.45f + 0.15f * (i % 4))), (0.9f + 0.35f * (i % 3)).dp.toPx(), Offset(x * size.width, y * horizon))
             }
@@ -94,22 +127,92 @@ internal fun DawnScene(sky: Sky, ground: Color, picture: Dp, modifier: Modifier 
                 size.width * (0.12f + 0.76f * sky.course),
                 horizon + radius + (top + radius - horizon - radius) * rise,
             )
-            if (sky.sunUp) drawCircle(Color(0xFFFFF6DF), radius, center) else moon(center, radius * 0.8f)
+            // Sous un ciel couvert, l'astre n'est plus qu'une lueur.
+            val glow = if (mood <= SkyMood.CLOUDS) 1f else 0.3f
+            if (sky.sunUp) drawCircle(Color(0xFFFFF6DF), radius, center, glow) else moon(center, radius * 0.8f, glow)
+            if (mood != SkyMood.CLEAR) weather(path, mood, sky.night, top, horizon, center)
             val depth = size.height - horizon
             colors.ridges.forEachIndexed { i, color ->
                 ridge(path, horizon + depth * i * 0.28f, (18 - 4 * i).dp, i * 1.9f + 0.5f, color)
+            }
+            if (mood == SkyMood.FOG) for (i in 0..3) {
+                val y = horizon - 26.dp.toPx() + i * 20.dp.toPx()
+                val left = size.width * (0.18f * (i % 3) - 0.1f)
+                drawRoundRect(
+                    Color.White.copy(alpha = if (sky.night) 0.13f else 0.5f), Offset(left, y),
+                    Size(size.width * (0.75f + 0.1f * (i % 2)), 11.dp.toPx()), CornerRadius(6.dp.toPx()),
+                )
             }
             ridge(path, size.height - 10.dp.toPx(), 7.dp, 6.2f, ground)
         }
     }
 }
 
-private fun DrawScope.moon(center: Offset, radius: Float) {
+/** Nuages, puis ce qui en tombe, entre [top] et [horizon]. Le premier nuage passe devant l'astre, placé en [orb]. */
+private fun DrawScope.weather(path: Path, mood: SkyMood, night: Boolean, top: Float, horizon: Float, orb: Offset) {
+    val room = horizon - top
+    if (room < 40.dp.toPx()) return // En-tête réduit : les couleurs suffisent.
+    val heavy = mood == SkyMood.RAIN || mood == SkyMood.STORM
+    val color = when {
+        night -> if (heavy) Color(0xFF4A4668) else Color(0xFF5D5880)
+        mood == SkyMood.STORM -> Color(0xFF7C7A9C)
+        heavy -> Color(0xFF9FA3BE)
+        else -> Color.White
+    }
+    if (mood != SkyMood.FOG) {
+        val width = (room * 0.95f).coerceIn(60.dp.toPx(), 130.dp.toPx())
+        val base = top + room * 0.42f
+        if (mood == SkyMood.CLOUDS) {
+            cloud(path, Offset(orb.x + width * 0.3f, orb.y + width * 0.24f), width * 0.8f, color.copy(alpha = 0.92f))
+            cloud(path, Offset((orb.x + size.width * 0.55f).mod(size.width), base), width * 0.6f, color.copy(alpha = 0.7f))
+        } else listOf(0.08f to 0.1f, 0.38f to -0.06f, 0.66f to 0.08f, 0.96f to -0.04f).forEachIndexed { i, (x, y) ->
+            cloud(path, Offset(size.width * x, base + room * y), width * (1.05f - 0.12f * (i % 2)), color.copy(alpha = if (i % 2 == 0) 0.95f else 0.75f))
+        }
+    }
+    val fall = top + room * 0.52f
+    val depth = size.height - fall
+    if (heavy) for (i in 0 until 34) {
+        val start = Offset(size.width * ((i * 0.7549f) % 1f), fall + depth * 0.6f * ((i * 0.5698f) % 1f))
+        drawLine(
+            if (night) Color(0xFFB9C4EC).copy(alpha = 0.55f) else Color(0xFF5E6A9C).copy(alpha = 0.6f),
+            start, start + Offset(-4.dp.toPx(), 13.dp.toPx()), 1.6.dp.toPx(), StrokeCap.Round,
+        )
+    }
+    if (mood == SkyMood.SNOW) for (i in 0 until 40) drawCircle(
+        Color.White.copy(alpha = if (night) 0.75f else 0.95f), (1.6f + 0.7f * (i % 3)).dp.toPx(),
+        Offset(size.width * ((i * 0.7549f) % 1f), fall + depth * 0.65f * ((i * 0.5698f) % 1f)),
+    )
+    if (mood == SkyMood.STORM) {
+        val unit = room * 0.075f
+        val tip = Offset(size.width * 0.68f, top + room * 0.56f)
+        path.rewind()
+        listOf(1f to 0f, -1.2f to 3.4f, 0.2f to 3.4f, -0.8f to 6.4f, 2.2f to 2.4f, 0.8f to 2.4f, 2f to 0f).forEachIndexed { i, (x, y) ->
+            if (i == 0) path.moveTo(tip.x + x * unit, tip.y + y * unit) else path.lineTo(tip.x + x * unit, tip.y + y * unit)
+        }
+        path.close()
+        drawPath(path, Color(0xFFFFD36B))
+    }
+}
+
+/** Un nuage à base plate, [center] au milieu de sa base. */
+private fun DrawScope.cloud(path: Path, center: Offset, width: Float, color: Color) {
+    path.rewind()
+    // Un seul tracé : les ronds qui se recouvrent ne foncent pas la couleur.
+    listOf(Triple(-0.3f, 0.13f, 0.13f), Triple(-0.08f, 0.22f, 0.2f), Triple(0.17f, 0.17f, 0.16f), Triple(0.36f, 0.1f, 0.1f)).forEach { (x, y, r) ->
+        path.addOval(Rect(center + Offset(x * width, -y * width), r * width))
+    }
+    path.addRoundRect(
+        RoundRect(center.x - 0.46f * width, center.y - 0.17f * width, center.x + 0.47f * width, center.y, CornerRadius(0.085f * width)),
+    )
+    drawPath(path, color)
+}
+
+private fun DrawScope.moon(center: Offset, radius: Float, alpha: Float = 1f) {
     fun disc(at: Offset, r: Float) = Path().apply { addOval(Rect(at, r)) }
     val crescent = Path.combine(
         PathOperation.Difference, disc(center, radius), disc(center + Offset(radius * 0.45f, -radius * 0.2f), radius * 0.86f),
     )
-    drawPath(crescent, Color(0xFFFFF1D0))
+    drawPath(crescent, Color(0xFFFFF1D0), alpha)
 }
 
 /** La même couleur sous la lune : plus sombre, et tirée vers le bleu-violet. */
