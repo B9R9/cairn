@@ -172,7 +172,7 @@ private fun DrawScope.weather(path: Path, mood: SkyMood, night: Boolean, top: Fl
     val fall = top + room * 0.52f
     val depth = size.height - fall
     if (heavy) for (i in 0 until 34) {
-        val start = Offset(size.width * ((i * 0.618f) % 1f), fall + depth * 0.6f * ((i * 0.37f) % 1f))
+        val start = Offset(size.width * ((i * 0.7549f) % 1f), fall + depth * 0.6f * ((i * 0.5698f) % 1f))
         drawLine(
             if (night) Color(0xFFB9C4EC).copy(alpha = 0.55f) else Color(0xFF5E6A9C).copy(alpha = 0.6f),
             start, start + Offset(-4.dp.toPx(), 13.dp.toPx()), 1.6.dp.toPx(), StrokeCap.Round,
@@ -180,7 +180,7 @@ private fun DrawScope.weather(path: Path, mood: SkyMood, night: Boolean, top: Fl
     }
     if (mood == SkyMood.SNOW) for (i in 0 until 40) drawCircle(
         Color.White.copy(alpha = if (night) 0.75f else 0.95f), (1.6f + 0.7f * (i % 3)).dp.toPx(),
-        Offset(size.width * ((i * 0.618f) % 1f), fall + depth * 0.65f * ((i * 0.37f) % 1f)),
+        Offset(size.width * ((i * 0.7549f) % 1f), fall + depth * 0.65f * ((i * 0.5698f) % 1f)),
     )
     if (mood == SkyMood.STORM) {
         val unit = room * 0.075f

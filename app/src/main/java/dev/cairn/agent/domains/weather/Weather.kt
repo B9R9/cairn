@@ -24,11 +24,11 @@ data class Weather(val code: Int, val temperature: Double, val low: Double, val 
     /** Un temps lu il y a trop longtemps ne dit plus rien du ciel. */
     fun isFresh(now: Long) = now - readAt in -HOUR..3 * HOUR
 
-    /** « 4°, couvert · entre 1° et 5° · pluie ou neige possible (70 %) ». */
+    /** « 4°, couvert · 1° à 5° · pluie ou neige 70 % ». */
     fun summary(): String = listOfNotNull(
         "${degrees(temperature)}, ${label()}",
-        "entre ${degrees(low)} et ${degrees(high)}",
-        rainChance?.takeIf { it >= 30 && mood !in WET }?.let { "pluie ou neige possible ($it %)" },
+        "${degrees(low)} à ${degrees(high)}",
+        rainChance?.takeIf { it >= 30 && mood !in WET }?.let { "pluie ou neige $it %" },
     ).joinToString(" · ")
 
     private fun label() = when (code) {

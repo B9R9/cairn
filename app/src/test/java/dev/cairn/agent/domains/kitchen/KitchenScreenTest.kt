@@ -1,8 +1,6 @@
 package dev.cairn.agent.domains.kitchen
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -25,7 +23,6 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import dev.cairn.agent.app.CairnApp
 import dev.cairn.agent.app.MainActivity
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -127,12 +124,6 @@ class KitchenScreenTest {
 
     private fun waitForText(text: String) =
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
-
-    /** Aucun accès à Internet : c'est ce qui garantit que tickets et photos ne partent pas. */
-    @Test fun `l'app ne demande pas Internet`() {
-        val info = compose.activity.packageManager.getPackageInfo(compose.activity.packageName, PackageManager.GET_PERMISSIONS)
-        assertFalse(Manifest.permission.INTERNET in info.requestedPermissions.orEmpty())
-    }
 
     @Test fun `une carte glissee a droite va dans la semaine, a gauche non`() {
         openCoursy()

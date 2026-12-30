@@ -1,7 +1,9 @@
 package dev.cairn.agent.domains.weather
 
 import android.content.Context
+import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import dev.cairn.agent.R
 import dev.cairn.agent.shared.ui.SkyMood
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
@@ -12,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.xmlpull.v1.XmlPullParser
 
 private const val FORECAST = """{"latitude":60.2,"longitude":24.9,"timezone":"Europe/Helsinki",
 "current":{"time":"2026-12-30T22:30","interval":900,"temperature_2m":-3.4,"weather_code":73},
@@ -27,6 +30,27 @@ class WeatherTest {
     private val start = 1_800_000_000_000L
     private val minute = 60_000L
 
+    /** C'est ce qui garantit que notes, tickets et photos ne partent pas, même par une bibliothèque. */
+    @Test fun `seule la meteo a acces a Internet`() {
+        val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SERVICES or PackageManager.GET_META_DATA)
+        assertFalse(info.services.orEmpty().any { "datatransport" in it.name && "TransportBackendDiscovery" in it.name })
+
+        val domains = mutableListOf<String>()
+        val trusted = mutableListOf<Boolean>()
+        var inDomain = false
+        val xml = context.resources.getXml(R.xml.network_security_config)
+        while (xml.next() != XmlPullParser.END_DOCUMENT) when (xml.eventType) {
+            XmlPullParser.START_TAG -> when (xml.name) {
+                "domain-config" -> inDomain = true
+                "certificates" -> trusted += inDomain
+            }
+            XmlPullParser.END_TAG -> if (xml.name == "domain-config") inDomain = false
+            XmlPullParser.TEXT -> domains += xml.text.trim()
+        }
+        assertEquals(listOf("open-meteo.com"), domains.filter { it.isNotEmpty() })
+        assertEquals(listOf(true), trusted)
+    }
+
     @Test fun `sans ville, rien ne part`() = runTest {
         reader().refresh(start)
         assertTrue(urls.isEmpty())
@@ -38,7 +62,7 @@ class WeatherTest {
         assertTrue(urls.single().startsWith("https://api.open-meteo.com/v1/forecast?latitude=60.2&longitude=24.9&"))
         val state = reader().state.value
         assertEquals(helsinki, state.city)
-        assertEquals("−3°, neige · entre −6° et 0°", state.latest?.summary())
+        assertEquals("−3°, neige · −6° à 0°", state.latest?.summary())
         assertEquals(SkyMood.SNOW, state.latest?.mood)
     }
 
@@ -86,7 +110,7 @@ class WeatherTest {
             listOf(SkyMood.CLEAR, SkyMood.CLOUDS, SkyMood.OVERCAST, SkyMood.FOG, SkyMood.RAIN, SkyMood.RAIN, SkyMood.SNOW, SkyMood.STORM),
             listOf(0, 2, 3, 45, 61, 81, 85, 95).map { weather(it).mood },
         )
-        assertEquals("4°, couvert · entre 1° et 5° · pluie ou neige possible (70 %)", weather(3, 70).summary())
-        assertEquals("4°, pluie · entre 1° et 5°", weather(61, 90).summary())
+        assertEquals("4°, couvert · 1° à 5° · pluie ou neige 70 %", weather(3, 70).summary())
+        assertEquals("4°, pluie · 1° à 5°", weather(61, 90).summary())
     }
 }
