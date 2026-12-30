@@ -16,6 +16,7 @@ import dev.cairn.agent.domains.capture.IndexVaultNotes
 import dev.cairn.agent.domains.chat.ChatSession
 import dev.cairn.agent.domains.chat.ChatStore
 import dev.cairn.agent.domains.chat.Misreadings
+import dev.cairn.agent.domains.chat.ModelTrial
 import dev.cairn.agent.domains.chat.Understand
 import dev.cairn.agent.domains.departure.DepartureRoute
 import dev.cairn.agent.domains.departure.ManageDepartures
@@ -27,6 +28,8 @@ import dev.cairn.agent.domains.kitchen.ManageKitchen
 import dev.cairn.agent.domains.kitchen.ReadReceipt
 import dev.cairn.agent.domains.sharing.ManageSharing
 import dev.cairn.agent.shared.db.CairnDatabase
+import dev.cairn.agent.shared.llm.LiteRtLlm
+import dev.cairn.agent.shared.llm.ModelFile
 import dev.cairn.agent.shared.orchestrator.DeterministicRouter
 import dev.cairn.agent.shared.orchestrator.WaterfallOrchestrator
 import dev.cairn.agent.shared.ui.LookStore
@@ -50,6 +53,8 @@ class CairnApp : Application() {
 
     internal val misreadings by lazy { Misreadings(File(noBackupFilesDir, "misread.json")) }
     internal val chat by lazy { ChatSession(Understand(), ChatStore(File(noBackupFilesDir, "chat.json")), misreadings) }
+
+    internal val modelTrial by lazy { ModelTrial(ModelFile(this), LiteRtLlm(File(cacheDir, "llm"))) }
 
     val receipts by lazy { ReadReceipt(this) }
     val kitchen by lazy { ManageKitchen(KitchenStore(File(filesDir, "kitchen.json"))) }

@@ -74,6 +74,7 @@ import dev.cairn.agent.domains.capture.ReadNoteScreen
 import dev.cairn.agent.domains.chat.ChatActions
 import dev.cairn.agent.domains.chat.ChatScreen
 import dev.cairn.agent.domains.chat.MisreadScreen
+import dev.cairn.agent.domains.chat.ModelTrialScreen
 import dev.cairn.agent.domains.chat.ProposalStatus
 import dev.cairn.agent.domains.chat.Question
 import dev.cairn.agent.domains.chat.ReplyVoice
@@ -162,6 +163,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     var showDiagnostic by rememberSaveable { mutableStateOf(false) }
     var showPeople by rememberSaveable { mutableStateOf(false) }
     var showMisread by rememberSaveable { mutableStateOf(false) }
+    var showModel by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     val look by app.looks.look.collectAsState()
     var openPerson by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -442,7 +444,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
                         selected = tab == entry,
-                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; showMisread = false; showAppearance = false; openPerson = null },
+                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; showMisread = false; showModel = false; showAppearance = false; openPerson = null },
                         colors = tabColors(),
                         icon = { Icon(entry.icon, contentDescription = null) },
                         label = { Text(entry.label) },
@@ -552,10 +554,18 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         onRemove = { app.misreadings.remove(it) },
                         onBack = { showMisread = false },
                     )
+                    showModel -> ModelTrialScreen(
+                        app.modelTrial, misreadings.map { it.phrase },
+                        onShare = { text ->
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                            ctx.open(Intent.createChooser(send, null))
+                        },
+                        onBack = { showModel = false },
+                    )
                     showAppearance -> AppearanceScreen(look, app.looks::choose, onBack = { showAppearance = false })
                     else -> SettingsTab(
                         look, onAppearance = { showAppearance = true }, misreadings.size, onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true },
-                        onMisread = { showMisread = true },
+                        onMisread = { showMisread = true }, onModel = { showModel = true },
                     )
                 }
             }
@@ -600,6 +610,7 @@ private fun AddButton(onSpeak: () -> Unit, onWrite: () -> Unit, onBrainstorm: ()
 @Composable
 private fun SettingsTab(
     look: Look, onAppearance: () -> Unit, misread: Int, onDiagnostic: () -> Unit, onPeople: () -> Unit, onMisread: () -> Unit,
+    onModel: () -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as CairnApp
     Column(
@@ -616,6 +627,11 @@ private fun SettingsTab(
             headlineContent = { Text("Phrases mal comprises") },
             supportingContent = { Text(if (misread == 0) "Celles que tu signales dans le chat" else "$misread à relire ou à partager") },
             modifier = Modifier.clickable(onClick = onMisread),
+        )
+        ListItem(
+            headlineContent = { Text("Modèle local (essai)") },
+            supportingContent = { Text("Un LLM sur le téléphone, comparé aux règles du chat") },
+            modifier = Modifier.clickable(onClick = onModel),
         )
         ListItem(
             headlineContent = { Text("Diagnostic système") },
