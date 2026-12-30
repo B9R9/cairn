@@ -1,5 +1,6 @@
 package dev.cairn.agent.domains.kitchen
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,25 +31,28 @@ internal fun PantrySection(state: KitchenState, kitchen: ManageKitchen, photos: 
         counted.groupBy { it.aisle }.toSortedMap().forEach { (aisle, items) ->
             item(key = aisle.name) { SectionTitle(aisle.label) }
             items(items, key = { it.key }) { item ->
-                PantryRow(item.name) {
+                PantryRow(item.name, state.rules) {
                     Stepper(item.quantityLabel(), item.name, { kitchen.adjust(item.key, up = false) }) { kitchen.adjust(item.key, up = true) }
                 }
             }
         }
         if (uncounted.isNotEmpty()) item { SectionTitle("Toujours là, sans compter") }
         items(uncounted, key = { it.key }) { item ->
-            PantryRow(item.name) { IconButton({ kitchen.finish(item.key) }) { Icon(Icons.Filled.Close, "Fini : ${item.name}") } }
+            PantryRow(item.name, state.rules) { IconButton({ kitchen.finish(item.key) }) { Icon(Icons.Filled.Close, "Fini : ${item.name}") } }
         }
     }
 }
 
 @Composable
-private fun PantryRow(name: String, end: @Composable () -> Unit) {
+private fun PantryRow(name: String, rules: FoodRules, end: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.weight(1f)) {
+            Text(name, style = MaterialTheme.typography.bodyLarge)
+            AlertText(remember(name, rules) { rules.alerts(name) })
+        }
         end()
     }
 }

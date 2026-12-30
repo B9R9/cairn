@@ -29,6 +29,7 @@ internal fun appNews(feed: List<FeedEntry>, kitchen: KitchenState, now: Long, to
                 Moment.DINNER -> "Ce soir"
                 Moment.LUNCH -> "Ce midi"
                 Moment.BREAKFAST -> "Ce matin"
+                Moment.DESSERT -> "Dessert"
             }
             put(MiniApp.KITCHEN, "$moment : ${meal.name.capitalized()}")
         }

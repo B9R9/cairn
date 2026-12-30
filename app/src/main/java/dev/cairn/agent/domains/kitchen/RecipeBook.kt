@@ -1,7 +1,14 @@
 package dev.cairn.agent.domains.kitchen
 
-/** Quantités pour [people] personnes. */
-data class Recipe(val name: String, val moment: Moment, val ingredients: List<Ingredient>, val people: Int)
+/** Quantités et étapes pour [people] personnes. */
+data class Recipe(
+    val name: String,
+    val moment: Moment,
+    val ingredients: List<Ingredient>,
+    val people: Int,
+    val steps: List<String> = emptyList(),
+    val minutes: Int? = null,
+)
 
 internal enum class Protein { EGG, LEGUME, FISH, POULTRY, MEAT, TOFU }
 
@@ -71,75 +78,62 @@ private fun foods(aisles: Map<Aisle, String>): Map<String, Food> = aisles.entrie
     }
 }.associateBy { foodKey(it.name) }
 
-internal fun proteinOf(ingredients: List<Ingredient>): Protein? = ingredients.firstNotNullOfOrNull { FOODS[it.food]?.protein }
-
 private const val BOOK_PEOPLE = 4
 
-/**
- * Plats simples, courants et peu chers, cuisinés le jour même. Pour 4 personnes ; les petits déjeuners sont pour la semaine.
- * L'aliment principal vient en premier : il sert à varier les protéines.
- */
-internal val RECIPE_BOOK: List<Recipe> = listOf(
-    Moment.DINNER to """
-        Poulet à la crème et aux poireaux : 500 g poulet, 3 poireaux, 200 ml crème, 300 g riz, moutarde
-        Soupe de poireaux et pommes de terre : 3 poireaux, 600 g pommes de terre, 100 ml crème, 4 tranches pain complet, bouillon
-        Quiche aux poireaux : 4 œufs, 1 pâte brisée, 2 poireaux, 200 ml crème, 100 g fromage râpé
-        Dhal de lentilles corail aux épinards : 300 g lentilles corail, 200 g épinards, 400 ml lait de coco, 300 g riz, 1 oignon, curry
-        Curry de pois chiches aux épinards : 2 boîtes pois chiches, 200 g épinards, 400 ml lait de coco, 300 g riz, 1 oignon, curry
-        Omelette aux champignons et salade : 8 œufs, 250 g champignons, 1 salade, 4 tranches pain complet
-        Pâtes aux champignons et à la crème : 400 g pâtes, 250 g champignons, 200 ml crème, 1 oignon, parmesan
-        Bolognaise aux légumes cachés : 400 g bœuf haché, 400 g spaghettis, 2 boîtes tomates concassées, 3 carottes, 1 oignon
-        Chili aux haricots rouges : 2 boîtes haricots rouges, 1 boîte tomates concassées, 2 poivrons, 1 boîte maïs, 300 g riz, 1 oignon, cumin
-        Chili au bœuf : 300 g bœuf haché, 1 boîte haricots rouges, 1 boîte tomates concassées, 1 poivron, 300 g riz, 1 oignon, cumin
-        Tortillas au poulet et aux poivrons : 400 g poulet, 8 tortillas, 2 poivrons, 100 g fromage râpé, 1 oignon, paprika
-        Saumon, brocoli et pommes de terre : 500 g saumon, 1 brocoli, 800 g pommes de terre, 1 citron
-        Pâtes au saumon et au brocoli : 300 g saumon, 400 g pâtes, 1 brocoli, 200 ml crème
-        Gratin de brocoli et pommes de terre : 1 brocoli, 800 g pommes de terre, 200 ml crème, 100 g fromage râpé, 4 œufs
-        Poisson au four et ratatouille : 500 g colin, 2 courgettes, 2 poivrons, 1 boîte tomates concassées, 300 g riz, 1 oignon
-        Parmentier de poisson : 500 g colin, 1 kg pommes de terre, 200 ml lait, 3 carottes, 100 g fromage râpé
-        Shakshuka : 8 œufs, 2 boîtes tomates concassées, 2 poivrons, 1 oignon, 4 tranches pain complet, cumin
-        Nouilles sautées au poulet : 400 g poulet, 250 g nouilles, 3 carottes, 1 brocoli, sauce soja
-        Nouilles sautées au tofu : 300 g tofu, 250 g nouilles, 3 carottes, 1 chou, sauce soja
-        Riz sauté aux œufs et petits pois : 5 œufs, 300 g riz, 200 g petits pois, 2 carottes, sauce soja
-        Couscous aux légumes et pois chiches : 1 boîte pois chiches, 300 g couscous, 2 courgettes, 3 carottes, 1 boîte tomates concassées, cumin
-        Boulettes de bœuf, purée et carottes : 500 g bœuf haché, 1 kg pommes de terre, 200 ml lait, 4 carottes, 1 œuf
-        Soupe de courge et lentilles corail : 200 g lentilles corail, 1 courge, 200 ml lait de coco, 1 oignon, 4 tranches pain complet
-        Poulet rôti aux légumes : 600 g poulet, 800 g pommes de terre, 4 carottes, 2 oignons, paprika
-        Lentilles vertes aux carottes et œufs : 300 g lentilles vertes, 4 œufs, 4 carottes, 1 oignon, moutarde
-        Gratin de pâtes aux courgettes : 400 g pâtes, 2 courgettes, 200 ml crème, 125 g mozzarella, 4 œufs
-        Pizza maison aux champignons : 400 g farine, 1 boîte tomates concassées, 250 g mozzarella, 250 g champignons, levure
-        Escalopes de dinde, champignons et riz : 500 g dinde, 250 g champignons, 200 ml crème, 300 g riz""",
-    Moment.LUNCH to """
-        Salade de pâtes au thon : 2 boîtes thon, 300 g pâtes, 3 tomates, 1 concombre, 1 boîte maïs
-        Salade de riz aux œufs : 4 œufs, 250 g riz, 3 tomates, 1 concombre, 1 boîte maïs
-        Pitas aux pois chiches et crudités : 1 boîte pois chiches, 4 pains pita, 1 concombre, 2 tomates, 1 pot yaourt nature
-        Salade grecque et pain : 200 g feta, 1 concombre, 4 tomates, 4 tranches pain complet, huile d'olive
-        Pommes de terre, thon et fromage blanc : 2 boîtes thon, 800 g pommes de terre, 250 g fromage blanc, 1 concombre
-        Œufs brouillés aux épinards : 8 œufs, 200 g épinards, 4 tranches pain complet
-        Croque-monsieur et salade : 4 tranches jambon, 8 tranches pain complet, 100 g fromage râpé, 1 salade
-        Soupe de tomates et lentilles corail : 150 g lentilles corail, 2 boîtes tomates concassées, 1 oignon, 4 tranches pain complet
-        Soupe de carottes au lait de coco : 6 carottes, 200 ml lait de coco, 1 oignon, 4 tranches pain complet, curry
-        Quesadillas aux haricots rouges : 1 boîte haricots rouges, 8 tortillas, 100 g fromage râpé, 1 poivron
-        Wraps au poulet et crudités : 300 g poulet, 4 tortillas, 1 salade, 2 tomates, 1 pot yaourt nature
-        Taboulé aux pois chiches : 1 boîte pois chiches, 250 g couscous, 3 tomates, 1 concombre, 1 citron
-        Salade de lentilles à la feta : 250 g lentilles vertes, 200 g feta, 2 carottes, 2 tomates, moutarde
-        Pâtes aux petits pois et fromage frais : 300 g pâtes, 200 g petits pois, 150 g fromage frais
-        Tartines à l'avocat et œufs : 4 œufs, 2 avocats, 8 tranches pain complet, 1 citron
-        Quinoa, brocoli et feta : 250 g quinoa, 1 brocoli, 200 g feta, 1 citron
-        Galettes de courgettes et yaourt : 3 œufs, 3 courgettes, 100 g farine, 1 pot yaourt nature
-        Patates douces rôties et pois chiches : 1 boîte pois chiches, 800 g patates douces, 1 pot yaourt nature, paprika""",
-    Moment.BREAKFAST to """
-        Porridge aux pommes : 600 g flocons d'avoine, 2 l lait, 6 pommes, cannelle
-        Porridge aux bananes : 600 g flocons d'avoine, 2 l lait, 7 bananes
-        Muesli et yaourt : 700 g muesli, 4 pots yaourt nature, 6 bananes
-        Tartines beurre et confiture : 28 tranches pain complet, 1 pot confiture, 250 g beurre
-        Œufs et pain complet : 14 œufs, 28 tranches pain complet, 100 g beurre
-        Fromage blanc aux fruits rouges : 1,5 kg fromage blanc, 500 g fruits rouges, 300 g flocons d'avoine
-        Tartines fromage et concombre : 28 tranches pain complet, 300 g fromage, 2 concombres
-        Tartines beurre de cacahuète et banane : 28 tranches pain complet, 1 pot beurre de cacahuète, 7 bananes""",
-).flatMap { (moment, book) ->
-    book.lines().filter { it.isNotBlank() }.map { line ->
-        val (name, ingredients) = line.split(" : ")
-        Recipe(name.trim(), moment, parseIngredients(ingredients), BOOK_PEOPLE)
+/** Une recette du livre. [recipe] porte le premier de ses [moments]. */
+internal class BookRecipe(
+    val recipe: Recipe,
+    val moments: Set<Moment>,
+    /** Combinaison écrite par une règle, et non une recette du livre. */
+    val combined: Boolean,
+    /** Famille de plat (« soupe », « gratin »), pour varier. */
+    val kind: String,
+    val facts: List<FoodFacts>,
+) {
+    val key = foodKey(recipe.name)
+    val traits = facts.flatMapTo(HashSet()) { it.contains }
+}
+
+private val MOMENTS = mapOf('s' to Moment.DINNER, 'm' to Moment.LUNCH, 'p' to Moment.BREAKFAST, 'd' to Moment.DESSERT)
+
+/** Le livre, écrit par tools/coursy/export.js. Long à lire : CairnApp le prépare en arrière-plan. */
+internal val RECIPE_BOOK: List<BookRecipe> by lazy {
+    val texts = HashMap<String, String>()
+    bookLines("recettes.txt") { f ->
+        val quantities = f[5].split(',').map { it.substringBefore(' ') to it.substringAfter(' ', "").toDoubleOrNull() }
+        val facts = quantities.map { FACTS_BY_ID.getValue(it.first) }
+        val ingredients = quantities.mapIndexed { i, (_, quantity) ->
+            facts[i].ingredient(quantity?.takeUnless { facts[i].cupboard })
+        }
+        val at = f[1].map(MOMENTS::getValue)
+        val recipe = Recipe(f[0], at.first(), ingredients, BOOK_PEOPLE, f[6].split('/').map { step -> texts.getOrPut(step.trim()) { step.trim() } }, f[2].toInt())
+        BookRecipe(recipe, at.toSet(), f[3].isNotEmpty(), f[4], facts)
     }
 }
+
+private val BOOK_BY_KEY by lazy { RECIPE_BOOK.associateBy { it.key } }
+
+internal fun bookRecipe(name: String): BookRecipe? = BOOK_BY_KEY[foodKey(name)]
+
+internal fun <T> bookLines(file: String, read: (List<String>) -> T): List<T> =
+    checkNotNull(BookRecipe::class.java.getResourceAsStream("/coursy/$file")) { "Livre absent : $file" }
+        .bufferedReader().useLines { lines -> lines.filter { it.isNotEmpty() }.map { read(it.split('|')) }.toList() }
+
+/** Les étapes parlent en g, cl et l pour les personnes de la recette : ramenées à [to] personnes. */
+internal fun scaleSteps(steps: List<String>, from: Int, to: Int): List<String> = if (from == to) steps else steps.map { step ->
+    STEP_QUANTITY.replace(step) { m ->
+        val (number, unit) = m.destructured
+        val grain = when (unit) { "g" -> 10.0; "cl" -> 5.0; else -> 0.1 }
+        val exact = number.replace(',', '.').toDouble() * to / from
+        "${decimal(maxOf(grain, Math.round(exact / grain) * grain))} $unit"
+    }
+}
+private val STEP_QUANTITY = Regex("(\\d+(?:,\\d+)?) (kg|g|cl|l)(?!\\p{L})")
+
+/** La recette de la famille d'abord, puis celle du livre. */
+internal fun findRecipe(name: String, state: KitchenState): Recipe? {
+    val key = foodKey(name)
+    return state.meals.filter { it.base.isNotEmpty() && foodKey(it.name) == key }.maxByOrNull { it.id }?.asRecipe() ?: bookRecipe(name)?.recipe
+}
+
+fun prepareRecipes() { bookRecipe("") }
