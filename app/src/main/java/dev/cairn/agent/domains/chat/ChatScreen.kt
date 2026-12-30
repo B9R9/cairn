@@ -7,32 +7,35 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -58,8 +62,11 @@ import dev.cairn.agent.domains.items.Importance
 import dev.cairn.agent.domains.items.whenLabel
 import dev.cairn.agent.domains.kitchen.KitchenState
 import dev.cairn.agent.domains.kitchen.kitchenPreview
-import dev.cairn.agent.shared.ui.LivingCairn
-import dev.cairn.agent.shared.ui.PresenceState
+import dev.cairn.agent.shared.ui.LocalLook
+import dev.cairn.agent.shared.ui.Look
+import dev.cairn.agent.shared.ui.LookHeader
+import dev.cairn.agent.shared.ui.PEBBLE_COLORS
+import dev.cairn.agent.shared.ui.PebbleShape
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -87,10 +94,16 @@ internal fun ChatScreen(
     var confirmClear by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.End) {
-            TextButton(actions.brainstorm) { Text("Brainstorming") }
-            if (messages.isNotEmpty()) TextButton({ confirmClear = true }) { Text("Effacer") }
-        }
+        LookHeader(
+            "Cairn", if (messages.isEmpty()) 190.dp else 84.dp, pile = true,
+            actions = {
+                if (messages.isNotEmpty()) TextButton({ confirmClear = true }) { Text("Effacer", color = MaterialTheme.colorScheme.onSurface) }
+                Button(
+                    actions.brainstorm,
+                    colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurface),
+                ) { Text("Brainstorming") }
+            },
+        )
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (messages.isEmpty()) Welcome(actions.send) else Conversation(messages, misread, kitchen, today, zone, actions)
         }
@@ -98,13 +111,18 @@ internal fun ChatScreen(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
+            TextField(
                 text, { text = it }, Modifier.weight(1f).semantics { contentDescription = "Message à Cairn" },
-                placeholder = { Text("Dis-moi…") }, maxLines = 5,
+                placeholder = { Text("Dis-moi…") }, maxLines = 5, shape = RoundedCornerShape(28.dp),
+                trailingIcon = { IconButton(actions.speak) { Icon(painterResource(R.drawable.ic_brainstorm_mic), "Parler") } },
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                ),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
-            IconButton(actions.speak) { Icon(painterResource(R.drawable.ic_brainstorm_mic), "Parler") }
-            FilledIconButton({ actions.send(text); text = "" }, enabled = text.isNotBlank()) {
+            FilledIconButton({ actions.send(text); text = "" }, Modifier.size(52.dp), enabled = text.isNotBlank()) {
                 Icon(Icons.AutoMirrored.Filled.Send, "Envoyer")
             }
         }
@@ -128,7 +146,6 @@ private fun Welcome(onExample: (String) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
     ) {
-        LivingCairn(PresenceState.STOPPED, 0f, Modifier.height(220.dp).widthIn(max = 320.dp))
         Text("Qu'est-ce que tu as en tête ?", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(
             "Écris ou parle. J'en tire les actions, et tu valides.",
@@ -161,8 +178,8 @@ private fun Conversation(
 @Composable
 private fun Mine(text: String) {
     Box(Modifier.fillMaxWidth().padding(start = 48.dp), Alignment.CenterEnd) {
-        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large) {
-            Text(text, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large) {
+            Text(text, Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
         }
     }
 }
@@ -172,7 +189,10 @@ private fun Reply(
     message: ChatMessage, latest: Boolean, misreading: Long?, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
 ) {
     Column(Modifier.fillMaxWidth().padding(end = 24.dp), Arrangement.spacedBy(8.dp)) {
-        Text(message.text, if (latest) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
+        Text(
+            message.text, if (latest) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier,
+            style = if (message.proposals.isEmpty()) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
+        )
         message.proposals.forEachIndexed { index, proposal ->
             ProposalCard(proposal, kitchen, today, zone, message.id, index, actions)
         }
@@ -188,39 +208,55 @@ private fun Reply(
     }
 }
 
+private val CARD_BUTTON = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+
+@Composable
+private fun CardButton(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) =
+    Button(onClick, contentPadding = CARD_BUTTON, content = content)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProposalCard(
     proposal: Proposal, kitchen: KitchenState, today: LocalDate, zone: ZoneId, message: Long, index: Int, actions: ChatActions,
 ) {
     val form = proposal.form
     val app = form.kind.app
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)) {
-            Text(
-                "${app.label} · ${form.kind.label}",
-                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
-            )
-            Text(summary(form, kitchen), style = MaterialTheme.typography.titleMedium)
-            details(form, today, zone)?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val pebbles = LocalLook.current == Look.PEBBLES
+    val quiet = if (pebbles) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
+        Modifier.fillMaxWidth(), if (pebbles) PebbleShape(app.pebble) else MaterialTheme.shapes.large,
+        if (pebbles) PEBBLE_COLORS[app.pebble] else MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(Modifier.padding(start = if (pebbles) 26.dp else 18.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(app.icon, null, Modifier.size(18.dp), tint = quiet)
+                Text("${app.label} · ${form.kind.label}", style = MaterialTheme.typography.labelLarge, color = quiet)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(summary(form, kitchen), style = MaterialTheme.typography.titleLarge)
+            details(form, today, zone)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = quiet) }
+            FlowRow(Modifier.padding(top = 4.dp), Arrangement.spacedBy(6.dp), Arrangement.Center) {
                 when (proposal.status) {
                     ProposalStatus.PENDING -> {
-                        if (form.incomplete) TextButton({ actions.edit(message, index) }) { Text("Compléter") }
+                        if (form.incomplete) CardButton({ actions.edit(message, index) }) { Text("Compléter") }
                         else {
-                            TextButton({ actions.add(message, index) }) { Text("Ajouter") }
-                            TextButton({ actions.edit(message, index) }) { Text("Modifier") }
+                            CardButton({ actions.add(message, index) }) { Text("Ajouter") }
+                            FilledTonalButton(
+                                { actions.edit(message, index) }, contentPadding = CARD_BUTTON,
+                                colors = ButtonDefaults.filledTonalButtonColors(
+                                    if (pebbles) Color.White.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surfaceVariant,
+                                    MaterialTheme.colorScheme.onSurface,
+                                ),
+                            ) { Text("Modifier") }
                         }
                         TextButton({ actions.drop(message, index) }) { Text("Ignorer") }
                     }
                     ProposalStatus.ADDED -> {
-                        Text("Ajouté", style = MaterialTheme.typography.labelLarge)
+                        Text("Ajouté", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
                         TextButton({ actions.openApp(app) }) { Text("Ouvrir ${app.label}") }
                     }
                     ProposalStatus.DROPPED -> Text(
                         "Mis de côté", Modifier.padding(bottom = 8.dp),
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge, color = quiet,
                     )
                 }
             }

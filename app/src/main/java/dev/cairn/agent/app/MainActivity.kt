@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -31,9 +32,14 @@ class MainActivity : ComponentActivity() {
         FocusSchedule.ensure(this)
         handleAlarmExtra(intent)
         handleAction(intent)
+        // Parler ou retrouver une séance depuis un raccourci ne doit pas attendre.
+        val animateLaunch = savedInstanceState == null && captureRequest == 0 && brainstormRequest == 0
         setContent {
-            CairnTheme {
-                CairnShell(refresh, captureRequest, brainstormRequest) { refresh++ }
+            val look by (application as CairnApp).looks.look.collectAsState()
+            CairnTheme(look, rememberNow(refresh)) {
+                WithLaunchScreen(animateLaunch) {
+                    CairnShell(refresh, captureRequest, brainstormRequest) { refresh++ }
+                }
             }
         }
     }

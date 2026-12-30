@@ -12,19 +12,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -33,6 +38,8 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemColors
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +56,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -84,7 +93,6 @@ import dev.cairn.agent.domains.items.DetailActions
 import dev.cairn.agent.domains.items.DetailScreen
 import dev.cairn.agent.domains.items.EditorScreen
 import dev.cairn.agent.domains.items.EntryForm
-import dev.cairn.agent.domains.items.whenLabel
 import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.FeedActions
 import dev.cairn.agent.domains.items.FeedEntry
@@ -96,6 +104,7 @@ import dev.cairn.agent.domains.items.TodayScreen
 import dev.cairn.agent.domains.items.VoiceScreen
 import dev.cairn.agent.domains.items.buildFeed
 import dev.cairn.agent.domains.items.open
+import dev.cairn.agent.domains.items.whenLabel
 import dev.cairn.agent.domains.kitchen.KitchenScreen
 import dev.cairn.agent.domains.sharing.ME
 import dev.cairn.agent.domains.sharing.PeopleScreen
@@ -103,6 +112,9 @@ import dev.cairn.agent.domains.sharing.PersonRole
 import dev.cairn.agent.domains.sharing.sharedItems
 import dev.cairn.agent.shared.db.PendingActionStatus
 import dev.cairn.agent.shared.db.VaultFtsEntity
+import dev.cairn.agent.shared.ui.LocalLook
+import dev.cairn.agent.shared.ui.LocalNow
+import dev.cairn.agent.shared.ui.Look
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -150,6 +162,8 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     var showDiagnostic by rememberSaveable { mutableStateOf(false) }
     var showPeople by rememberSaveable { mutableStateOf(false) }
     var showMisread by rememberSaveable { mutableStateOf(false) }
+    var showAppearance by rememberSaveable { mutableStateOf(false) }
+    val look by app.looks.look.collectAsState()
     var openPerson by rememberSaveable { mutableStateOf<Long?>(null) }
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -424,11 +438,12 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            TabBar {
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
                         selected = tab == entry,
-                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; showMisread = false; openPerson = null },
+                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; showMisread = false; showAppearance = false; openPerson = null },
+                        colors = tabColors(),
                         icon = { Icon(entry.icon, contentDescription = null) },
                         label = { Text(entry.label) },
                     )
@@ -442,7 +457,9 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+        // Le paysage du chat et d'Aujourd'hui monte jusque sous la barre d'état : leur en-tête gère cette marge.
+        val inner = if (tab == Tab.CHAT || tab == Tab.TODAY) PaddingValues(bottom = padding.calculateBottomPadding()) else padding
+        Box(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner)) {
             tabStates.SaveableStateProvider(tab.name + openApp?.name.orEmpty()) {
                 when {
                     tab == Tab.CHAT -> ChatScreen(
@@ -465,7 +482,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                             undoMisread = { app.misreadings.remove(it) },
                         ),
                     )
-                    tab == Tab.APPS && openApp == null -> AppsScreen { openApp = it }
+                    tab == Tab.APPS && openApp == null -> AppsScreen(appNews(feed, kitchen, LocalNow.current.toEpochMilli(), today, zone)) { openApp = it }
                     tab == Tab.APPS && openApp == MiniApp.KITCHEN -> {
                         BackHandler { openApp = null }
                         OpenApp(MiniApp.KITCHEN, { openApp = null }) {
@@ -535,14 +552,36 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         onRemove = { app.misreadings.remove(it) },
                         onBack = { showMisread = false },
                     )
+                    showAppearance -> AppearanceScreen(look, app.looks::choose, onBack = { showAppearance = false })
                     else -> SettingsTab(
-                        misreadings.size, onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true },
+                        look, onAppearance = { showAppearance = true }, misreadings.size, onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true },
                         onMisread = { showMisread = true },
                     )
                 }
             }
         }
     }
+}
+
+/** Aube : une barre pleine largeur. Galets : un galet foncé posé au-dessus du bord. */
+@Composable
+private fun TabBar(tabs: @Composable RowScope.() -> Unit) {
+    if (LocalLook.current == Look.DAWN) NavigationBar(content = tabs)
+    else Box(Modifier.navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)) {
+        NavigationBar(
+            Modifier.clip(RoundedCornerShape(36.dp)), containerColor = MaterialTheme.colorScheme.primary,
+            windowInsets = WindowInsets(0), content = tabs,
+        )
+    }
+}
+
+@Composable
+private fun tabColors(): NavigationBarItemColors {
+    if (LocalLook.current == Look.DAWN) return NavigationBarItemDefaults.colors()
+    val quiet = Color(0xFFDCE9DF)
+    return NavigationBarItemDefaults.colors(
+        selectedTextColor = Color.White, unselectedIconColor = quiet, unselectedTextColor = quiet,
+    )
 }
 
 @Composable
@@ -559,13 +598,15 @@ private fun AddButton(onSpeak: () -> Unit, onWrite: () -> Unit, onBrainstorm: ()
 }
 
 @Composable
-private fun SettingsTab(misread: Int, onDiagnostic: () -> Unit, onPeople: () -> Unit, onMisread: () -> Unit) {
+private fun SettingsTab(
+    look: Look, onAppearance: () -> Unit, misread: Int, onDiagnostic: () -> Unit, onPeople: () -> Unit, onMisread: () -> Unit,
+) {
     val app = LocalContext.current.applicationContext as CairnApp
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Réglages", style = MaterialTheme.typography.headlineSmall)
+        Text("Réglages", style = MaterialTheme.typography.headlineLarge)
         ListItem(
             headlineContent = { Text("Personnes et partage") },
             supportingContent = { Text("Qui est concerné, qui doit répondre, connexion simulée") },
@@ -580,6 +621,11 @@ private fun SettingsTab(misread: Int, onDiagnostic: () -> Unit, onPeople: () -> 
             headlineContent = { Text("Diagnostic système") },
             supportingContent = { Text("Permissions, alarme, vault, notifications, temps d'écran") },
             modifier = Modifier.clickable(onClick = onDiagnostic),
+        )
+        ListItem(
+            headlineContent = { Text("Apparence") },
+            supportingContent = { Text("Thème ${look.label}") },
+            modifier = Modifier.clickable(onClick = onAppearance),
         )
         FocusSettingsScreen(app.database)
     }

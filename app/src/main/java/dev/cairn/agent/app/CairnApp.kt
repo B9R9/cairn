@@ -26,15 +26,18 @@ import dev.cairn.agent.domains.kitchen.KitchenStore
 import dev.cairn.agent.domains.kitchen.ManageKitchen
 import dev.cairn.agent.domains.kitchen.ReadReceipt
 import dev.cairn.agent.domains.sharing.ManageSharing
-import dev.cairn.agent.shared.vault.SafVaultGateway
 import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.orchestrator.DeterministicRouter
 import dev.cairn.agent.shared.orchestrator.WaterfallOrchestrator
+import dev.cairn.agent.shared.ui.LookStore
+import dev.cairn.agent.shared.vault.SafVaultGateway
 import java.io.File
 
 /** Dépendances partagées de l'app, créées au premier usage. */
 class CairnApp : Application() {
     val database by lazy { CairnDatabase.get(this) }
+
+    val looks by lazy { LookStore(this) }
 
     val vault by lazy { SafVaultGateway(this) { Checks.vaultUri(this) } }
     val indexVault by lazy { IndexVaultNotes(vault, database.vaultFtsDao()) }
