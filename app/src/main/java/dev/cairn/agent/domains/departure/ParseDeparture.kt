@@ -53,7 +53,7 @@ class ParseDeparture(
         return "${plan.label}, ${WHEN.format(time)}"
     }
 
-    private fun detectContext(text: String): DepartureContext {
+    internal fun detectContext(text: String): DepartureContext {
         val words = text.lowercase(Locale.FRENCH).split(Regex("[^\\p{L}]+")).toSet()
         return CONTEXT_WORDS.entries.firstOrNull { (_, keys) -> keys.any(words::contains) }?.key
             ?: DepartureContext.GENERAL

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -40,13 +41,18 @@ class KitchenScreenTest {
 
     private fun tap(label: String) = compose.onNode(hasText(label) and hasClickAction()).performClick()
 
+    private fun openCoursy() {
+        tap("Apps")
+        tap("Coursy")
+    }
+
     private fun send(text: String) {
         compose.onNode(hasSetTextAction()).performTextInput(text)
         compose.onNodeWithContentDescription("Envoyer").performClick()
     }
 
     @Test fun `du repas a la liste, au placard, puis au vote`() {
-        tap("Coursy")
+        openCoursy()
         send("Quiche : 4 œufs, 20 cl de crème")
         compose.onNodeWithText("Quiche est au menu, la liste est à jour.").assertIsDisplayed()
 
@@ -70,7 +76,7 @@ class KitchenScreenTest {
     }
 
     @Test fun `un ticket lu se corrige avant d'entrer au placard`() {
-        tap("Coursy")
+        openCoursy()
         tap("Placard")
         compose.onNodeWithText("Photographier le ticket").assertIsDisplayed()
         val app = ApplicationProvider.getApplicationContext<CairnApp>()
@@ -82,6 +88,39 @@ class KitchenScreenTest {
         compose.onNodeWithText("1 l").assertIsDisplayed()
     }
 
+    @Test fun `une note de courses part dans la liste`() {
+        tap("Aujourd'hui")
+        compose.onNodeWithContentDescription("Ajouter").performClick()
+        tap("Écrire")
+        compose.onNode(hasSetTextAction() and hasText("Description courte")).performTextInput("Il faut du lait et 6 œufs")
+        tap("Coursy, courses : Lait, Œufs 6")
+        tap("Enregistrer")
+        waitForText("Apps")
+        openCoursy()
+        tap("Liste")
+        compose.onNodeWithContentDescription("Pris : Lait").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pris : Œufs").assertIsDisplayed()
+    }
+
+    @Test fun `un repas note sans recette se complete dans Coursy`() {
+        tap("Aujourd'hui")
+        compose.onNodeWithContentDescription("Ajouter").performClick()
+        tap("Écrire")
+        compose.onNode(hasSetTextAction() and hasText("Description courte")).performTextInput("Lasagnes demain")
+        tap("Coursy, repas : Dîner : Lasagnes, ingrédients à compléter dans Coursy")
+        tap("Enregistrer")
+        waitForText("Apps")
+        openCoursy()
+        compose.onNodeWithText("Demain · Dîner · 4 personnes · ingrédients à compléter").assertIsDisplayed()
+        tap("Lasagnes")
+        compose.onNode(hasSetTextAction() and hasText("Ingrédients")).performTextInput("500 g pâtes")
+        tap("Ajouter à la liste")
+        compose.onNodeWithText("500 g").assertIsDisplayed()
+    }
+
+    private fun waitForText(text: String) =
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
     /** Aucun accès à Internet : c'est ce qui garantit que tickets et photos ne partent pas. */
     @Test fun `l'app ne demande pas Internet`() {
         val info = compose.activity.packageManager.getPackageInfo(compose.activity.packageName, PackageManager.GET_PERMISSIONS)
@@ -89,7 +128,7 @@ class KitchenScreenTest {
     }
 
     @Test fun `des idees cochees deviennent des repas`() {
-        tap("Coursy")
+        openCoursy()
         tap("Midis")
         tap("Proposer des idées")
         compose.onNodeWithContentDescription("Choisir : Salade de pâtes au thon").performClick()

@@ -29,7 +29,7 @@ private val LEADING = Regex("^($NUMBER)\\s*(?:($UNIT)(?![\\p{L}]))?\\s*(?:de\\s+
 private val TRAILING = Regex("^(.*\\D)\\s+($NUMBER)\\s*($UNIT)?$", RegexOption.IGNORE_CASE)
 
 /** Une dictée n'a pas de virgules : une nouvelle quantité commence un nouvel article. */
-private val SEPARATOR = Regex("[\\n;]+|,(?!\\d)|\\s+et\\s+|\\s+(?=$NUMBER\\s*\\p{L})", RegexOption.IGNORE_CASE)
+private val SEPARATOR = Regex("[\\n;]+|,(?!\\d)|\\s+(?:et|ni)\\s+|\\s+(?=$NUMBER\\s*\\p{L})", RegexOption.IGNORE_CASE)
 
 private val WORDS = listOf(
     "(?:un\\s+|une\\s+)?demi[- ]?(?:e\\s+)?" to "0,5 ", "(?:une\\s+)?douzaine\\s+" to "12 ",
@@ -39,7 +39,7 @@ private val WORDS = listOf(
 
 private val ARTICLE = Regex("^(?:(?:de l|d|l)['’]\\s*|(?:du|des|de la|de|le|la|les)\\s+)", RegexOption.IGNORE_CASE)
 private val FILLER = Regex("^(?:il (?:nous )?reste|il y a|on a|j'ai|encore|ajoute)(?:\\s+encore)?(?:\\s+|$)", RegexOption.IGNORE_CASE)
-private val GONE = Regex("^(?:il (?:n'y a|n'en reste|ne reste)|on n'a|je n'ai)?\\s*(?:plus|pas)\\s+(?:de\\s+|d['’]\\s*)(.+)$", RegexOption.IGNORE_CASE)
+private val GONE = Regex("^(?:(?:il|on|je|nous|y|ne|en|a|ai|avons|reste)\\s+|(?:n|j)['’])*(?:(?:plus|pas)(?:\\s+assez)?|(?:est\\s+|suis\\s+|sommes\\s+)?(?:à court|en panne|en rupture))\\s+(?:de\\s+|d['’]\\s*|du\\s+)(.+)$", RegexOption.IGNORE_CASE)
 
 private fun chunks(text: String): List<String> = text.split(SEPARATOR).map { it.trim(' ', '.', '\t') }.filter { it.isNotEmpty() }
     // « lait 1 l » a été coupé en « lait » et « 1 l ».

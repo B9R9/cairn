@@ -3,6 +3,8 @@ package dev.cairn.agent.domains.brainstorm
 import dev.cairn.agent.domains.agenda.Confidence
 import dev.cairn.agent.domains.agenda.ParseFrenchEvent
 import dev.cairn.agent.domains.items.ItemKind
+import dev.cairn.agent.domains.kitchen.KitchenTarget
+import dev.cairn.agent.domains.kitchen.kitchenTarget
 import java.time.Clock
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -17,6 +19,8 @@ data class Idea(
     val important: Boolean = false,
     val dueAt: Long? = null,
     val dueHasTime: Boolean = false,
+    /** Rangée dans Coursy plutôt que dans les notes et actions. */
+    val kitchen: KitchenTarget? = null,
 )
 
 data class Extraction(
@@ -82,7 +86,7 @@ class ExtractIdeas(private val clock: Clock = Clock.systemDefaultZone()) : IdeaE
     private fun toIdea(part: Part, sentence: String): Idea? {
         val due = findDue(part.text)
         val cue = part.cue
-        if (cue == null && due?.hasTime != true) return null
+        if (cue == null && due?.hasTime != true && kitchenTarget(part.text) == null) return null
 
         val afterCue = if (cue == null) "" else clean(part.text.drop(part.cueEnd))
         if (cue != null && afterCue.isEmpty()) return null
@@ -97,6 +101,7 @@ class ExtractIdeas(private val clock: Clock = Clock.systemDefaultZone()) : IdeaE
             important = IMPORTANT.containsMatchIn(part.text.lowercase(Locale.FRENCH)),
             dueAt = due?.millis,
             dueHasTime = due?.hasTime ?: false,
+            kitchen = kitchenTarget(title),
         )
     }
 
@@ -127,15 +132,15 @@ private class Cue(val kind: ItemKind, val strip: Boolean, pattern: String) {
     val pattern = Regex("(?<![\\p{L}'’-])(?:$pattern)(?:(?<=['’])|(?![\\p{L}]))")
 }
 
-private const val WHO = "(?: que (?:je|tu|nous)| qu['’]on)?"
+private const val WHO = "(?: que (?:je|tu|nous)| que j['’]| qu['’]on)?"
 
 private val CUES = listOf(
     Cue(ItemKind.ACTION, true, "(?:il )?(?:ne )?(?:faut|faudra|faudrait) (?:surtout )?pas (?:que (?:je|tu|nous) |qu['’]on )?oubli(?:er|e|es|ions)(?: de| d['’])?"),
-    Cue(ItemKind.ACTION, true, "(?<!ne )(?<!est-ce qu['’]il )(?:il )?(?:faut|faudra|faudrait)(?! pas)$WHO"),
-    Cue(ItemKind.ACTION, true, "(?:je|tu) dois(?! dire| avouer| pas)|on doit(?! dire| pas)|nous devons"),
+    Cue(ItemKind.ACTION, true, "(?<!ne )(?<!est-ce qu['’]il )(?:il )?(?:faut|faudra|faudrait)(?! pas(?!\\p{L}))$WHO"),
+    Cue(ItemKind.ACTION, true, "(?:je|tu) dois(?! dire| avouer| pas(?!\\p{L}))|on doit(?! dire| pas(?!\\p{L}))|nous devons"),
     Cue(ItemKind.ACTION, true, "(?:penser|pense|pensez|pensons) à(?! rien)"),
     Cue(ItemKind.ACTION, true, "(?:n['’]oublie|n['’]oublions|n['’]oubliez|ne pas oublier)(?: pas)?(?: de| d['’])?"),
-    Cue(ItemKind.ACTION, true, "rappelle[- ]moi(?: de)?|à faire(?= ?:)"),
+    Cue(ItemKind.ACTION, true, "(?:rappelle[- ]moi|(?:il )?faut (?:me )?rappeler(?= d))(?: de| d['’])?|à faire(?= ?:)"),
     Cue(ItemKind.NOTE, true, "(?:j['’]ai une |une autre |autre |nouvelle )?idée ?:|j['’]ai une idée|(?:on|je|tu) (?:pourrait|pourrais)"),
     Cue(ItemKind.NOTE, false, "et si (?:on|je|nous)|pourquoi (?:ne )?pas|(?:ce|ça) serait (?:bien|cool|super|sympa)|j['’]aimerais|j['’]aimerai"),
 )

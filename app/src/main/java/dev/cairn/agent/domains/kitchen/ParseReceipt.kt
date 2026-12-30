@@ -84,7 +84,7 @@ private fun purchases(rows: List<String>): List<Purchase> {
 }
 
 /** Mots finnois, et leur version française pour un ticket français. */
-private val WORDS: List<Pair<String, Food>> = FOODS.values.flatMap { food ->
+private val WORDS: List<Pair<String, Food>> = RECEIPT_FOODS.values.flatMap { food ->
     (listOf(food.finnish) + food.aliases).map { unaccented(it) to food }
 }.sortedByDescending { it.first.length }
 
@@ -108,7 +108,7 @@ internal fun recognizeFood(ticket: String): Food? {
     }?.second
     return finnish ?: run {
         val key = "-${foodKey(ticket)}-"
-        FOODS.entries.filter { "-${it.key}-" in key }.maxByOrNull { it.key.length }?.value
+        RECEIPT_FOODS.entries.filter { "-${it.key}-" in key }.maxByOrNull { it.key.length }?.value
     }
 }
 

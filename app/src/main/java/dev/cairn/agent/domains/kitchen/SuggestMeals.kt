@@ -4,7 +4,7 @@ private const val RECENT_MILLIS = 14 * 24 * 60 * 60 * 1000L
 
 /** Le livre intégré, et les recettes de la famille déjà mises au menu. */
 internal fun recipes(state: KitchenState): List<Recipe> {
-    val own = state.meals.sortedByDescending { it.id }.map { Recipe(it.name, it.moment, it.base, it.basePeople) }
+    val own = state.meals.filter { it.base.isNotEmpty() }.sortedByDescending { it.id }.map { Recipe(it.name, it.moment, it.base, it.basePeople) }
     return (own + RECIPE_BOOK).distinctBy { foodKey(it.name) }
 }
 

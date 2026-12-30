@@ -26,7 +26,7 @@ internal val RECEIPT_WORDS: Map<String, List<String>> = mapOf(
 ).mapValues { (_, words) -> words.split(", ") }
 
 /** Aliments connus : leur rayon, leur nom en finnois pour Prisma, et s'il faut les finir vite (« ! »). */
-internal val FOODS: Map<String, Food> = mapOf(
+internal val RECEIPT_FOODS: Map<String, Food> = foods(mapOf(
     Aisle.PRODUCE to """
         Oignons=sipuli; Ail=valkosipuli; Carottes=porkkana; Pommes de terre=peruna; Patates douces=bataatti
         Poireaux=purjo!; Épinards=pinaatti!; Brocoli=parsakaali!; Courgettes=kesäkurpitsa!; Tomates=tomaatti!
@@ -57,7 +57,12 @@ internal val FOODS: Map<String, Food> = mapOf(
     Aisle.OTHER to """
         Papier toilette=wc-paperi; Essuie-tout=talouspaperi; Savon=saippua; Shampoing=shampoo; Dentifrice=hammastahna
         Lessive=pyykinpesuaine; Liquide vaisselle=astianpesuaine; Couches=vaippa; Sacs poubelle=roskapussi""",
-).flatMap { (aisle, foods) ->
+))
+
+/** Tous les aliments connus, avec ceux qui ne sont reconnus que dans une phrase. */
+internal val FOODS: Map<String, Food> = foods(SPOKEN_FOODS) + RECEIPT_FOODS
+
+private fun foods(aisles: Map<Aisle, String>): Map<String, Food> = aisles.entries.flatMap { (aisle, foods) ->
     foods.split(';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.map { entry ->
         val (name, rest) = entry.split('=')
         val protein = rest.substringAfter('/', "").ifEmpty { null }?.let(Protein::valueOf)

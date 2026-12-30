@@ -13,6 +13,10 @@ import dev.cairn.agent.domains.brainstorm.ExtractIdeas
 import dev.cairn.agent.domains.capture.CaptureQuickNote
 import dev.cairn.agent.domains.capture.CaptureRoute
 import dev.cairn.agent.domains.capture.IndexVaultNotes
+import dev.cairn.agent.domains.chat.ChatSession
+import dev.cairn.agent.domains.chat.ChatStore
+import dev.cairn.agent.domains.chat.Misreadings
+import dev.cairn.agent.domains.chat.Understand
 import dev.cairn.agent.domains.departure.DepartureRoute
 import dev.cairn.agent.domains.departure.ManageDepartures
 import dev.cairn.agent.domains.departure.ParseDeparture
@@ -41,6 +45,9 @@ class CairnApp : Application() {
     val sharing by lazy { ManageSharing(database.sharingDao(), items) }
     val brainstorm by lazy { BrainstormSession(ExtractIdeas(), BrainstormStore(File(noBackupFilesDir, "brainstorm.json"))) }
 
+    internal val misreadings by lazy { Misreadings(File(noBackupFilesDir, "misread.json")) }
+    internal val chat by lazy { ChatSession(Understand(), ChatStore(File(noBackupFilesDir, "chat.json")), misreadings) }
+
     val receipts by lazy { ReadReceipt(this) }
     val kitchen by lazy { ManageKitchen(KitchenStore(File(filesDir, "kitchen.json"))) }
 
@@ -54,7 +61,7 @@ class CairnApp : Application() {
     val departures by lazy { ManageDepartures(this, database) }
     val parseDeparture by lazy { ParseDeparture(parseFrenchEvent) }
 
-    internal val saveEntry by lazy { SaveEntry(items, database.pendingActionDao(), departures, sharing) }
+    internal val saveEntry by lazy { SaveEntry(items, database.pendingActionDao(), departures, sharing, kitchen) }
 
     /** Chaque domaine ajoute ici sa route, par ordre de priorité. Niveaux 1 et 2 désactivés. */
     val orchestrator by lazy {

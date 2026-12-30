@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -48,10 +49,10 @@ class CairnShellTest {
 
     private fun tab(label: String) = compose.onNode(hasText(label) and hasClickAction())
 
-    @Test fun `l'app s'ouvre sur Aujourd'hui et les quatre onglets repondent`() {
-        tab("Aujourd'hui").assertIsSelected()
-        tab("Tout").performClick().assertIsSelected()
-        tab("Coursy").performClick().assertIsSelected()
+    @Test fun `l'app s'ouvre sur le chat et les quatre onglets repondent`() {
+        tab("Cairn").assertIsSelected()
+        tab("Aujourd'hui").performClick().assertIsSelected()
+        tab("Apps").performClick().assertIsSelected()
         tab("Réglages").performClick().assertIsSelected()
     }
 
@@ -67,7 +68,99 @@ class CairnShellTest {
         compose.onNodeWithText("Diagnostic système").assertIsDisplayed()
     }
 
-    @Test fun `la tuile rapide ouvre une nouvelle entree`() {
+    private fun openApp(label: String) {
+        tab("Apps").performClick()
+        compose.onNode(hasText(label) and hasClickAction()).performClick()
+    }
+
+    @Test fun `chaque app s'ouvre seule et Retour revient a la liste`() {
+        for (label in listOf("Notes", "Agenda", "Coursy")) {
+            openApp(label)
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithContentDescription("Toutes les apps").fetchSemanticsNodes().isNotEmpty()
+            }
+            if (label == "Agenda") {
+                compose.onNodeWithText("Liste").assertIsSelected()
+                compose.onNodeWithText("Mois").performClick()
+                compose.onNodeWithContentDescription("Mois suivant").assertIsDisplayed()
+            }
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            waitForText("Tes notes et tes actions, avec la recherche Obsidian")
+        }
+    }
+
+    private fun say(text: String) {
+        compose.onNodeWithContentDescription("Message à Cairn").performTextInput(text)
+        compose.onNodeWithContentDescription("Envoyer").performClick()
+    }
+
+    @Test fun `le chat propose une action, qui arrive dans Notes une fois ajoutee`() {
+        say("il faut appeler Paul demain")
+        waitForText("Notes · Action")
+        compose.onNodeWithText("Appeler Paul").assertExists()
+
+        compose.onNodeWithText("Ajouter").performClick()
+        waitForText("Ouvrir Notes")
+        compose.onNodeWithText("Ouvrir Notes").performClick()
+
+        waitForText("Appeler Paul")
+        compose.onNodeWithText("À venir", substring = true).assertExists()
+    }
+
+    @Test fun `le chat envoie les courses a Coursy`() {
+        val app = ApplicationProvider.getApplicationContext<CairnApp>()
+        say("il faut du lait et des œufs")
+        waitForText("Coursy · Courses")
+        assertTrue(app.kitchen.state.value.extras.isEmpty())
+
+        compose.onNodeWithText("Ajouter").performClick()
+
+        waitForText("Ouvrir Coursy")
+        assertEquals(2, app.kitchen.state.value.extras.size)
+    }
+
+    @Test fun `le chat demande l'heure qui manque, et une question ne cree rien`() {
+        say("rdv dentiste demain")
+        waitForText("Voilà ce que j'ai compris. À quelle heure ?")
+        say("14h30")
+        waitForText("Demain, 14:30")
+        compose.onNodeWithText("Ignorer").performClick()
+
+        say("Qu'est-ce que j'ai demain ?")
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Rien de prévu demain.", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test fun `une phrase mal comprise se retrouve dans Reglages, et se supprime`() {
+        say("rdv dentiste demain")
+        waitForText("Mal compris")
+        compose.onNodeWithText("Mal compris").performClick()
+        waitForText("Phrase gardée")
+
+        tab("Réglages").performClick()
+        compose.onNodeWithText("Phrases mal comprises").performClick()
+        waitForText("« rdv dentiste demain »")
+        compose.onNodeWithContentDescription("Supprimer « rdv dentiste demain »").performClick()
+        waitForText("Aucune pour l'instant. Dans le chat, touche « Mal compris » sous une réponse de Cairn.")
+
+        tab("Cairn").performClick()
+        waitForText("Mal compris")
+    }
+
+    @Test fun `une proposition se corrige avant d'etre ajoutee`() {
+        say("appeler Paul")
+        waitForText("Notes · Action")
+        compose.onNodeWithText("Modifier").performClick()
+        compose.onNode(hasSetTextAction() and hasText("Appeler Paul")).performTextReplacement("Appeler Marie")
+        compose.onNodeWithText("Enregistrer").performClick()
+
+        waitForText("Ouvrir Notes")
+        compose.onNodeWithText("Appeler Marie").assertExists()
+    }
+
+    @Test fun `la tuile rapide ouvre le chat`() {
+        tab("Réglages").performClick()
         compose.runOnUiThread {
             val original = compose.activity.intent
             InstrumentationRegistry.getInstrumentation()
@@ -76,10 +169,12 @@ class CairnShellTest {
             compose.activity.intent = original
         }
 
-        compose.onNodeWithText("Nouvelle entrée").assertIsDisplayed()
+        compose.waitForIdle()
+        tab("Cairn").assertIsSelected()
     }
 
     private fun write(kind: String, title: String) {
+        tab("Aujourd'hui").performClick()
         compose.onNodeWithContentDescription("Ajouter").performClick()
         compose.onNodeWithText("Écrire").performClick()
         compose.onNodeWithText(kind).performClick()
@@ -94,9 +189,9 @@ class CairnShellTest {
         write("Action", "Appeler Paul demain")
         compose.onNodeWithText("Action : Demain").performClick()
         compose.onNodeWithText("Enregistrer").performClick()
-        waitForText("Tout")
+        waitForText("Apps")
 
-        tab("Tout").performClick()
+        openApp("Notes")
         waitForText("Appeler Paul")
         compose.onNodeWithText("À venir", substring = true).assertExists()
 
@@ -113,7 +208,7 @@ class CairnShellTest {
         compose.onNodeWithContentDescription("Supprimer").performClick()
         compose.onNodeWithText("Supprimer").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Appeler Marie").fetchSemanticsNodes().isEmpty() }
-        tab("Tout").assertIsSelected()
+        tab("Apps").assertIsSelected()
     }
 
     @Test fun `un rendez-vous sans acces a l'agenda reste a valider`() {

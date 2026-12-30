@@ -37,7 +37,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.domains.items.SectionTitle
+import dev.cairn.agent.domains.items.dayLabel
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -57,11 +59,15 @@ internal fun MealsSection(state: KitchenState, kitchen: ManageKitchen, moment: M
         if (state.planned.isEmpty()) item { Quiet("Aucun repas prévu. Choisis des idées, ou écris une recette en bas.") }
         items(state.planned, key = { "meal:${it.id}" }) { meal ->
             val rated = state.stars(meal.name).let { if (it > 0) "$it/5" else null }
-            Expandable(meal.name, listOfNotNull(meal.moment.label, people(meal.people), rated).joinToString(" · ")) {
+            Expandable(meal.name, listOfNotNull(
+                meal.day?.let { dayLabel(it, LocalDate.now()) }, meal.moment.label, people(meal.people), rated,
+                "ingrédients à compléter".takeIf { meal.base.isEmpty() },
+            ).joinToString(" · ")) {
                 Stars(meal.name, state.stars(meal.name), kitchen::rate)
                 Stepper(people(meal.people), meal.name, { kitchen.setMealPeople(meal.id, meal.people - 1) }) {
                     kitchen.setMealPeople(meal.id, meal.people + 1)
                 }
+                if (meal.base.isEmpty()) MissingIngredients { kitchen.setIngredients(meal.id, it) }
                 Ingredients(meal.ingredients)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({ kitchen.eat(meal.id) }) { Text("On l'a mangé") }
@@ -121,6 +127,16 @@ internal fun MealsSection(state: KitchenState, kitchen: ManageKitchen, moment: M
         item { Toggle("Le foyer", null, showHousehold) { showHousehold = !showHousehold } }
         if (showHousehold) item { Household(state, kitchen) }
     }
+}
+
+@Composable
+private fun MissingIngredients(onSave: (String) -> Boolean) {
+    var text by rememberSaveable { mutableStateOf("") }
+    OutlinedTextField(
+        text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Ingrédients") },
+        placeholder = { Text("400 g pâtes, 2 boîtes tomates concassées") },
+    )
+    OutlinedButton({ if (onSave(text)) text = "" }, enabled = text.isNotBlank()) { Text("Ajouter à la liste") }
 }
 
 @Composable

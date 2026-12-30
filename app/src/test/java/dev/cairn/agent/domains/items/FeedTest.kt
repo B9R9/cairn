@@ -99,6 +99,29 @@ class FeedTest {
         assertTrue(dayEntries(feed, today.plusDays(2), zone).isEmpty())
     }
 
+    @Test fun `l'agenda en liste va d'aujourd'hui a la limite, jour par jour`() {
+        val feed = listOf(
+            event("plus tard", at(28), at(28, 13)), event("séjour", at(22), at(26)), event("matin", at(25, 9), at(25, 10)),
+            item("appeler", due = at(25, 8)), item("en retard", due = at(20)), item("faite", due = at(25), done = true),
+            item("sans date"), event("trop loin", at(30), at(30, 13)),
+        )
+        assertEquals(
+            listOf(today to listOf("séjour"), today.plusDays(1) to listOf("appeler", "matin"), today.plusDays(4) to listOf("plus tard")),
+            agendaDays(feed, today, today.plusDays(5), zone).map { (day, entries) -> day to entries.map { it.title } },
+        )
+    }
+
+    @Test fun `un jour charge ne montre que trois taches, et tout ce qui a une heure`() {
+        val tasks = (1..5).map { item("tâche $it", due = at(22), importance = if (it == 5) Importance.HIGH else Importance.NORMAL) }
+        val timed = listOf(event("dentiste", at(24, 14), at(24, 15)), item("médicament", due = at(24, 20)))
+        val section = Section("À faire", tasks + timed).calmed(today, zone)
+
+        assertEquals(5, section.entries.size)
+        assertEquals(2, section.waiting.size)
+        assertTrue(section.entries.containsAll(timed + tasks.last()))
+        assertTrue(Section("À faire", tasks.take(3)).calmed(today, zone).waiting.isEmpty())
+    }
+
     @Test fun `la recherche ignore casse et accents`() {
         val entry = item("Réserver le Gîte", details = "près d'Évian")
         assertTrue(matches(entry, "gite evian "))

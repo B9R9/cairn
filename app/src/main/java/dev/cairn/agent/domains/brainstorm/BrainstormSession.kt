@@ -5,11 +5,14 @@ import dev.cairn.agent.domains.items.ItemKind
 import dev.cairn.agent.domains.items.ItemRepository
 import dev.cairn.agent.domains.items.ItemSource
 import dev.cairn.agent.domains.items.NewItem
+import dev.cairn.agent.domains.kitchen.ManageKitchen
 import java.time.Clock
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -115,16 +118,24 @@ class BrainstormSession(
         _state.value = BrainstormState()
     }
 
-    /** Crée les items cochés, tous ou aucun, puis efface la séance. */
-    suspend fun save(items: ItemRepository) {
+    /** Crée les items cochés, tous ou aucun, range le reste dans Coursy, puis efface la séance. */
+    suspend fun save(items: ItemRepository, kitchen: ManageKitchen? = null) {
         val current = _state.value
         if (current.phase != BrainstormPhase.STOPPED) return
-        val chosen = current.ideas.filter { it.selected && it.idea.title.isNotBlank() }.map { it.idea.toNewItem() }
-        if (chosen.isEmpty() && !current.keepTranscript) return
+        val picked = current.ideas.filter { it.selected && it.idea.title.isNotBlank() }.map { it.idea }
+        val (forKitchen, forItems) = picked.partition { kitchen != null && it.kitchen != null }
+        val chosen = forItems.map { it.toNewItem() }
+        if (picked.isEmpty() && !current.keepTranscript) return
         _state.update { it.copy(phase = BrainstormPhase.SAVING, message = null) }
         try {
             if (current.keepTranscript) items.createWithChildren(transcriptNote(current), chosen)
             else items.createAll(chosen)
+            forKitchen.forEach { idea ->
+                val day = idea.dueAt?.let { Instant.ofEpochMilli(it).atZone(clock.zone).toLocalDate() }
+                // Un texte devenu illisible pour Coursy reste une note.
+                val problem = withContext(Dispatchers.Main.immediate) { kitchen!!.addNote(idea.kitchen!!, idea.title, day) }
+                if (problem != null) items.create(idea.toNewItem())
+            }
         } catch (e: Exception) {
             _state.update { it.copy(phase = BrainstormPhase.STOPPED) }
             if (e is CancellationException) throw e
@@ -132,10 +143,10 @@ class BrainstormSession(
             return
         }
         discard()
-        val count = when (chosen.size) {
+        val count = when (picked.size) {
             0 -> "Transcription gardée."
             1 -> "1 item ajouté."
-            else -> "${chosen.size} items ajoutés."
+            else -> "${picked.size} items ajoutés."
         }
         _state.update { it.copy(message = count) }
     }

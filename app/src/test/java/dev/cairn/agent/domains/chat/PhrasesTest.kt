@@ -1,0 +1,74 @@
+package dev.cairn.agent.domains.chat
+
+import dev.cairn.agent.domains.items.EntryForm
+import dev.cairn.agent.domains.items.EntryKind
+import dev.cairn.agent.domains.items.ItemSource
+import dev.cairn.agent.domains.kitchen.KitchenState
+import dev.cairn.agent.domains.kitchen.foodKey
+import dev.cairn.agent.domains.kitchen.mealFrom
+import dev.cairn.agent.domains.kitchen.shoppingFrom
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Passe des centaines de phrases au moteur. Pour couvrir une nouvelle tournure, ajoute une ligne à phrases.txt. */
+class PhrasesTest {
+    private val zone = ZoneId.of("Europe/Helsinki")
+    private val understand =
+        Understand(Clock.fixed(LocalDateTime.of(2026, 12, 30, 17, 0).atZone(zone).toInstant(), zone))
+    private val day = DateTimeFormatter.ofPattern("dd/MM")
+
+    @Test fun `les phrases de reference sont comprises`() = check("phrases.txt")
+    @Test fun `les phrases de controle sont comprises`() = check("phrases-controle.txt")
+
+    private fun check(file: String) {
+        val lines = javaClass.getResource("/chat/$file")!!.readText().lines().filter { " => " in it && !it.startsWith("#") }
+        val wrong = lines.mapNotNull { line ->
+            val (phrase, expected) = line.split(" => ")
+            val found = understand.understand(phrase, ItemSource.MANUAL, KitchenState())
+            if (same(expected, found)) null else "« $phrase »\n    attendu : $expected\n    compris : ${show(found)}"
+        }
+        assertTrue("${wrong.size} phrases sur ${lines.size} mal comprises\n" + wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    private fun same(expected: String, found: Understood): Boolean {
+        if (expected == "-") return found == Understood()
+        val parts = expected.split(" | ")
+        val (questions, forms) = parts.partition { it.startsWith("?") }
+        return questions == found.questions.map(::show) && forms.size == found.forms.size &&
+            forms.zip(found.forms).all { (text, form) -> same(text, form) }
+    }
+
+    private fun same(expected: String, form: EntryForm): Boolean {
+        val (what, at) = (expected + " @").split(" @").let { it[0] to it[1] }
+        val kind = EntryKind.valueOf(what.substringBefore(':'))
+        val title = what.substringAfter(':')
+        return kind == form.kind && at == time(form) && (title == "*" || content(form) == if (form.kind.kitchen == null) title else
+            title.split(',').map(::foodKey).sorted().joinToString(","))
+    }
+
+    private fun content(form: EntryForm) = when (form.kind) {
+        EntryKind.SHOPPING -> shoppingFrom(form.text, emptyList()).let { it.present + it.gone }.map { it.food }.sorted().joinToString(",")
+        EntryKind.MEAL -> mealFrom(form.text, emptyList())?.let { foodKey(it.name) }.orEmpty()
+        else -> form.title
+    }
+
+    private fun time(form: EntryForm) =
+        listOfNotNull(form.date?.format(day), form.time?.toString()).joinToString(" ").takeUnless { form.kind == EntryKind.SHOPPING }.orEmpty()
+
+    private fun show(question: Question) = when (question) {
+        is Question.Agenda -> "?AGENDA " + listOf(question.from, question.to).distinct().joinToString(" ") { d: LocalDate -> d.format(day) }
+        Question.Meals -> "?MEALS"
+        Question.Shopping -> "?SHOPPING"
+        Question.What -> "?WHAT"
+        Question.Unknown -> "?UNKNOWN"
+    }
+
+    private fun show(found: Understood) = (found.questions.map(::show) + found.forms.map {
+        "${it.kind}:${content(it)}" + time(it).let { at -> if (at.isEmpty()) "" else " @$at" }
+    }).joinToString(" | ").ifEmpty { "-" }
+}

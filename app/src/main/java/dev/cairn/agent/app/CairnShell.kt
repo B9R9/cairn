@@ -1,5 +1,8 @@
 package dev.cairn.agent.app
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -17,11 +20,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.materialIcon
+import androidx.compose.material.icons.materialPath
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -34,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,13 +57,28 @@ import dev.cairn.agent.Checks
 import dev.cairn.agent.domains.agenda.CalendarEvent
 import dev.cairn.agent.domains.agenda.CalendarEventDraft
 import dev.cairn.agent.domains.agenda.CalendarEvents
+import dev.cairn.agent.domains.apps.AppsScreen
+import dev.cairn.agent.domains.apps.MiniApp
+import dev.cairn.agent.domains.apps.OpenApp
 import dev.cairn.agent.domains.brainstorm.BrainstormScreen
 import dev.cairn.agent.domains.capture.ReadNoteScreen
+import dev.cairn.agent.domains.chat.ChatActions
+import dev.cairn.agent.domains.chat.ChatScreen
+import dev.cairn.agent.domains.chat.MisreadScreen
+import dev.cairn.agent.domains.chat.ProposalStatus
+import dev.cairn.agent.domains.chat.Question
+import dev.cairn.agent.domains.chat.ReplyVoice
+import dev.cairn.agent.domains.chat.agendaText
+import dev.cairn.agent.domains.chat.incomplete
+import dev.cairn.agent.domains.chat.mealsText
+import dev.cairn.agent.domains.chat.shareText
+import dev.cairn.agent.domains.chat.shoppingText
+import dev.cairn.agent.domains.chat.spokenReply
 import dev.cairn.agent.domains.focus.FocusDashboardCard
 import dev.cairn.agent.domains.focus.FocusNotifications
 import dev.cairn.agent.domains.focus.FocusSchedule
 import dev.cairn.agent.domains.focus.FocusSettingsScreen
-import dev.cairn.agent.domains.items.AllScreen
+import dev.cairn.agent.domains.items.AgendaScreen
 import dev.cairn.agent.domains.items.CalendarView
 import dev.cairn.agent.domains.items.DetailActions
 import dev.cairn.agent.domains.items.DetailScreen
@@ -69,9 +88,11 @@ import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.FeedActions
 import dev.cairn.agent.domains.items.FeedEntry
 import dev.cairn.agent.domains.items.ItemSource
+import dev.cairn.agent.domains.items.NotesScreen
 import dev.cairn.agent.domains.items.QuickLink
 import dev.cairn.agent.domains.items.SaveEntry
 import dev.cairn.agent.domains.items.TodayScreen
+import dev.cairn.agent.domains.items.VoiceScreen
 import dev.cairn.agent.domains.items.buildFeed
 import dev.cairn.agent.domains.items.open
 import dev.cairn.agent.domains.kitchen.KitchenScreen
@@ -81,22 +102,36 @@ import dev.cairn.agent.domains.sharing.PersonRole
 import dev.cairn.agent.domains.sharing.sharedItems
 import dev.cairn.agent.shared.db.PendingActionStatus
 import dev.cairn.agent.shared.db.VaultFtsEntity
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 
+private val CHAT_ICON = materialIcon("Cairn.Chat") {
+    materialPath { moveTo(4f, 3f); lineTo(20f, 3f); lineTo(20f, 17f); lineTo(9f, 17f); lineTo(4f, 21.5f); close() }
+}
+
+private val APPS_ICON = materialIcon("Cairn.Apps") {
+    materialPath {
+        for (x in listOf(4f, 13f)) for (y in listOf(4f, 13f)) {
+            moveTo(x, y); lineTo(x + 7f, y); lineTo(x + 7f, y + 7f); lineTo(x, y + 7f); close()
+        }
+    }
+}
+
 private enum class Tab(val label: String, val icon: ImageVector) {
+    CHAT("Cairn", CHAT_ICON),
     TODAY("Aujourd'hui", Icons.Filled.Home),
-    ALL("Tout", Icons.AutoMirrored.Filled.List),
-    KITCHEN("Coursy", Icons.Filled.ShoppingCart),
+    APPS("Apps", APPS_ICON),
     SETTINGS("Réglages", Icons.Filled.Settings),
 }
 
 /** Valeurs de `editing` pour une nouvelle entrée ; sinon c'est la clé de l'entrée modifiée. */
 private const val NEW = "new"
-private const val NEW_VOICE = "new:voice"
 private const val NEW_CHILD = "new:child:"
+/** Suivi du message et du rang de la proposition : « new:chat:12:0 ». */
+private const val NEW_CHAT = "new:chat:"
 
 @Composable
 internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: Int, onChanged: () -> Unit) {
@@ -109,9 +144,11 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     fun toast(message: String) =
         ContextCompat.getMainExecutor(ctx).execute { Toast.makeText(ctx, message, Toast.LENGTH_LONG).show() }
 
-    var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    var tab by rememberSaveable { mutableStateOf(Tab.CHAT) }
+    var openApp by rememberSaveable { mutableStateOf<MiniApp?>(null) }
     var showDiagnostic by rememberSaveable { mutableStateOf(false) }
     var showPeople by rememberSaveable { mutableStateOf(false) }
+    var showMisread by rememberSaveable { mutableStateOf(false) }
     var openPerson by rememberSaveable { mutableStateOf<Long?>(null) }
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -122,13 +159,30 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     var brainstorming by rememberSaveable { mutableStateOf(false) }
 
     /** Une dictée couperait le micro d'une séance en cours : on rouvre plutôt la séance. */
+    val voice = remember { ReplyVoice(ctx) }
+    DisposableEffect(voice) { onDispose { voice.release() } }
+    var talking by rememberSaveable { mutableStateOf(false) }
+    val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        talking = granted
+        if (!granted) toast("Autorisation du micro refusée : tu peux écrire.")
+    }
     fun speak() {
-        if (app.brainstorm.state.value.isActive) brainstorming = true else editing = NEW_VOICE
+        tab = Tab.CHAT
+        // Le micro entendrait la réponse en cours.
+        voice.stop()
+        when {
+            app.brainstorm.state.value.isActive -> brainstorming = true
+            ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> talking = true
+            else -> microphone.launch(Manifest.permission.RECORD_AUDIO)
+        }
     }
 
-    // Tuile rapide : ouvre la prise de note à la voix.
+    // Tuile rapide : ouvre le chat à la voix.
     LaunchedEffect(captureRequest) {
-        if (captureRequest > 0) speak()
+        if (captureRequest > 0) {
+            // Quitter l'éditeur ici perdrait la saisie en cours.
+            if (editing == null) speak() else toast("Termine ta saisie pour parler à Cairn.")
+        }
     }
     LaunchedEffect(brainstormRequest) {
         if (brainstormRequest > 0) {
@@ -141,16 +195,23 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     LaunchedEffect(refresh) { vaultProblem = app.items.sync() }
     LaunchedEffect(refresh) { FocusSchedule.refreshScreenTime(ctx) }
 
-    var showCalendar by rememberSaveable { mutableStateOf(false) }
     var day by rememberSaveable { mutableStateOf(today) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
     var agenda by remember { mutableStateOf(emptyList<CalendarEvent>()) }
     var agendaVersion by remember { mutableStateOf(0) }
+    var agendaList by rememberSaveable { mutableStateOf(true) }
+    var agendaMonths by rememberSaveable { mutableStateOf(3) }
+    /** Les événements de la liste de l'app Agenda, bien au-delà du mois affiché. */
+    var upcoming by remember { mutableStateOf(emptyList<CalendarEvent>()) }
     val calendarAllowed = remember(refresh, agendaVersion) { app.calendarEvents.allowed() }
     LaunchedEffect(refresh, agendaVersion, month) {
         agenda = app.calendarEvents.between(
             minOf(today, month.atDay(1).minusDays(6)), maxOf(today, month.atEndOfMonth().plusDays(6)), zone,
         )
+    }
+
+    LaunchedEffect(refresh, agendaVersion, agendaMonths, openApp) {
+        if (openApp == MiniApp.AGENDA) upcoming = app.calendarEvents.between(today, today.plusMonths(agendaMonths.toLong()), zone)
     }
 
     // null tant que la base n'a pas répondu : l'écran ne doit pas annoncer une journée vide.
@@ -167,6 +228,8 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
         buildFeed(items.orEmpty(), pending, departures, agenda, people.orEmpty(), links.orEmpty())
     }
 
+    val agendaFeed = remember(feed, upcoming) { feed.filter { it !is FeedEntry.Event } + upcoming.map { FeedEntry.Event(it) } }
+
     fun confirmEvent(actionId: Long, draft: CalendarEventDraft) {
         scope.launch {
             val problem = app.confirmCalendarEvent.confirm(actionId, draft)
@@ -174,27 +237,28 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
         }
     }
 
-    /** Rendez-vous validé avant que l'accès à l'agenda soit accordé. */
-    var awaitingPermission by remember { mutableStateOf<Pair<Long, CalendarEventDraft>?>(null) }
+    /** Rendez-vous validés avant que l'accès à l'agenda soit accordé. */
+    var awaitingPermission by remember { mutableStateOf(emptyList<Pair<Long, CalendarEventDraft>>()) }
     val calendarPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
-        val event = awaitingPermission
-        awaitingPermission = null
+        val events = awaitingPermission
+        awaitingPermission = emptyList()
         agendaVersion++
         when {
             granted.isEmpty() || granted.values.any { !it } -> toast(
-                if (event != null) "Accès à l'agenda refusé : le rendez-vous reste à valider."
+                if (events.isNotEmpty()) "Accès à l'agenda refusé : le rendez-vous reste à valider dans Aujourd'hui."
                 else "Accès à l'agenda refusé. Tu peux l'accorder dans les paramètres Android de Cairn."
             )
-            event != null -> confirmEvent(event.first, event.second)
+            else -> events.forEach { (id, draft) -> confirmEvent(id, draft) }
         }
     }
     fun validate(actionId: Long, draft: CalendarEventDraft) {
         if (app.calendarEvents.allowed()) confirmEvent(actionId, draft)
         else {
-            awaitingPermission = actionId to draft
-            calendarPermission.launch(CalendarEvents.PERMISSIONS)
+            val asking = awaitingPermission.isNotEmpty()
+            awaitingPermission = awaitingPermission + (actionId to draft)
+            if (!asking) calendarPermission.launch(CalendarEvents.PERMISSIONS)
         }
     }
 
@@ -207,10 +271,72 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
         setDone = { item, done -> scope.launch { app.items.setDone(item.id, done) } },
         validate = { validate(it.actionId, it.draft) },
     )
-    val opened = openKey?.let { key -> feed.find { it.key == key } }
+    val opened = openKey?.let { key -> feed.find { it.key == key } ?: agendaFeed.find { it.key == key } }
 
     if (brainstorming) {
-        BrainstormScreen(app.brainstorm, app.items, onClose = { brainstorming = false })
+        BrainstormScreen(app.brainstorm, app.items, app.kitchen, onClose = { brainstorming = false })
+        return
+    }
+
+    /** Enregistre une nouvelle entrée ou une modification. Renvoie un message d'erreur, ou null. */
+    suspend fun store(form: EntryForm, target: FeedEntry?, parentId: Long?, roles: Map<Long, PersonRole>): String? {
+        val result = app.saveEntry.save(form, target, parentId, zone, roles)
+        if (result is SaveEntry.Result.Failed) return result.message
+        if (result is SaveEntry.Result.ToConfirm) validate(result.actionId, form.draft(zone))
+        if (form.kind == EntryKind.DEPARTURE && !app.departures.remindersAreExact) {
+            toast("Rappels approximatifs : autorise les alarmes exactes dans Diagnostic système.")
+        }
+        return null
+    }
+
+    val chat by app.chat.messages.collectAsState()
+    val misreadings by app.misreadings.all.collectAsState()
+    val kitchen by app.kitchen.state.collectAsState()
+    fun send(text: String, source: ItemSource) {
+        voice.stop()
+        scope.launch {
+            app.chat.send(text, source, kitchen) { question ->
+                when (question) {
+                    is Question.Agenda -> {
+                        // L'agenda chargé pour les écrans s'arrête au mois affiché.
+                        val events = app.calendarEvents.between(question.from, question.to, zone).map { FeedEntry.Event(it) }
+                        agendaText(
+                            feed.filter { it !is FeedEntry.Event } + events, question.from, question.to, today, zone,
+                            app.calendarEvents.allowed(),
+                        )
+                    }
+                    Question.Meals -> mealsText(kitchen, today)
+                    Question.Shopping -> shoppingText(kitchen)
+                    Question.What -> "Dis-moi quoi, par exemple « note que le code est 4512 » ou « acheter du pain »."
+                    Question.Unknown -> "Je ne sais pas encore répondre à ça. Je sais te donner ton programme, tes repas et tes courses."
+                }
+            }
+            // À qui parle, Cairn répond à voix haute ; à qui écrit, en silence.
+            if (source == ItemSource.VOICE) app.chat.messages.value.lastOrNull()?.takeIf { !it.mine }
+                ?.let { voice.say(spokenReply(it, kitchen, today)) }
+        }
+    }
+    suspend fun addFromChat(message: Long, index: Int) {
+        // Sans les personnes connues, celles qui sont citées ne seraient pas reconnues.
+        val known = people ?: return
+        val form = app.chat.take(message, index) ?: return
+        val problem = form.problem(System.currentTimeMillis(), zone) ?: store(form, null, null, form.roles(known))
+        if (problem != null) {
+            app.chat.set(message, index, ProposalStatus.PENDING)
+            toast(problem)
+        }
+    }
+
+    if (talking) {
+        VoiceScreen(
+            onText = {
+                // « Terminer » et la fin de la dictée peuvent arriver ensemble.
+                if (talking) send(it, ItemSource.VOICE)
+                talking = false
+            },
+            onWrite = { talking = false },
+            onClose = { talking = false },
+        )
         return
     }
 
@@ -226,26 +352,24 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
         // Après une rotation, les personnes citées ne sont pas encore reconnues.
         val known = people ?: return
         val parentId = edited.removePrefix(NEW_CHILD).toLongOrNull()
+        val proposal = edited.takeIf { it.startsWith(NEW_CHAT) }?.removePrefix(NEW_CHAT)?.split(':')
+            ?.let { (message, index) -> message.toLong() to index.toInt() }
         val initial = target?.let { EntryForm.of(it, zone, known) } ?: when {
             parentId != null -> EntryForm(EntryKind.ACTION)
-            tab == Tab.ALL && showCalendar -> EntryForm(EntryKind.ACTION, date = day)
+            proposal != null -> app.chat.form(proposal.first, proposal.second) ?: EntryForm()
+            tab == Tab.APPS && openApp == MiniApp.AGENDA -> EntryForm(EntryKind.ACTION, date = if (agendaList) today else day)
             else -> EntryForm()
         }
         EditorScreen(
-            initial, isNew, app.parseFrenchEvent, today, zone, startWithVoice = edited == NEW_VOICE,
-            known, feed, (target as? FeedEntry.Own)?.item?.id,
+            initial, isNew, app.parseFrenchEvent, today, zone, known, feed, (target as? FeedEntry.Own)?.item?.id, kitchen,
             onSave = { form, roles ->
-                when (val result = app.saveEntry.save(form, target, parentId, zone, roles)) {
-                    is SaveEntry.Result.Failed -> result.message
-                    else -> {
-                        editing = null
-                        if (result is SaveEntry.Result.ToConfirm) validate(result.actionId, form.draft(zone))
-                        if (form.kind == EntryKind.DEPARTURE && !app.departures.remindersAreExact) {
-                            toast("Rappels approximatifs : autorise les alarmes exactes dans Diagnostic système.")
-                        }
-                        null
-                    }
+                val problem = store(form, target, parentId, roles)
+                if (problem == null) {
+                    editing = null
+                    if (proposal != null) app.chat.set(proposal.first, proposal.second, ProposalStatus.ADDED, form)
+                    else if (form.kind.kitchen != null) toast("Ajouté à Coursy.")
                 }
+                problem
             },
             onClose = { editing = null },
         )
@@ -267,6 +391,12 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                     },
                     addAction = { (opened as? FeedEntry.Own)?.let { editing = NEW_CHILD + it.item.id } },
                     openInObsidian = { uri -> openInObsidian(Uri.decode(uri).substringAfterLast('/')) },
+                    sendToKitchen = { to ->
+                        (opened as? FeedEntry.Own)?.item?.let { item ->
+                            val day = item.dueAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+                            toast(app.kitchen.addNote(to, item.title + "\n" + item.details, day) ?: "Ajouté à Coursy.")
+                        }
+                    },
                     respond = { response ->
                         (opened as? FeedEntry.Own)?.let { scope.launch { app.sharing.respond(it.item.id, ME, response) } }
                     },
@@ -293,7 +423,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
                         selected = tab == entry,
-                        onClick = { tab = entry; showDiagnostic = false; showPeople = false; openPerson = null },
+                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; showMisread = false; openPerson = null },
                         icon = { Icon(entry.icon, contentDescription = null) },
                         label = { Text(entry.label) },
                     )
@@ -302,17 +432,43 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
         },
         floatingActionButton = {
             // Coursy a son propre champ de saisie en bas.
-            if (tab == Tab.TODAY || tab == Tab.ALL) {
+            if (tab == Tab.TODAY || (tab == Tab.APPS && (openApp == MiniApp.NOTES || openApp == MiniApp.AGENDA))) {
                 AddButton(onSpeak = ::speak, onWrite = { editing = NEW }, onBrainstorm = { brainstorming = true })
             }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            tabStates.SaveableStateProvider(tab.name) {
+            tabStates.SaveableStateProvider(tab.name + openApp?.name.orEmpty()) {
                 when {
-                    tab == Tab.KITCHEN -> KitchenScreen(
-                        app.kitchen, app.receipts, microphoneBusy = { app.brainstorm.state.value.isActive }, toast = ::toast,
+                    tab == Tab.CHAT -> ChatScreen(
+                        chat, misreadings.map { it.id }.toSet(), kitchen, today, zone,
+                        ChatActions(
+                            send = { send(it, ItemSource.MANUAL) },
+                            speak = ::speak,
+                            brainstorm = { voice.stop(); brainstorming = true },
+                            add = { message, index -> scope.launch { addFromChat(message, index) } },
+                            addAll = { message ->
+                                scope.launch {
+                                    message.proposals.forEachIndexed { i, it -> if (!it.form.incomplete) addFromChat(message.id, i) }
+                                }
+                            },
+                            edit = { message, index -> editing = "$NEW_CHAT$message:$index" },
+                            drop = { message, index -> app.chat.set(message, index, ProposalStatus.DROPPED) },
+                            openApp = { tab = Tab.APPS; openApp = it },
+                            clear = app.chat::clear,
+                            misread = { if (!app.chat.reportMisread(it)) toast("Phrase non enregistrée.") },
+                            undoMisread = { app.misreadings.remove(it) },
+                        ),
                     )
+                    tab == Tab.APPS && openApp == null -> AppsScreen { openApp = it }
+                    tab == Tab.APPS && openApp == MiniApp.KITCHEN -> {
+                        BackHandler { openApp = null }
+                        OpenApp(MiniApp.KITCHEN, { openApp = null }) {
+                            KitchenScreen(
+                                app.kitchen, app.receipts, microphoneBusy = { app.brainstorm.state.value.isActive }, toast = ::toast,
+                            )
+                        }
+                    }
                     tab != Tab.SETTINGS && items == null -> Unit
                     tab == Tab.TODAY -> TodayScreen(
                         feed, today, zone, rememberLazyListState(), calendarAllowed,
@@ -327,17 +483,26 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                             modifier = Modifier.padding(16.dp),
                         )
                     }
-                    tab == Tab.ALL -> AllScreen(
-                        feed, today, zone, rememberLazyListState(),
-                        CalendarView(
-                            showCalendar, month, day, calendarAllowed,
-                            show = { showCalendar = it },
-                            onMonth = { month = it },
-                            onDay = { day = it; month = YearMonth.from(it) },
-                            onAllow = { calendarPermission.launch(CalendarEvents.PERMISSIONS) },
-                        ),
-                        vaultProblem, app.database.vaultFtsDao()::search, { vaultNote = it }, listActions,
-                    )
+                    tab == Tab.APPS -> {
+                        BackHandler { openApp = null }
+                        OpenApp(openApp!!, { openApp = null }) {
+                            if (openApp == MiniApp.AGENDA) AgendaScreen(
+                                if (agendaList) agendaFeed else feed, today, zone,
+                                CalendarView(
+                                    month, day, calendarAllowed,
+                                    onMonth = { month = it },
+                                    onDay = { day = it; month = YearMonth.from(it) },
+                                    onAllow = { calendarPermission.launch(CalendarEvents.PERMISSIONS) },
+                                    list = agendaList, onList = { agendaList = it },
+                                    until = today.plusMonths(agendaMonths.toLong()), onMore = { agendaMonths += 3 },
+                                ),
+                                listActions,
+                            ) else NotesScreen(
+                                feed, today, zone, rememberLazyListState(), vaultProblem,
+                                app.database.vaultFtsDao()::search, { vaultNote = it }, listActions,
+                            )
+                        }
+                    }
                     showDiagnostic -> {
                         BackHandler { showDiagnostic = false }
                         // key(refresh) force une relecture de tous les états au retour dans l'app.
@@ -356,7 +521,19 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         onOpen = { openPerson = it },
                         onBack = { showPeople = false },
                     )
-                    else -> SettingsTab(onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true })
+                    showMisread -> MisreadScreen(
+                        misreadings,
+                        onShare = {
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText(misreadings))
+                            ctx.open(Intent.createChooser(send, null))
+                        },
+                        onRemove = { app.misreadings.remove(it) },
+                        onBack = { showMisread = false },
+                    )
+                    else -> SettingsTab(
+                        misreadings.size, onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true },
+                        onMisread = { showMisread = true },
+                    )
                 }
             }
         }
@@ -377,7 +554,7 @@ private fun AddButton(onSpeak: () -> Unit, onWrite: () -> Unit, onBrainstorm: ()
 }
 
 @Composable
-private fun SettingsTab(onDiagnostic: () -> Unit, onPeople: () -> Unit) {
+private fun SettingsTab(misread: Int, onDiagnostic: () -> Unit, onPeople: () -> Unit, onMisread: () -> Unit) {
     val app = LocalContext.current.applicationContext as CairnApp
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -388,6 +565,11 @@ private fun SettingsTab(onDiagnostic: () -> Unit, onPeople: () -> Unit) {
             headlineContent = { Text("Personnes et partage") },
             supportingContent = { Text("Qui est concerné, qui doit répondre, connexion simulée") },
             modifier = Modifier.clickable(onClick = onPeople),
+        )
+        ListItem(
+            headlineContent = { Text("Phrases mal comprises") },
+            supportingContent = { Text(if (misread == 0) "Celles que tu signales dans le chat" else "$misread à relire ou à partager") },
+            modifier = Modifier.clickable(onClick = onMisread),
         )
         ListItem(
             headlineContent = { Text("Diagnostic système") },

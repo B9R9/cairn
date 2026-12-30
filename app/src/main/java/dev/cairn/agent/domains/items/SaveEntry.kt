@@ -1,12 +1,15 @@
 package dev.cairn.agent.domains.items
 
 import dev.cairn.agent.domains.departure.ManageDepartures
+import dev.cairn.agent.domains.kitchen.ManageKitchen
 import dev.cairn.agent.domains.sharing.ManageSharing
 import dev.cairn.agent.domains.sharing.PersonRole
 import dev.cairn.agent.shared.db.PendingActionDao
 import dev.cairn.agent.shared.db.PendingActionEntity
 import dev.cairn.agent.shared.db.PendingActionType
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Envoie chaque type d'entrée vers son propre stockage. */
 internal class SaveEntry(
@@ -14,6 +17,7 @@ internal class SaveEntry(
     private val pending: PendingActionDao,
     private val departures: ManageDepartures,
     private val sharing: ManageSharing,
+    private val kitchen: ManageKitchen? = null,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     sealed interface Result {
@@ -42,6 +46,9 @@ internal class SaveEntry(
             is FeedEntry.Departure -> departures.update(form.plan(target.plan, zone))
             is FeedEntry.Event -> error("Un événement se modifie dans l'app d'agenda.")
             null -> when (form.kind) {
+                EntryKind.SHOPPING, EntryKind.MEAL, EntryKind.PANTRY -> withContext(Dispatchers.Main.immediate) {
+                    checkNotNull(kitchen).addNote(form.kind.kitchen!!, form.text, form.date)
+                }?.let { return Result.Failed(it) }
                 EntryKind.NOTE, EntryKind.ACTION -> {
                     val id = items.create(form.newItem(parentId, zone))
                     sharing.setPeople(id, people, askAgain = false)
