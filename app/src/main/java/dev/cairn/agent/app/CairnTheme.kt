@@ -34,9 +34,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import dev.cairn.agent.R
 import dev.cairn.agent.shared.ui.LocalLook
+import dev.cairn.agent.shared.ui.LocalMood
 import dev.cairn.agent.shared.ui.LocalNow
 import dev.cairn.agent.shared.ui.LocalSky
 import dev.cairn.agent.shared.ui.Look
+import dev.cairn.agent.shared.ui.Place
+import dev.cairn.agent.shared.ui.SkyMood
 import dev.cairn.agent.shared.ui.placeOf
 import dev.cairn.agent.shared.ui.skyAt
 import java.time.Instant
@@ -147,11 +150,14 @@ internal fun rememberNow(refresh: Int): Instant {
     return now
 }
 
+/** [city] : là où regarder le ciel, sinon la ville du fuseau horaire. [mood] : la météo, si elle est connue. */
 @Composable
-internal fun CairnTheme(look: Look, now: Instant, content: @Composable () -> Unit) {
+internal fun CairnTheme(
+    look: Look, now: Instant, city: Place? = null, mood: SkyMood = SkyMood.CLEAR, content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
-    val place = remember(zone) { placeOf(context, zone) }
+    val place = remember(zone, city) { city ?: placeOf(context, zone) }
     val sky = remember(now, place) { skyAt(now, place) }
     val dark = look == Look.DAWN && sky.night
     val colors: ColorScheme = when {
@@ -170,7 +176,7 @@ internal fun CairnTheme(look: Look, now: Instant, content: @Composable () -> Uni
             }
         }
     }
-    CompositionLocalProvider(LocalLook provides look, LocalSky provides sky, LocalNow provides now) {
+    CompositionLocalProvider(LocalLook provides look, LocalSky provides sky, LocalMood provides mood, LocalNow provides now) {
         MaterialTheme(colors, RoundShapes, if (look == Look.PEBBLES) PebblesType else DawnType, content)
     }
 }

@@ -49,7 +49,7 @@ internal fun compactHeader(): Boolean =
 @Composable
 internal fun LookHeader(
     title: String, picture: Dp, modifier: Modifier = Modifier, pile: Boolean = false,
-    actions: @Composable RowScope.() -> Unit = {}, content: @Composable () -> Unit = {},
+    subtitle: String? = null, actions: @Composable RowScope.() -> Unit = {}, content: @Composable () -> Unit = {},
 ) {
     val dawn = LocalLook.current == Look.DAWN
     val room = if (compactHeader()) 0.dp else picture
@@ -64,7 +64,10 @@ internal fun LookHeader(
                     .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+                Column(Modifier.weight(1f)) {
+                    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
+                    if (subtitle != null) Text(subtitle, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge)
+                }
                 actions()
             }
             when {

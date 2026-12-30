@@ -19,11 +19,16 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Les thèmes de l'app, au choix dans Réglages. */
 enum class Look(val label: String, val description: String) {
-    DAWN("Aube", "Un paysage dont le soleil suit l'heure, et la nuit quand il fait nuit"),
+    DAWN("Aube", "Un paysage qui suit l'heure et la météo, et la nuit quand il fait nuit"),
     PEBBLES("Galets", "Clair et coloré, avec des formes rondes"),
 }
 
 val LocalLook = staticCompositionLocalOf { Look.DAWN }
+/** Le temps qu'il fait, tel que le paysage le montre. */
+enum class SkyMood { CLEAR, CLOUDS, OVERCAST, FOG, RAIN, SNOW, STORM }
+
+/** Dégagé tant qu'aucune météo n'est connue. */
+val LocalMood = staticCompositionLocalOf { SkyMood.CLEAR }
 val LocalSky = staticCompositionLocalOf { Sky(altitude = 10f, course = 0.5f) }
 /** L'heure affichée, relue chaque minute. */
 val LocalNow = staticCompositionLocalOf<Instant> { Instant.now() }

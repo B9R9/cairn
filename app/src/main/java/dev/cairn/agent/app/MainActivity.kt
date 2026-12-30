@@ -5,14 +5,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import dev.cairn.agent.AlarmTestReceiver
 import dev.cairn.agent.domains.brainstorm.ACTION_BRAINSTORM
 import dev.cairn.agent.domains.capture.ACTION_CAPTURE
 import dev.cairn.agent.domains.focus.FocusSchedule
+import dev.cairn.agent.shared.ui.Place
+import dev.cairn.agent.shared.ui.SkyMood
 
 class MainActivity : ComponentActivity() {
 
@@ -35,8 +39,16 @@ class MainActivity : ComponentActivity() {
         // Parler ou retrouver une séance depuis un raccourci ne doit pas attendre.
         val animateLaunch = savedInstanceState == null && captureRequest == 0 && brainstormRequest == 0
         setContent {
-            val look by (application as CairnApp).looks.look.collectAsState()
-            CairnTheme(look, rememberNow(refresh)) {
+            val app = application as CairnApp
+            val look by app.looks.look.collectAsState()
+            val weather by app.weather.state.collectAsState()
+            val now = rememberNow(refresh)
+            LaunchedEffect(now) { app.weather.refresh(now.toEpochMilli()) }
+            val city = weather.city
+            CairnTheme(
+                look, now, remember(city) { city?.let { Place(it.latitude, it.longitude) } },
+                weather.latest?.takeIf { it.isFresh(now.toEpochMilli()) }?.mood ?: SkyMood.CLEAR,
+            ) {
                 WithLaunchScreen(animateLaunch) {
                     CairnShell(refresh, captureRequest, brainstormRequest) { refresh++ }
                 }
