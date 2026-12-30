@@ -45,7 +45,7 @@ class SunTest {
         }
     }
 
-    @Test fun `le titre reste lisible sur le ciel a toute heure`() {
+    @Test fun `le titre reste lisible sur le ciel a toute heure et par tous les temps`() {
         fun contrast(a: Color, b: Color): Float {
             val (dark, light) = listOf(a.luminance(), b.luminance()).sorted()
             return (light + 0.05f) / (dark + 0.05f)
@@ -53,7 +53,7 @@ class SunTest {
         for (step in -200..400) {
             val sky = Sky(step / 10f, 0.5f)
             val text = if (sky.night) Color(0xFFF4EAF5) else Color(0xFF3A1B45)
-            assertTrue("à ${sky.altitude}°", contrast(skyColors(sky.altitude).top, text) >= 4.5f)
+            for (mood in SkyMood.entries) assertTrue("à ${sky.altitude}°, $mood", contrast(skyColors(sky, mood).top, text) >= 4.5f)
         }
     }
 }

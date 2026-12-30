@@ -31,6 +31,7 @@ import dev.cairn.agent.domains.kitchen.ManageKitchen
 import dev.cairn.agent.domains.kitchen.ReadReceipt
 import dev.cairn.agent.domains.kitchen.prepareRecipes
 import dev.cairn.agent.domains.sharing.ManageSharing
+import dev.cairn.agent.domains.weather.ReadWeather
 import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.llm.LiteRtLlm
 import dev.cairn.agent.shared.llm.ModelFile
@@ -52,6 +53,7 @@ class CairnApp : Application() {
     val database by lazy { CairnDatabase.get(this) }
 
     val looks by lazy { LookStore(this) }
+    val weather by lazy { ReadWeather(this) }
 
     val vault by lazy { SafVaultGateway(this) { Checks.vaultUri(this) } }
     val indexVault by lazy { IndexVaultNotes(vault, database.vaultFtsDao()) }

@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/** Le fichier du modèle, 2,6 Go. Cairn n'a pas accès à Internet : il vient du navigateur, ou du Mac par câble. */
+/** Le fichier du modèle, 2,6 Go. Cairn n'a accès à Internet que pour la météo : il vient du navigateur, ou du Mac par câble. */
 internal class ModelFile(private val context: Context) {
     /** Dossier de l'app accessible par « adb push », effacé avec elle. */
     val file = File(context.getExternalFilesDir(null) ?: context.filesDir, "gemma-4-E2B-it.litertlm")
