@@ -170,12 +170,20 @@ internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId
         Section("On t'attend", awaitsMe.sortedWith(byDate)),
         Section("À revoir", declined.sortedWith(byDate)),
         Section("À valider", toValidate.sortedWith(byDate)),
-        Section("À faire", toDo.sortedWith(byImportance)),
-        Section("Au programme", schedule.sortedWith(byDate)),
+        Section(TO_DO, toDo.sortedWith(byImportance)),
+        Section(SCHEDULE, schedule.sortedWith(byDate)),
         Section("Ajouté aujourd'hui", added.sortedByDescending { it.createdAt }),
         Section("Fait aujourd'hui", done.sortedByDescending { (it as FeedEntry.Own).item.updatedAt }),
     ).filter { it.entries.isNotEmpty() }
 }
+
+/** Ce qui vient ensuite aujourd'hui, à une heure précise. */
+internal fun nextOf(sections: List<Section>, now: Long): FeedEntry? =
+    sections.find { it.title == SCHEDULE }?.entries?.filter { it.hasTime && (it.at ?: 0) >= now }?.minByOrNull { it.at!! }
+
+/** Sans [entry], déjà montrée ailleurs sur l'écran. */
+internal fun List<Section>.without(entry: FeedEntry?): List<Section> =
+    map { it.copy(entries = it.entries - setOfNotNull(entry)) }.filter { it.entries.isNotEmpty() || it.waiting.isNotEmpty() }
 
 enum class FeedFilter(val label: String) { ALL("Tous"), ACTIONS("Actions"), NOTES("Notes"), DATED("Rendez-vous"), SHARED("Partagés") }
 

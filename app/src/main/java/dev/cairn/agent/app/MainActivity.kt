@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -32,7 +33,8 @@ class MainActivity : ComponentActivity() {
         handleAlarmExtra(intent)
         handleAction(intent)
         setContent {
-            CairnTheme {
+            val look by (application as CairnApp).looks.look.collectAsState()
+            CairnTheme(look, rememberNow(refresh)) {
                 CairnShell(refresh, captureRequest, brainstormRequest) { refresh++ }
             }
         }

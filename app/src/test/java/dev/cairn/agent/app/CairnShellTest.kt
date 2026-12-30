@@ -26,6 +26,8 @@ import dev.cairn.agent.CairnNotifListener
 import dev.cairn.agent.domains.departure.VoiceReminderReceiver
 import dev.cairn.agent.shared.orchestrator.CairnResult
 import dev.cairn.agent.shared.orchestrator.UserInput
+import dev.cairn.agent.shared.ui.Look
+import dev.cairn.agent.shared.ui.LookStore
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -66,6 +68,17 @@ class CairnShellTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
         compose.onNodeWithText("Diagnostic système").assertIsDisplayed()
+    }
+
+    @Test fun `le theme se change dans Reglages et reste choisi`() {
+        val app = ApplicationProvider.getApplicationContext<CairnApp>()
+        assertEquals(Look.DAWN, app.looks.look.value)
+        tab("Réglages").performClick()
+        compose.onNodeWithText("Apparence").performScrollTo().performClick()
+        compose.onNode(hasText("Galets") and hasClickAction()).performScrollTo().performClick().assertIsSelected()
+
+        assertEquals(Look.PEBBLES, LookStore(app).look.value)
+        for (label in listOf("Cairn", "Aujourd'hui", "Apps")) tab(label).performClick().assertIsSelected()
     }
 
     private fun openApp(label: String) {

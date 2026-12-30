@@ -1,5 +1,6 @@
 package dev.cairn.agent.domains.items
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,20 +12,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.cairn.agent.shared.ui.LocalLook
+import dev.cairn.agent.shared.ui.Look
+import dev.cairn.agent.shared.ui.PEBBLE_COLORS
+import dev.cairn.agent.shared.ui.PebbleShape
+import dev.cairn.agent.shared.ui.RoundCheck
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -34,6 +41,9 @@ internal class FeedActions(
     val setDone: (ItemEntity, Boolean) -> Unit,
     val validate: (FeedEntry.Proposal) -> Unit,
 )
+
+internal const val TO_DO = "À faire"
+internal const val SCHEDULE = "Au programme"
 
 /** Seul ce qui attend une réponse est compté : un total de tâches ne ferait que peser. */
 private val COUNTED = setOf("On t'attend", "À revoir", "À valider")
@@ -45,7 +55,10 @@ internal fun LazyListScope.sections(
 ) {
     sections.forEach { section ->
         item(key = "section:${section.title}") { SectionTitle(section.title, section.entries.size.takeIf { section.title in COUNTED }) }
-        items(section.entries, key = { it.key }) { FeedRow(it, today, zone, actions) }
+        itemsIndexed(section.entries, key = { _, it -> it.key }) { i, it ->
+            // Seules les tâches du jour forment la pile de galets colorés : une longue liste reste calme.
+            FeedRow(it, today, zone, actions, pebble = i.takeIf { section.title == TO_DO })
+        }
         if (section.waiting.isNotEmpty()) {
             val isOpen = section.title in open
             if (isOpen) items(section.waiting, key = { it.key }) { FeedRow(it, today, zone, actions) }
@@ -60,28 +73,33 @@ internal fun LazyListScope.sections(
 internal fun SectionTitle(title: String, count: Int? = null) {
     Text(
         if (count == null) title else "$title · $count",
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 6.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleMedium,
     )
 }
 
 /** Une ligne : description courte, date ou contexte, et l'action la plus utile à portée de pouce. */
 @Composable
-internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: FeedActions) {
+internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: FeedActions, pebble: Int? = null) {
     val context = LocalContext.current
     val own = (entry as? FeedEntry.Own)?.item
     val done = own?.done == true
+    val piled = pebble != null && LocalLook.current == Look.PEBBLES
+    val quiet = if (piled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().clickable { actions.open(entry) }.heightIn(min = 60.dp).padding(end = 8.dp),
+        // Chaque galet est un peu plus large que celui du dessus, comme dans un cairn.
+        Modifier.padding(horizontal = if (piled) (36 - 10 * pebble!!.coerceAtMost(2)).dp else 16.dp, vertical = if (piled) 3.dp else 4.dp)
+            .fillMaxWidth()
+            .clip(if (piled) PebbleShape(pebble!!) else MaterialTheme.shapes.medium)
+            .background(if (piled) PEBBLE_COLORS[pebble!!.mod(PEBBLE_COLORS.size)] else MaterialTheme.colorScheme.surfaceContainer)
+            .clickable { actions.open(entry) }
+            .heightIn(min = if (piled) 88.dp else 64.dp)
+            .padding(start = if (piled) 10.dp else 0.dp, end = if (piled) 18.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (own?.kind == ItemKind.ACTION) {
             Box(Modifier.size(56.dp), Alignment.Center) {
-                Checkbox(
-                    done, { actions.setDone(own, it) },
-                    Modifier.semantics { contentDescription = "Fait : ${entry.title}" },
-                )
+                RoundCheck(done, { actions.setDone(own, it) }, "Fait : ${entry.title}")
             }
         } else {
             Box(Modifier.size(56.dp), Alignment.Center) {
@@ -96,7 +114,7 @@ internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: 
         Column(Modifier.weight(1f).padding(top = 10.dp, bottom = 10.dp, end = 8.dp), Arrangement.spacedBy(2.dp)) {
             Text(
                 entry.title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = if (piled) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 textDecoration = if (done) TextDecoration.LineThrough else null,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -105,8 +123,8 @@ internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: 
             if (facts.isNotEmpty()) {
                 Text(
                     facts,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = quiet,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
