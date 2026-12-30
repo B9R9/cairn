@@ -57,6 +57,7 @@ internal fun WeekSection(
     /** Une place vide, à remplir depuis le livre. */
     onChoose: (LocalDate, Moment) -> Unit,
     onIdeas: () -> Unit,
+    backup: BackupFiles,
 ) {
     var showHistory by rememberSaveable { mutableStateOf(false) }
     var showHousehold by rememberSaveable { mutableStateOf(false) }
@@ -129,7 +130,7 @@ internal fun WeekSection(
         }
 
         item { Toggle("Le foyer", null, showHousehold) { showHousehold = !showHousehold } }
-        if (showHousehold) item { Household(state, kitchen) }
+        if (showHousehold) item { Household(state, kitchen, backup) }
     }
 }
 

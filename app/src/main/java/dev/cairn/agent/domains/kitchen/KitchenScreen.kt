@@ -54,7 +54,9 @@ import androidx.compose.ui.unit.dp
 import dev.cairn.agent.R
 import dev.cairn.agent.domains.items.VoiceScreen
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class Section(val label: String, val hint: String) {
     WEEK("Semaine", "Croque-monsieur, ou Quiche : 4 œufs, 20 cl de crème"),
@@ -80,6 +82,7 @@ internal fun KitchenScreen(
     var section by rememberSaveable { mutableStateOf(Section.WEEK) }
     var openMeal by rememberSaveable { mutableStateOf<Long?>(null) }
     var slot by remember { mutableStateOf<Slot?>(null) }
+    var fromStock by rememberSaveable { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf("") }
     var dictating by rememberSaveable { mutableStateOf(false) }
     val sections = rememberSaveableStateHolder()
@@ -108,6 +111,25 @@ internal fun KitchenScreen(
             runCatching { camera.launch(receipts.newPhoto()) }.onFailure { toast("Aucun appareil photo sur ce téléphone.") }
         },
         pick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+    )
+
+    fun save(uri: Uri) = scope.launch {
+        val text = kitchen.backup()
+        kitchen.backedUp(withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }.isSuccess
+        })
+    }
+    fun restore(uri: Uri) = scope.launch {
+        kitchen.restore(withContext(Dispatchers.IO) {
+            runCatching { context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull()
+        })
+    }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri -> uri?.let(::save) }
+    val opener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::restore) }
+    val backup = BackupFiles(
+        save = { runCatching { saver.launch("coursy-${LocalDate.now()}.json") }.onFailure { toast("Aucune app pour choisir un dossier.") } },
+        // Certains gestionnaires de fichiers ne reconnaissent pas le JSON.
+        restore = { runCatching { opener.launch(arrayOf("*/*")) }.onFailure { toast("Aucune app pour choisir un fichier.") } },
     )
 
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -148,7 +170,7 @@ internal fun KitchenScreen(
     fun go(next: Section) {
         // Une recherche n'est pas un article à ajouter, et l'inverse.
         if (section != next && Section.RECIPES in listOf(section, next)) text = ""
-        if (next != Section.RECIPES) slot = null
+        if (next != Section.RECIPES) { slot = null; fromStock = false }
         section = next
     }
 
@@ -174,12 +196,14 @@ internal fun KitchenScreen(
                 when (section) {
                     Section.WEEK -> WeekSection(
                         state, kitchen, LocalDate.now(), onOpen = { openMeal = it.id; kitchen.dismiss() },
-                        onChoose = { day, moment -> go(Section.RECIPES); slot = Slot(day, moment) }, onIdeas = { go(Section.IDEAS) },
+                        onChoose = { day, moment -> go(Section.RECIPES); slot = Slot(day, moment) }, onIdeas = { go(Section.IDEAS) }, backup = backup,
                     )
                     Section.IDEAS -> IdeasSection(state, kitchen) { go(Section.WEEK) }
-                    Section.RECIPES -> RecipesSection(state, kitchen, text, slot, onForget = { slot = null }) { go(Section.WEEK) }
+                    Section.RECIPES -> RecipesSection(
+                        state, kitchen, text, slot, fromStock, { fromStock = it }, onForget = { slot = null }, onPlanned = { go(Section.WEEK) },
+                    )
                     Section.LIST -> ListSection(state, kitchen, photos, toast)
-                    Section.PANTRY -> PantrySection(state, kitchen, photos)
+                    Section.PANTRY -> PantrySection(state, kitchen, photos) { go(Section.RECIPES); fromStock = true }
                 }
             }
         }

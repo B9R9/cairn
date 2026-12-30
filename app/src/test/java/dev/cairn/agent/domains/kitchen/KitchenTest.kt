@@ -440,6 +440,54 @@ class KitchenTest {
         assertTrue(state.stock.isEmpty())
     }
 
+    @Test fun `une correction sert au ticket suivant`() {
+        kitchen.readReceipt(ticket)
+        val lines = kitchen.receipt.value!!
+        kitchen.editReceipt(lines.first { it.ticket == "RYPSIPORSAS" }.copy(name = "Porc"))
+        kitchen.editReceipt(lines.first { it.ticket == "KEVYTMAITO 1L" }.copy(name = "Lait écrémé"))
+        kitchen.storeReceipt()
+
+        kitchen.readReceipt(listOf("RYPSIPORSAS 500G 5,20", "KEVYTMAITO 1,5L 1,60", "BANAANI 0,87"))
+        val next = kitchen.receipt.value!!
+        assertEquals(listOf("Porc", "Lait écrémé", "Bananes"), next.map { it.name })
+        assertTrue(next.none { it.unknown })
+        assertEquals("500", next.first().amount)
+        assertEquals(state, KitchenStore(file).load())
+    }
+
+    // Avec ce qu'il y a
+
+    @Test fun `les recettes proposees ont au moins la moitie des ingredients a la maison`() {
+        assertTrue(withStock(state, RECIPE_BOOK).isEmpty())
+        val minestrone = bookRecipe("Minestrone")!!
+        minestrone.recipe.ingredients.forEach { kitchen.takeStock(it.name) }
+        val found = withStock(state, RECIPE_BOOK)
+        assertTrue(found.first { it.book.key == minestrone.key }.missing.isEmpty())
+        assertEquals(found.map { it.missing.isEmpty() }, found.map { it.missing.isEmpty() }.sortedDescending())
+        assertTrue(found.size < RECIPE_BOOK.size)
+    }
+
+    // Sauvegarde
+
+    @Test fun `une sauvegarde restauree remplace tout sauf les allergies`() {
+        kitchen.addRecipe("Quiche : 4 œufs")
+        val saved = kitchen.backup()
+        kitchen.removeMeal(state.planned.single().id)
+        kitchen.setRules(state.rules.copy(allergies = setOf(Allergen.MILK)))
+        kitchen.restore(saved)
+        assertEquals("Quiche", state.planned.single().name)
+        assertEquals(setOf(Allergen.MILK), state.rules.allergies)
+        kitchen.undo()
+        assertTrue(state.planned.isEmpty())
+    }
+
+    @Test fun `un autre fichier ne change rien`() {
+        kitchen.addExtras("savon")
+        val before = state
+        listOf(null, "", "bonjour", "{}", """{"v":1,"S":{}}""").forEach(kitchen::restore)
+        assertEquals(before, state)
+    }
+
     @Test fun `une photo sans article le dit`() {
         kitchen.readReceipt(listOf("Bonjour"))
         assertNull(kitchen.receipt.value)

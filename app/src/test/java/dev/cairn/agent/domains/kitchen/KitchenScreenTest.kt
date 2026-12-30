@@ -170,6 +170,23 @@ class KitchenScreenTest {
         compose.onNodeWithText("Repas prévus · 1").assertIsDisplayed()
     }
 
+    @Test fun `le placard mene aux recettes possibles`() {
+        openCoursy()
+        tap("Placard")
+        send("œufs, lait, farine, beurre, fromage râpé, jambon, pâtes, crème")
+        tap("Que cuisiner avec ça ?")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("tout est à la maison", substring = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun `la sauvegarde se trouve dans le foyer`() {
+        openCoursy()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Le foyer"))
+        tap("Le foyer")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Sauvegarde"))
+        compose.onNodeWithText("Sauvegarder").performScrollTo().performClick()
+        assertEquals(Intent.ACTION_CREATE_DOCUMENT, shadowOf(compose.activity).nextStartedActivity.action)
+    }
+
     @Test fun `une allergie est signalee dans la liste`() {
         openCoursy()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Le foyer"))

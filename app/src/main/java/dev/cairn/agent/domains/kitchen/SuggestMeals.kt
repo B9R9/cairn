@@ -158,3 +158,16 @@ internal fun productsToAdd(state: KitchenState): Int {
     val picked = state.ideas.filter { it.picked }.map { Meal(-1, it.recipe.name, it.recipe.moment, state.people, it.recipe.ingredients, it.recipe.people) }
     return shoppingList(state.copy(meals = state.meals + picked)).toBuy.size - shoppingList(state).toBuy.size
 }
+
+/** Une recette et ce qu'il faudrait acheter en plus, hors fond de placard. */
+internal data class Feasible(val book: BookRecipe, val missing: List<String>)
+
+/** « Que cuisiner avec ça ? » : au moins la moitié des ingrédients sont là, les plus complètes d'abord. Les quantités ne sont pas vérifiées. */
+internal fun withStock(state: KitchenState, recipes: List<BookRecipe>): List<Feasible> {
+    val home = state.stock.map { it.food }.toSet()
+    return recipes.mapNotNull { book ->
+        val foods = book.facts.zip(book.recipe.ingredients).filter { !it.first.cupboard }
+        val missing = foods.filter { it.first.key !in home }.map { it.second.name }
+        if (foods.isEmpty() || missing.size * 2 > foods.size) null else Feasible(book, missing) to missing.size.toDouble() / foods.size
+    }.sortedBy { it.second }.map { it.first }
+}
