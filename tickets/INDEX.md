@@ -112,7 +112,7 @@ Ne lance un cycle que lorsque tous ses prérequis (`Prérequis`) sont `[x] DONE`
 | `[?]` | **`C04`** | Phase 2 | [C04 — Digest Notifications & Temps d'Écran](C04-focus-notifs-temps-ecran.md) | `C01`, `C02` | `5 / 5` | `[x]` `C04-P5` | `[ ]` | 2.8/5 (max 4) | ~3 h 05 | 2 / 2 / 1 |
 | `[?]` | **`C05`** | Phase 2 | [C05 — Départs Vocaux T-60/T-30/T-10 & TTS](C05-departs-vocaux-tts.md) | `C01` | `5 / 5` | `[x]` `C05-P5` | `[ ]` | 3.0/5 (max 4) | ~3 h 20 | 2 / 1 / 2 |
 | `[ ]` | **`C06`** | Phase 2 | [C06 — Sport, Gravel & Journal Quotidien](C06-sport-gravel-journal.md) | `C02`, `C04` | `0 / 5` | `[ ]` `C06-P5` | `[ ]` | 2.8/5 (max 4) | ~3 h 05 | 2 / 1 / 2 |
-| `[ ]` | **`C07`** | Phase 3 | [C07 — Placards, Menu Pivot & Liste de Courses](C07-cuisine-placards-courses.md) | `C01`, `C02` | `0 / 5` | `[ ]` `C07-P5` | `[ ]` | 2.2/5 (max 3) | ~3 h 00 | 3 / 1 / 1 |
+| `[~]` | **`C07`** | Phase 3 | [C07 — Placards, Menu Pivot & Liste de Courses](C07-cuisine-placards-courses.md) | `C01`, `C02` | `0 / 5` | `[ ]` `C07-P5` | `[ ]` | 2.2/5 (max 3) | ~3 h 00 | 3 / 1 / 1 |
 | `[ ]` | **`C08`** | Phase 3 | [C08 — OCR Local ML Kit (Tickets & Placards)](C08-ocr-mlkit-tickets-placards.md) | `C02`, `C03`, `C07` | `0 / 4` | `[ ]` `C08-P4` | `[ ]` | 3.5/5 (max 4) | ~3 h 10 | 0 / 2 / 2 |
 | `[ ]` | **`C09`** | Phase 3 | [C09 — Mails & Messages, Traduction & Web](C09-mails-traduction-web.md) | `C01`–`C04`, `C06` | `0 / 4` | `[ ]` `C09-P4` | `[ ]` | 3.2/5 (max 4) | ~3 h 10 | 0 / 2 / 2 |
 | `[ ]` | **`C10`** | Phase 3 | [C10 — Automatisation Panier (Accessibility)](C10-automatisation-panier.md) | `C07` | `0 / 4` | `[ ]` `C10-P4` | `[ ]` | 3.2/5 (max 5) | ~2 h 55 | 1 / 0 / 3 |

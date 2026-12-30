@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -73,6 +74,7 @@ import dev.cairn.agent.domains.items.SaveEntry
 import dev.cairn.agent.domains.items.TodayScreen
 import dev.cairn.agent.domains.items.buildFeed
 import dev.cairn.agent.domains.items.open
+import dev.cairn.agent.domains.kitchen.KitchenScreen
 import dev.cairn.agent.domains.sharing.ME
 import dev.cairn.agent.domains.sharing.PeopleScreen
 import dev.cairn.agent.domains.sharing.PersonRole
@@ -87,6 +89,7 @@ import kotlinx.coroutines.launch
 private enum class Tab(val label: String, val icon: ImageVector) {
     TODAY("Aujourd'hui", Icons.Filled.Home),
     ALL("Tout", Icons.AutoMirrored.Filled.List),
+    KITCHEN("Coursy", Icons.Filled.ShoppingCart),
     SETTINGS("Réglages", Icons.Filled.Settings),
 }
 
@@ -298,7 +301,8 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
             }
         },
         floatingActionButton = {
-            if (tab != Tab.SETTINGS) {
+            // Coursy a son propre champ de saisie en bas.
+            if (tab == Tab.TODAY || tab == Tab.ALL) {
                 AddButton(onSpeak = ::speak, onWrite = { editing = NEW }, onBrainstorm = { brainstorming = true })
             }
         },
@@ -306,6 +310,9 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             tabStates.SaveableStateProvider(tab.name) {
                 when {
+                    tab == Tab.KITCHEN -> KitchenScreen(
+                        app.kitchen, app.receipts, microphoneBusy = { app.brainstorm.state.value.isActive }, toast = ::toast,
+                    )
                     tab != Tab.SETTINGS && items == null -> Unit
                     tab == Tab.TODAY -> TodayScreen(
                         feed, today, zone, rememberLazyListState(), calendarAllowed,

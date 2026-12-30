@@ -18,6 +18,9 @@ import dev.cairn.agent.domains.departure.ManageDepartures
 import dev.cairn.agent.domains.departure.ParseDeparture
 import dev.cairn.agent.domains.items.ItemRepository
 import dev.cairn.agent.domains.items.SaveEntry
+import dev.cairn.agent.domains.kitchen.KitchenStore
+import dev.cairn.agent.domains.kitchen.ManageKitchen
+import dev.cairn.agent.domains.kitchen.ReadReceipt
 import dev.cairn.agent.domains.sharing.ManageSharing
 import dev.cairn.agent.shared.vault.SafVaultGateway
 import dev.cairn.agent.shared.db.CairnDatabase
@@ -37,6 +40,9 @@ class CairnApp : Application() {
 
     val sharing by lazy { ManageSharing(database.sharingDao(), items) }
     val brainstorm by lazy { BrainstormSession(ExtractIdeas(), BrainstormStore(File(noBackupFilesDir, "brainstorm.json"))) }
+
+    val receipts by lazy { ReadReceipt(this) }
+    val kitchen by lazy { ManageKitchen(KitchenStore(File(filesDir, "kitchen.json"))) }
 
     val calendarEvents by lazy { CalendarEvents(this) }
     val calendarWriter by lazy { AndroidCalendarWriter(this) }

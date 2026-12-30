@@ -48,9 +48,10 @@ class CairnShellTest {
 
     private fun tab(label: String) = compose.onNode(hasText(label) and hasClickAction())
 
-    @Test fun `l'app s'ouvre sur Aujourd'hui et les trois onglets repondent`() {
+    @Test fun `l'app s'ouvre sur Aujourd'hui et les quatre onglets repondent`() {
         tab("Aujourd'hui").assertIsSelected()
         tab("Tout").performClick().assertIsSelected()
+        tab("Coursy").performClick().assertIsSelected()
         tab("Réglages").performClick().assertIsSelected()
     }
 
