@@ -1,3 +1,4 @@
+import java.util.Base64
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -85,4 +86,4 @@ dependencies {
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
 }
-gradle.buildFinished { file("schemas/dev.cairn.agent.shared.db.CairnDatabase/6.json").takeIf { it.exists() }?.let { println("SCHEMA6 " + java.util.Base64.getEncoder().encodeToString(it.readBytes())) } }
+gradle.buildFinished { file("schemas/dev.cairn.agent.shared.db.CairnDatabase/6.json").takeIf { it.exists() }?.let { println("SCHEMA6 " + Base64.getEncoder().encodeToString(it.readBytes())) } }
