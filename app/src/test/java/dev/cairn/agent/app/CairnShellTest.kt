@@ -138,7 +138,7 @@ class CairnShellTest {
         compose.onNodeWithText("Phrases mal comprises").performClick()
         waitForText("« rdv dentiste demain »")
         compose.onNodeWithContentDescription("Supprimer « rdv dentiste demain »").performClick()
-        waitForText("Aucune pour l'instant.")
+        waitForText("Aucune pour l'instant. Dans le chat, touche « Mal compris » sous une réponse de Cairn.")
 
         tab("Cairn").performClick()
         waitForText("Mal compris")
