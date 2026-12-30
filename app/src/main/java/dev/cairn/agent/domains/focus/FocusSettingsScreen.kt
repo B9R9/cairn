@@ -38,9 +38,7 @@ fun FocusSettingsScreen(database: CairnDatabase, modifier: Modifier = Modifier) 
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Réglages Focus", style = MaterialTheme.typography.headlineSmall)
-
-        Text("Seuils de temps d'écran", style = MaterialTheme.typography.titleMedium)
+        Text("Temps d'écran", style = MaterialTheme.typography.titleMedium)
         // Les apps les plus utilisées du jour, plus celles qui ont déjà un seuil.
         val apps = (usage.take(8).map { it.packageName } + thresholds.keys.sorted()).distinct()
         if (apps.isEmpty()) {
@@ -60,7 +58,8 @@ fun FocusSettingsScreen(database: CairnDatabase, modifier: Modifier = Modifier) 
                     }
                 },
                 label = { Text(appLabel(context, app)) },
-                placeholder = { Text("Pas de seuil") },
+                placeholder = { Text("Pas de limite") },
+                supportingText = { Text("${usage.find { it.packageName == app }?.minutesUsed ?: 0} min aujourd'hui") },
                 suffix = { Text("min par jour") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),

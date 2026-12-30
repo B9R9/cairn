@@ -50,7 +50,7 @@ class ShotsTest {
             compose.runOnUiThread {
                 compose.activity.setContent {
                     CairnTheme(look, today.atTime(13, 0).atZone(zone).toInstant()) {
-                        Surface { TodayScreen(feed, today, zone, rememberLazyListState(), true, {}, FeedActions({}, { _, _ -> }, {})) {} }
+                        Surface { TodayScreen(feed, today, zone, rememberLazyListState(), true, {}, FeedActions({}, { _, _ -> }, {})) }
                     }
                 }
             }

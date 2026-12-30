@@ -83,7 +83,6 @@ import dev.cairn.agent.domains.chat.mealsText
 import dev.cairn.agent.domains.chat.shareText
 import dev.cairn.agent.domains.chat.shoppingText
 import dev.cairn.agent.domains.chat.spokenReply
-import dev.cairn.agent.domains.focus.FocusDashboardCard
 import dev.cairn.agent.domains.focus.FocusSchedule
 import dev.cairn.agent.domains.focus.FocusSettingsScreen
 import dev.cairn.agent.domains.focus.RetiredDigest
@@ -497,9 +496,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                     tab == Tab.TODAY -> TodayScreen(
                         feed, today, zone, rememberLazyListState(), calendarAllowed,
                         onAllowCalendar = { calendarPermission.launch(CalendarEvents.PERMISSIONS) }, listActions,
-                    ) {
-                        FocusDashboardCard(app.database, Modifier.padding(16.dp))
-                    }
+                    )
                     tab == Tab.APPS -> {
                         BackHandler { openApp = null }
                         OpenApp(openApp!!, { openApp = null }) {
