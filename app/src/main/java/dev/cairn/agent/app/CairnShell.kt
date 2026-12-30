@@ -152,7 +152,8 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     val app = ctx.applicationContext as CairnApp
     val scope = rememberCoroutineScope()
     val zone = remember(refresh) { ZoneId.systemDefault() }
-    val today = remember(refresh) { LocalDate.now(zone) }
+    // Suit l'horloge : l'app restée ouverte à minuit passe au jour suivant.
+    val today = LocalNow.current.atZone(zone).toLocalDate()
     // Un Toast exige le thread principal, alors qu'une écriture en base peut reprendre sur un autre.
     fun toast(message: String) =
         ContextCompat.getMainExecutor(ctx).execute { Toast.makeText(ctx, message, Toast.LENGTH_LONG).show() }

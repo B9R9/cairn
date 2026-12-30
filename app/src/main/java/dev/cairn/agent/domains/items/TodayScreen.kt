@@ -51,8 +51,8 @@ internal fun TodayScreen(
     actions: FeedActions,
     footer: @Composable () -> Unit,
 ) {
-    val all = todaySections(feed, today, zone)
-    val next = nextOf(all, LocalNow.current.toEpochMilli())
+    val all = todaySections(feed, today, zone, LocalNow.current.toEpochMilli())
+    val next = nextOf(all)
     val sections = all.without(next).map { it.calmed(today, zone) }
     var open by rememberSaveable { mutableStateOf(emptyList<String>()) }
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = ListPadding) {

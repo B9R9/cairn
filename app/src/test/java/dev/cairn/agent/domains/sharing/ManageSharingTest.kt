@@ -55,7 +55,7 @@ class ManageSharingTest {
         return sharing.people.first().single { it.name == "Léa" }
     }
 
-    private suspend fun titles() = todaySections(feed(), day, zone).associate { s -> s.title to s.entries.map { it.title } }
+    private suspend fun titles() = todaySections(feed(), day, zone, day.atStartOfDay(zone).toInstant().toEpochMilli()).associate { s -> s.title to s.entries.map { it.title } }
 
     @Test fun `un nom vide ou deja pris est refuse`() = runTest {
         lea()
