@@ -12,14 +12,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,48 +34,19 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 
-/** Vue calendrier de l'onglet Tout ; [shown] faux : vue liste. */
+/** Mois et jour affichés dans l'app Agenda. */
 internal data class CalendarView(
-    val shown: Boolean,
     val month: YearMonth,
     val day: LocalDate,
     val allowed: Boolean,
-    val show: (Boolean) -> Unit,
     val onMonth: (YearMonth) -> Unit,
     val onDay: (LocalDate) -> Unit,
     val onAllow: () -> Unit,
 )
 
-/** Toutes les notes et actions, en liste ou en calendrier. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** L'app Notes : toutes les notes et actions. */
 @Composable
-internal fun AllScreen(
-    feed: List<FeedEntry>,
-    today: LocalDate,
-    zone: ZoneId,
-    state: LazyListState,
-    calendar: CalendarView,
-    vaultProblem: String?,
-    searchVault: suspend (String) -> List<VaultFtsEntity>,
-    openVaultNote: (VaultFtsEntity) -> Unit,
-    actions: FeedActions,
-) {
-    Column(Modifier.fillMaxSize()) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp)) {
-            listOf("Liste", "Calendrier").forEachIndexed { index, label ->
-                val showsCalendar = index == 1
-                SegmentedButton(
-                    calendar.shown == showsCalendar, { calendar.show(showsCalendar) }, SegmentedButtonDefaults.itemShape(index, 2),
-                ) { Text(label) }
-            }
-        }
-        if (calendar.shown) CalendarContent(feed, today, zone, calendar, actions)
-        else ListContent(feed, today, zone, state, vaultProblem, searchVault, openVaultNote, actions)
-    }
-}
-
-@Composable
-private fun ListContent(
+internal fun NotesScreen(
     feed: List<FeedEntry>,
     today: LocalDate,
     zone: ZoneId,
@@ -158,8 +125,9 @@ private fun ListContent(
     }
 }
 
+/** L'app Agenda : le mois, puis tout ce qui tombe le jour choisi. */
 @Composable
-private fun CalendarContent(
+internal fun AgendaScreen(
     feed: List<FeedEntry>, today: LocalDate, zone: ZoneId, calendar: CalendarView, actions: FeedActions,
 ) {
     val counts = remember(feed, calendar.month) {

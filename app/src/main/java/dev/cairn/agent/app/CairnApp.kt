@@ -13,11 +13,17 @@ import dev.cairn.agent.domains.brainstorm.ExtractIdeas
 import dev.cairn.agent.domains.capture.CaptureQuickNote
 import dev.cairn.agent.domains.capture.CaptureRoute
 import dev.cairn.agent.domains.capture.IndexVaultNotes
+import dev.cairn.agent.domains.chat.ChatSession
+import dev.cairn.agent.domains.chat.ChatStore
+import dev.cairn.agent.domains.chat.Understand
 import dev.cairn.agent.domains.departure.DepartureRoute
 import dev.cairn.agent.domains.departure.ManageDepartures
 import dev.cairn.agent.domains.departure.ParseDeparture
 import dev.cairn.agent.domains.items.ItemRepository
 import dev.cairn.agent.domains.items.SaveEntry
+import dev.cairn.agent.domains.kitchen.KitchenStore
+import dev.cairn.agent.domains.kitchen.ManageKitchen
+import dev.cairn.agent.domains.kitchen.ReadReceipt
 import dev.cairn.agent.domains.sharing.ManageSharing
 import dev.cairn.agent.shared.vault.SafVaultGateway
 import dev.cairn.agent.shared.db.CairnDatabase
@@ -38,6 +44,11 @@ class CairnApp : Application() {
     val sharing by lazy { ManageSharing(database.sharingDao(), items) }
     val brainstorm by lazy { BrainstormSession(ExtractIdeas(), BrainstormStore(File(noBackupFilesDir, "brainstorm.json"))) }
 
+    internal val chat by lazy { ChatSession(Understand(), ChatStore(File(noBackupFilesDir, "chat.json"))) }
+
+    val receipts by lazy { ReadReceipt(this) }
+    val kitchen by lazy { ManageKitchen(KitchenStore(File(filesDir, "kitchen.json"))) }
+
     val calendarEvents by lazy { CalendarEvents(this) }
     val calendarWriter by lazy { AndroidCalendarWriter(this) }
     val confirmCalendarEvent by lazy {
@@ -48,7 +59,7 @@ class CairnApp : Application() {
     val departures by lazy { ManageDepartures(this, database) }
     val parseDeparture by lazy { ParseDeparture(parseFrenchEvent) }
 
-    internal val saveEntry by lazy { SaveEntry(items, database.pendingActionDao(), departures, sharing) }
+    internal val saveEntry by lazy { SaveEntry(items, database.pendingActionDao(), departures, sharing, kitchen) }
 
     /** Chaque domaine ajoute ici sa route, par ordre de priorité. Niveaux 1 et 2 désactivés. */
     val orchestrator by lazy {

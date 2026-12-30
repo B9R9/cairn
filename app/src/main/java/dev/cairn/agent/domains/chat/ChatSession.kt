@@ -1,0 +1,98 @@
+package dev.cairn.agent.domains.chat
+
+import dev.cairn.agent.domains.items.EntryForm
+import dev.cairn.agent.domains.items.ItemSource
+import dev.cairn.agent.domains.kitchen.KitchenState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+internal enum class ProposalStatus { PENDING, ADDED, DROPPED }
+
+/** Une action déduite, à valider. Elle n'existe que dans la conversation tant qu'elle n'est pas ajoutée. */
+internal data class Proposal(val form: EntryForm, val status: ProposalStatus = ProposalStatus.PENDING)
+
+internal data class ChatMessage(
+    val id: Long,
+    val mine: Boolean,
+    val text: String,
+    val proposals: List<Proposal> = emptyList(),
+)
+
+/** La conversation avec Cairn. Ne s'utilise que depuis le thread principal. */
+internal class ChatSession(private val understand: Understand, private val store: ChatStore) {
+    private val _messages = MutableStateFlow(store.load())
+    val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
+
+    private fun change(next: List<ChatMessage>) {
+        _messages.value = next.takeLast(MAX_MESSAGES)
+        store.save(_messages.value)
+    }
+
+    private fun say(mine: Boolean, text: String, proposals: List<Proposal> = emptyList()) =
+        change(_messages.value + ChatMessage((_messages.value.lastOrNull()?.id ?: 0) + 1, mine, text, proposals))
+
+    /** [answer] lit les données au moment de la question. */
+    suspend fun send(text: String, source: ItemSource, kitchen: KitchenState, answer: suspend (Question) -> String) {
+        if (text.isBlank()) return
+        // Seule la dernière réponse de Cairn peut attendre une précision.
+        val last = _messages.value.lastOrNull()?.takeIf { !it.mine }
+        val index = last?.proposals?.indexOfFirst { it.status == ProposalStatus.PENDING && it.form.incomplete } ?: -1
+        val awaiting = if (index < 0) null else last!!.proposals[index].form
+
+        say(true, text.trim())
+        val found = understand.understand(text, source, kitchen, awaiting)
+        if (last != null && (found.completes || found.cancels)) set(last.id, index, ProposalStatus.DROPPED)
+        if (found.cancels) return say(false, "D'accord, je laisse tomber.")
+
+        val answers = found.questions.map { answer(it) }
+        val intro = when {
+            found.forms.isEmpty() && answers.isEmpty() -> "Dis-moi ce que tu as à faire, à noter ou à acheter."
+            found.forms.isEmpty() -> null
+            else -> proposalText(found.forms, text)
+        }
+        say(false, (answers + listOfNotNull(intro)).joinToString("\n\n"), found.forms.map(::Proposal))
+    }
+
+    fun form(message: Long, index: Int): EntryForm? = proposal(message, index)?.form
+
+    /** Réserve la proposition, ou null si elle est déjà traitée : un double tap ne doit pas l'ajouter deux fois. */
+    fun take(message: Long, index: Int): EntryForm? {
+        val proposal = proposal(message, index)?.takeIf { it.status == ProposalStatus.PENDING } ?: return null
+        set(message, index, ProposalStatus.ADDED)
+        return proposal.form
+    }
+
+    fun set(message: Long, index: Int, status: ProposalStatus, form: EntryForm? = null) = change(
+        _messages.value.map { m ->
+            if (m.id != message) m else m.copy(proposals = m.proposals.mapIndexed { i, p ->
+                if (i == index) p.copy(form = form ?: p.form, status = status) else p
+            })
+        }
+    )
+
+    /** Efface la conversation. Ce qui a été ajouté reste dans les apps. */
+    fun clear() = change(emptyList())
+
+    private fun proposal(message: Long, index: Int) = _messages.value.find { it.id == message }?.proposals?.getOrNull(index)
+
+    private companion object {
+        const val MAX_MESSAGES = 200
+    }
+}
+
+private val REMIND = Regex("rappelle[rz]?[- ]moi|me rappeler", RegexOption.IGNORE_CASE)
+
+private fun proposalText(forms: List<EntryForm>, request: String): String {
+    val open = forms.firstOrNull { it.incomplete }
+    val intro = if (forms.size == 1) "Voilà ce que j'ai compris." else "J'ai compris ${forms.size} choses."
+    val more = when {
+        open != null && open.date == null -> "Quel jour et à quelle heure ?"
+        open != null -> "À quelle heure ?"
+        // Le dire maintenant, plutôt que de laisser attendre une alarme qui ne viendra pas.
+        REMIND.containsMatchIn(request) && forms.any { it.time != null } ->
+            "Je ne sonne pas encore pour une action : tu la retrouveras dans Aujourd'hui."
+        else -> null
+    }
+    return listOfNotNull(intro, more).joinToString(" ")
+}

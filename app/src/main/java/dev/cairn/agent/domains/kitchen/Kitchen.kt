@@ -1,0 +1,121 @@
+package dev.cairn.agent.domains.kitchen
+
+import java.text.Normalizer
+import java.time.LocalDate
+import kotlin.math.ceil
+import kotlin.math.round
+
+/** Rayons, dans l'ordre de la liste de courses. */
+enum class Aisle(val label: String) {
+    PRODUCE("Fruits et légumes"),
+    MEAT("Viandes et poisson"),
+    FRESH("Frais"),
+    GROCERY("Épicerie et pain"),
+    FROZEN("Surgelés"),
+    OTHER("Autres"),
+}
+
+/** Les poids sont toujours en grammes et les volumes en millilitres, pour pouvoir s'additionner. */
+enum class MeasureUnit(val label: String) {
+    PIECE("pièce"), GRAM("g"), MILLILITER("ml"), PACK("paquet"), JAR("pot"), BOTTLE("bouteille"), CAN("boîte"), SLICE("tranche");
+
+    val isMeasured get() = this == GRAM || this == MILLILITER
+}
+
+/** [quantity] nulle : on ne compte pas (sel, épices) ou on ne sait pas. */
+data class Ingredient(val name: String, val quantity: Double?, val unit: MeasureUnit, val aisle: Aisle) {
+    /** L'aliment, quelle que soit l'unité. */
+    val food get() = foodKey(name)
+
+    /** L'aliment dans son unité : seules les quantités de même clé s'additionnent. */
+    val key get() = "$food/${unit.name}"
+}
+
+enum class Moment(val label: String, val plural: String, val ideas: Int) {
+    DINNER("Dîner", "Dîners", 14),
+    LUNCH("Midi", "Midis", 10),
+    /** Un petit déjeuner compte pour la semaine. */
+    BREAKFAST("Petit déjeuner", "Petits déjeuners", 5),
+}
+
+data class Meal(
+    val id: Long,
+    val name: String,
+    val moment: Moment,
+    val people: Int,
+    /** Quantités de la recette, pour [basePeople] personnes : changer [people] plusieurs fois n'arrondit pas en chaîne. */
+    val base: List<Ingredient>,
+    val basePeople: Int,
+    val eatenAt: Long? = null,
+    /** Jour prévu, s'il a été dit. */
+    val day: LocalDate? = null,
+) {
+    val ingredients get() = scale(base, basePeople, people)
+}
+
+/** Un seul vote pour la famille. [stars] vaut 0 sans note. */
+data class Rating(val name: String, val stars: Int = 0, val refused: Boolean = false)
+
+/** Recette proposée, pas encore au menu. */
+data class Idea(val recipe: Recipe, val picked: Boolean = false)
+
+data class KitchenState(
+    /** Personnes à table par défaut, réglable ensuite repas par repas. */
+    val people: Int = 4,
+    val meals: List<Meal> = emptyList(),
+    /** Ce qui est à la maison. */
+    val stock: List<Ingredient> = emptyList(),
+    /** Articles ajoutés à la main, sans repas. */
+    val extras: List<Ingredient> = emptyList(),
+    /** Clés des articles cochés pendant les courses. */
+    val cart: Set<String> = emptySet(),
+    /** Par [foodKey] du nom du repas. */
+    val ratings: Map<String, Rating> = emptyMap(),
+    /** Aliments à ne jamais proposer. */
+    val avoided: List<String> = emptyList(),
+    val ideas: List<Idea> = emptyList(),
+) {
+    /** Les repas datés d'abord, dans l'ordre des jours. */
+    val planned get() = meals.filter { it.eatenAt == null }.sortedWith(compareBy(nullsLast()) { it.day })
+    fun known() = meals.flatMap { it.base } + extras + stock
+    val eaten get() = meals.filter { it.eatenAt != null }.sortedByDescending { it.eatenAt }
+    fun stars(meal: String) = ratings[foodKey(meal)]?.stars ?: 0
+}
+
+private val SMALL_WORDS = setOf("de", "du", "des", "d", "la", "le", "les", "l", "a", "au", "aux")
+
+internal fun unaccented(text: String) =
+    Normalizer.normalize(text.lowercase().replace("œ", "oe"), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+/** « Pommes de terre » et « pomme de terre » donnent la même clé. */
+internal fun foodKey(name: String): String =
+    unaccented(name).split(Regex("[^a-z0-9]+"))
+        .filter { it.isNotEmpty() && it !in SMALL_WORDS }
+        .joinToString("-") { if (it.length > 3) it.replace(Regex("[sx]$"), "") else it }
+        .ifEmpty { "?" }
+
+internal fun scale(base: List<Ingredient>, from: Int, to: Int): List<Ingredient> =
+    if (from == to) base else base.map { item ->
+        val exact = item.quantity?.let { it * to / from } ?: return@map item
+        item.copy(
+            quantity = if (item.unit.isMeasured) maxOf(5.0, round(exact / 5) * 5) else maxOf(1.0, ceil(exact - 0.01))
+        )
+    }
+
+internal fun Double.tidy() = round(this * 100) / 100
+
+private fun number(value: Double): String {
+    val tidy = value.tidy()
+    return (if (tidy % 1.0 == 0.0) tidy.toLong().toString() else tidy.toString()).replace('.', ',')
+}
+
+/** « 1,5 kg », « 20 cl », « 2 boîtes », ou rien si la quantité n'est pas connue. */
+internal fun quantityLabel(quantity: Double?, unit: MeasureUnit): String = when {
+    quantity == null -> ""
+    unit == MeasureUnit.GRAM -> if (quantity >= 1000) "${number(quantity / 1000)} kg" else "${number(quantity)} g"
+    unit == MeasureUnit.MILLILITER -> if (quantity >= 1000) "${number(quantity / 1000)} l" else "${number(quantity / 10)} cl"
+    unit == MeasureUnit.PIECE -> number(quantity)
+    else -> "${number(quantity)} ${unit.label}${if (quantity >= 2) "s" else ""}"
+}
+
+internal fun Ingredient.quantityLabel() = quantityLabel(quantity, unit)

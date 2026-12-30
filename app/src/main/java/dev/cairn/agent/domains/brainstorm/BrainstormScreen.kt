@@ -44,11 +44,12 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.domains.items.ItemRepository
+import dev.cairn.agent.domains.kitchen.ManageKitchen
 import kotlinx.coroutines.launch
 
 /** Séance de brainstorming : écoute, puis choix des items à créer. Quitter l'écran ne coupe pas l'écoute. */
 @Composable
-fun BrainstormScreen(session: BrainstormSession, items: ItemRepository, onClose: () -> Unit) {
+fun BrainstormScreen(session: BrainstormSession, items: ItemRepository, kitchen: ManageKitchen, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by session.state.collectAsState()
@@ -98,7 +99,7 @@ fun BrainstormScreen(session: BrainstormSession, items: ItemRepository, onClose:
         onEdit = session::edit,
         onPromote = session::promote,
         onKeepTranscript = session::setKeepTranscript,
-        onSave = { scope.launch { session.save(items) } },
+        onSave = { scope.launch { session.save(items, kitchen) } },
         onDiscard = session::discard,
         onClose = onClose,
     )

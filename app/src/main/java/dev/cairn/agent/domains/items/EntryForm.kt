@@ -6,6 +6,7 @@ import dev.cairn.agent.domains.agenda.Confidence
 import dev.cairn.agent.domains.departure.DepartureChecklists
 import dev.cairn.agent.domains.departure.DepartureContext
 import dev.cairn.agent.domains.departure.DeparturePlanEntity
+import dev.cairn.agent.domains.kitchen.KitchenTarget
 import dev.cairn.agent.domains.sharing.ME
 import dev.cairn.agent.domains.sharing.PersonEntity
 import dev.cairn.agent.domains.sharing.PersonRole
@@ -18,7 +19,21 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 internal enum class EntryKind(val label: String) {
-    NOTE("Note"), ACTION("Action"), EVENT("Rendez-vous"), DEPARTURE("Départ")
+    NOTE("Note"), ACTION("Action"), EVENT("Rendez-vous"), DEPARTURE("Départ"),
+    // Rangés dans Coursy.
+    SHOPPING(KitchenTarget.LIST.label), MEAL(KitchenTarget.MEAL.label), PANTRY(KitchenTarget.PANTRY.label);
+
+    val kitchen: KitchenTarget?
+        get() = when (this) {
+            SHOPPING -> KitchenTarget.LIST
+            MEAL -> KitchenTarget.MEAL
+            PANTRY -> KitchenTarget.PANTRY
+            else -> null
+        }
+
+    companion object {
+        fun of(target: KitchenTarget) = entries.first { it.kitchen == target }
+    }
 }
 
 /** Contenu du formulaire d'ajout et de modification, commun à tous les types. */
@@ -45,13 +60,16 @@ internal data class EntryForm(
         return known.mapNotNull { person -> all[person.id]?.let { person.id to it } }.toMap()
     }
 
+    /** Tout ce qui a été dit : une dictée sur plusieurs lignes déborde dans les détails. */
+    val text get() = listOf(title, details).filter { it.isNotBlank() }.joinToString("\n")
+
     fun millis(zone: ZoneId): Long? =
         date?.atTime(time ?: LocalTime.MIDNIGHT)?.atZone(zone)?.toInstant()?.toEpochMilli()
 
     /** Ce qui empêche d'enregistrer, ou null. */
     fun problem(now: Long, zone: ZoneId): String? = when {
         title.isBlank() -> "Écris une description courte."
-        kind == EntryKind.NOTE || kind == EntryKind.ACTION -> null
+        kind == EntryKind.NOTE || kind == EntryKind.ACTION || kind.kitchen != null -> null
         date == null || time == null -> "Choisis une date et une heure."
         kind == EntryKind.DEPARTURE && millis(zone)!! <= now -> "Cette heure de départ est déjà passée."
         else -> null
@@ -119,6 +137,13 @@ internal data class EntryForm(
         )
     }
 
+    /** Relu par [fromStrings]. */
+    fun toStrings() = listOf(
+        kind.name, title, details, importance.name, date?.toString().orEmpty(),
+        time?.toString().orEmpty(), "$durationMin", location, context.name, checklist, source.name,
+        "$shared", people.entries.joinToString(",") { (id, role) -> "$id:${role?.name.orEmpty()}" },
+    )
+
     companion object {
         /** Null pour un événement de l'agenda : il se modifie dans l'app d'agenda. */
         fun of(entry: FeedEntry, zone: ZoneId, known: List<PersonEntity>): EntryForm? {
@@ -147,25 +172,16 @@ internal data class EntryForm(
             }
         }
 
-        val Saver = listSaver<EntryForm, String>(
-            save = {
-                listOf(
-                    it.kind.name, it.title, it.details, it.importance.name, it.date?.toString().orEmpty(),
-                    it.time?.toString().orEmpty(), "${it.durationMin}", it.location, it.context.name, it.checklist, it.source.name,
-                    "${it.shared}", it.people.entries.joinToString(",") { (id, role) -> "$id:${role?.name.orEmpty()}" },
-                )
-            },
-            restore = {
-                EntryForm(
-                    EntryKind.valueOf(it[0]), it[1], it[2], Importance.valueOf(it[3]),
-                    it[4].ifEmpty { null }?.let(LocalDate::parse), it[5].ifEmpty { null }?.let(LocalTime::parse),
-                    it[6].toLong(), it[7], DepartureContext.valueOf(it[8]), it[9], ItemSource.valueOf(it[10]),
-                    it[11].toBoolean(),
-                    it[12].split(',').filter(String::isNotEmpty).associate { entry ->
-                        val (id, role) = entry.split(':')
-                        id.toLong() to role.ifEmpty { null }?.let(PersonRole::valueOf)
-                    },
-                )
+        val Saver = listSaver<EntryForm, String>(save = { it.toStrings() }, restore = ::fromStrings)
+
+        fun fromStrings(it: List<String>) = EntryForm(
+            EntryKind.valueOf(it[0]), it[1], it[2], Importance.valueOf(it[3]),
+            it[4].ifEmpty { null }?.let(LocalDate::parse), it[5].ifEmpty { null }?.let(LocalTime::parse),
+            it[6].toLong(), it[7], DepartureContext.valueOf(it[8]), it[9], ItemSource.valueOf(it[10]),
+            it[11].toBoolean(),
+            it[12].split(',').filter(String::isNotEmpty).associate { entry ->
+                val (id, role) = entry.split(':')
+                id.toLong() to role.ifEmpty { null }?.let(PersonRole::valueOf)
             },
         )
     }

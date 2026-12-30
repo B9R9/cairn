@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import dev.cairn.agent.domains.agenda.CalendarEvents
 import dev.cairn.agent.domains.departure.DepartureChecklists
 import dev.cairn.agent.domains.departure.DeparturePlanEntity
+import dev.cairn.agent.domains.kitchen.KitchenTarget
+import dev.cairn.agent.domains.kitchen.kitchenTarget
 import dev.cairn.agent.domains.sharing.RespondButtons
 import dev.cairn.agent.domains.sharing.Response
 import java.time.LocalDate
@@ -54,6 +56,8 @@ internal class DetailActions(
     /** Ajoute une action rattachée à cette note. */
     val addAction: () -> Unit,
     val openInObsidian: (docUri: String) -> Unit,
+    /** Range le texte de cette note dans Coursy. */
+    val sendToKitchen: (KitchenTarget) -> Unit,
     val respond: (Response) -> Unit,
     val check: (plan: DeparturePlanEntity, label: String, checked: Boolean) -> Unit,
 )
@@ -116,6 +120,9 @@ internal fun DetailScreen(
                                 Text("Modifier dans l'agenda")
                             }
                             is FeedEntry.Departure -> Unit
+                        }
+                        item?.takeIf { !it.done }?.let { remember(it) { kitchenTarget(it.title + "\n" + it.details) } }?.let { target ->
+                            OutlinedButton({ actions.sendToKitchen(target) }) { Text("Ajouter à Coursy : ${target.label.lowercase()}") }
                         }
                         links(entry).forEach { link -> OutlinedButton({ context.open(link) }) { Text(link.label) } }
                         item?.docUri?.let { uri ->
