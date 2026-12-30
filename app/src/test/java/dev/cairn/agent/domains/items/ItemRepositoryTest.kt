@@ -9,6 +9,7 @@ import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.vault.FakeVault
 import dev.cairn.agent.shared.vault.VaultNotConfigured
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -105,6 +106,52 @@ class ItemRepositoryTest {
 
         assertTrue(vault.files.isEmpty())
         assertEquals(listOf(null, null), all().map { it.parentId })
+    }
+
+    /** 1 000 ms : le jeudi 1er janvier 1970. */
+    private val monday = LocalDateTime.of(1970, 1, 5, 9, 0)
+    private fun millis(at: LocalDateTime) = at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private suspend fun weekly() = items.create(
+        NewItem(ItemKind.ACTION, "Poubelles", dueAt = millis(monday), dueHasTime = true, repeat = "FREQ=WEEKLY;BYDAY=MO"),
+    )
+
+    @Test fun `cocher une action repetee cree seulement la suivante`() = runTest {
+        val id = weekly()
+
+        assertEquals(millis(monday.plusWeeks(1)), items.setDone(id, true))
+        assertNull(items.setDone(id, true))
+
+        val open = all().single { !it.done }
+        assertEquals("Poubelles" to millis(monday.plusWeeks(1)), open.title to open.dueAt)
+        assertEquals(2, all().size)
+    }
+
+    @Test fun `decocher retire la suivante, qui revient en cochant a nouveau`() = runTest {
+        val id = weekly()
+        items.setDone(id, true)
+
+        items.setDone(id, false)
+        assertEquals(id, all().single().id)
+
+        items.setDone(id, true)
+        assertEquals(2, all().size)
+    }
+
+    @Test fun `decocher une ancienne fois ne double pas la repetition`() = runTest {
+        val id = weekly()
+        items.setDone(id, true)
+        items.setDone(all().single { !it.done }.id, true)
+
+        items.setDone(id, false)
+        assertNull(items.setDone(id, true))
+
+        assertEquals(1, all().count { !it.done })
+    }
+
+    @Test fun `une action simple cochee n'a pas de suite`() = runTest {
+        val id = items.create(NewItem(ItemKind.ACTION, "Appeler Paul"))
+        assertNull(items.setDone(id, true))
+        assertTrue(all().single().done)
     }
 
     @Test fun `une suppression refusee par le vault garde l'item`() = runTest {

@@ -15,6 +15,8 @@ data class CalendarEventDraft(
     val durationMin: Long,
     val location: String? = null,
     val confidence: Confidence = Confidence.FULL,
+    /** Règle RRULE d'un rendez-vous répété. */
+    val repeat: String? = null,
 )
 
 enum class Confidence { FULL, PARTIAL }

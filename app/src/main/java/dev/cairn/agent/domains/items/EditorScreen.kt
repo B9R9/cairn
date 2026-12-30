@@ -202,6 +202,22 @@ internal fun EditorScreen(
 
             if (target != KitchenTarget.LIST && target != KitchenTarget.PANTRY) DateRow(form, today, zone) { form = it }
 
+            if (form.repeats) {
+                val choices = listOf(
+                    null to "Jamais", Repeat(RepeatUnit.DAY) to "Tous les jours", Repeat(RepeatUnit.WEEK) to "Toutes les semaines",
+                    Repeat(RepeatUnit.MONTH) to "Tous les mois", Repeat(RepeatUnit.YEAR) to "Tous les ans",
+                )
+                val base = form.date ?: today
+                Field("Répétition") {
+                    val current = form.repeat?.on(base)
+                    choices.forEach { (repeat, label) ->
+                        FilterChip(current == repeat?.on(base), { form = form.withRepeat(repeat, today) }, { Text(label) })
+                    }
+                    // Un rythme dicté, plus précis que les choix proposés.
+                    if (choices.none { (repeat, _) -> repeat?.on(base) == current }) FilterChip(true, {}, { Text(current!!.label()) })
+                }
+            }
+
             if (form.kind == EntryKind.EVENT) {
                 Field("Durée") {
                     (listOf(30L, 60L, 90L, 120L) + form.durationMin).distinct().sorted().forEach { minutes ->
@@ -314,7 +330,7 @@ private fun DateRow(form: EntryForm, today: LocalDate, zone: ZoneId, onChange: (
             OutlinedButton({ pickTime = true }) { Text(form.time?.toString() ?: "Choisir l'heure") }
         }
         if (optional && form.date != null) {
-            TextButton({ onChange(form.copy(date = null, time = null)) }) { Text("Retirer") }
+            TextButton({ onChange(form.withDate(null).copy(time = null)) }) { Text("Retirer") }
         }
     }
 
@@ -327,7 +343,7 @@ private fun DateRow(form: EntryForm, today: LocalDate, zone: ZoneId, onChange: (
                 TextButton({
                     pickDate = false
                     state.selectedDateMillis?.let {
-                        onChange(form.copy(date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()))
+                        onChange(form.withDate(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()))
                     }
                 }) { Text("OK") }
             },

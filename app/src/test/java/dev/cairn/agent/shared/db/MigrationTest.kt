@@ -34,6 +34,14 @@ class MigrationTest {
         assertEquals(0, db.sharingDao().people().size)
     }
 
+    @Test fun `les actions de la version 5 ne se repetent pas`() = open(
+        version = 5,
+        "INSERT INTO items (kind, title, details, importance, due_has_time, done, source, created_at, updated_at) " +
+            "VALUES ('ACTION', 'Appeler Paul', '', 'NORMAL', 0, 0, 'MANUAL', 1, 1)",
+    ) { db ->
+        assertEquals(null, db.itemDao().observeAll().first().single().repeat)
+    }
+
     private fun open(version: Int, vararg inserts: String, check: suspend (CairnDatabase) -> Unit) = runTest {
         val file = context.getDatabasePath("migration.db").apply { parentFile?.mkdirs() }
         SQLiteDatabase.openOrCreateDatabase(file, null).use { old ->

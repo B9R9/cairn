@@ -27,6 +27,8 @@ class PhrasesTest {
 
     @Test fun `les phrases de la troisieme serie sont comprises`() = check("phrases-3.txt")
 
+    @Test fun `les repetitions sont comprises`() = check("phrases-repetitions.txt")
+
     private fun check(file: String) {
         val lines = javaClass.getResource("/chat/$file")!!.readText().lines().filter { " => " in it && !it.startsWith("#") }
         val wrong = lines.mapNotNull { line ->
@@ -60,7 +62,7 @@ class PhrasesTest {
     }
 
     private fun time(form: EntryForm) =
-        listOfNotNull(form.date?.format(day), form.time?.toString()).joinToString(" ").takeUnless { form.kind == EntryKind.SHOPPING }.orEmpty()
+        listOfNotNull(form.date?.format(day), form.time?.toString(), form.repeat?.label()?.lowercase()).joinToString(" ").takeUnless { form.kind == EntryKind.SHOPPING }.orEmpty()
 
     private fun show(question: Question) = when (question) {
         is Question.Agenda -> "?AGENDA " + listOf(question.from, question.to).distinct().joinToString(" ") { d: LocalDate -> d.format(day) }

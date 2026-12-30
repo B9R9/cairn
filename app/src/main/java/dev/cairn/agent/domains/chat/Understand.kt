@@ -217,6 +217,8 @@ internal class Understand(
 
         val refuses = Vocabulary.REFUSAL.containsMatchIn(clause)
         val target = kitchenTarget(clause, out.kitchen)?.let { it to clause } ?: kitchenTarget(core, out.kitchen)?.let { it to core }
+        // Coursy ne répète rien : « acheter du pain tous les samedis » reste une action.
+        if (target != null && timing.repeat != null && !refuses && !Vocabulary.PAST.containsMatchIn(clause)) { out.forms += action(clause, out.source); return }
         if (target != null && !(refuses && BUYS.containsMatchIn(clause)) && (asked || runsOut(clause) || !Vocabulary.PAST.containsMatchIn(clause))) {
             out.forms += kitchenForm(target.first, target.second, timing.date, out.source)
             return
@@ -227,6 +229,8 @@ internal class Understand(
             Vocabulary.PAST.containsMatchIn(clause) || Vocabulary.FACT.containsMatchIn(clause) -> out.notes += clause.capitalized()
             meets -> out.forms += event(clause, out.source)
             Vocabulary.STARTS_WITH_VERB.containsMatchIn(core) -> out.forms += action(clause, out.source)
+            // « tous les 6 mois contrôle dentaire », mais pas « je bois un café tous les matins »
+            timing.repeat != null && timing.time == null && !SUBJECT.containsMatchIn(core) -> out.forms += action(clause, out.source)
             // « les poubelles jaunes c'est jeudi »
             timing.daySaid && timing.time == null && IT_IS.containsMatchIn(timing.rest) -> out.forms += action(clause, out.source).let { it.copy(title = it.title.replace(IT_IS, "")) }
             // Une heure précise, ou une rencontre un jour donné.
@@ -255,7 +259,7 @@ internal class Understand(
         val title = afterCue(Vocabulary.FILLER.replace(timing.rest, "")).replace(URGENCY, "").trim(' ', ',', ':')
         return EntryForm(
             EntryKind.ACTION, title.ifEmpty { text }.capitalized(), timing.part.takeIf { timing.time == null }.orEmpty().capitalized(),
-            if (Vocabulary.IMPORTANT.containsMatchIn(text)) Importance.HIGH else Importance.NORMAL, timing.date, timing.time, source = source,
+            if (Vocabulary.IMPORTANT.containsMatchIn(text)) Importance.HIGH else Importance.NORMAL, timing.date, timing.time, source = source, repeat = timing.repeat,
         )
     }
 
@@ -267,7 +271,7 @@ internal class Understand(
             timing.part.takeIf { timing.time == null }.orEmpty().capitalized(),
             date = timing.date, time = timing.time,
             // Le lieu reste dans le titre : « Dîner chez Paul » se lit d'un coup d'œil.
-            location = runCatching { parser.parse("demain $core") }.getOrNull()?.location.orEmpty(), source = source,
+            location = runCatching { parser.parse("demain $core") }.getOrNull()?.location.orEmpty(), source = source, repeat = timing.repeat,
         )
         return timing.durationMin?.let { base.copy(durationMin = it) } ?: base
     }
@@ -275,6 +279,7 @@ internal class Understand(
     private fun departure(text: String, timing: Timing, source: ItemSource) =
         EntryForm(EntryKind.DEPARTURE, text.capitalized(), date = timing.date, time = timing.time, source = source)
             .withContext(departures.detectContext(text))
+            .let { if (timing.repeat == null) it else it.copy(details = "Une seule fois : un départ ne se répète pas encore.") }
 
     private fun kitchenForm(target: KitchenTarget, text: String, date: LocalDate?, source: ItemSource) = EntryForm(
         kind = EntryKind.of(target), title = text.lines().first(), details = text.lines().drop(1).joinToString("\n").trim(),
@@ -336,6 +341,7 @@ private val NEXT_VERB = Regex("$NEXT(?=(?:d'|de |à )?(?:${Vocabulary.INFINITIVE
 /** Après autre chose qu'une demande, seul un ordre net ouvre une nouvelle demande. */
 private val NEXT_REQUEST = Regex("$NEXT(?=(?:appelle|envoie|achète|réserve|ajoute|note|crée|mets|programme|planifie|rappeler|appeler|acheter|envoyer|réserver|payer)(?!\\p{L}))", I)
 private val NEXT_APPOINTMENT = Regex("$NEXT(?=(?:un |une |le |la )?(?:rdv|rendez-vous|réunion)(?!\\p{L}))", I)
+private val SUBJECT = Regex("^(?:je|tu|il|elle|on|nous|vous|ils|elles|ça|ce|cela|y|le|la|les|mon|ma|mes|son|sa|ses|notre|nos|leurs?)(?!\\p{L})|^(?:j|c|l)'", I)
 private val IT_IS = Regex("(?<=\\p{L}{3}),? c'est(?: pour)?$", I)
 private val LINKED = Regex("^(?:d'|de |à )(?=${Vocabulary.INFINITIVE})", I)
 private val NEXT_ANY = Regex(NEXT, I)

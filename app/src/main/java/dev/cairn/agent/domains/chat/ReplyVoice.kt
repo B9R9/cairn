@@ -39,7 +39,7 @@ private fun spoken(form: EntryForm, kitchen: KitchenState, today: LocalDate): St
         today.plusDays(1) -> "demain"
         else -> longDayLabel(form.date).lowercase()
     }
-    return "Dans ${form.kind.app.label} : " + listOfNotNull(what, day, form.time?.let { "à $it" }).joinToString(", ") + "."
+    return "Dans ${form.kind.app.label} : " + listOfNotNull(what, form.repeat?.label()?.lowercase(), day, form.time?.let { "à $it" }).joinToString(", ") + "."
 }
 
 /** Lit une réponse avec la voix d'Android, en baissant la musique. Sans voix disponible, la réponse reste écrite. */

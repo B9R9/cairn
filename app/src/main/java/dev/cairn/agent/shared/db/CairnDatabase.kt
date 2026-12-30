@@ -25,7 +25,7 @@ import dev.cairn.agent.domains.sharing.SharingDao
         PersonEntity::class,
         ItemPersonEntity::class,
     ],
-    version = 5
+    version = 6
 )
 abstract class CairnDatabase : RoomDatabase() {
     abstract fun pendingActionDao(): PendingActionDao
@@ -123,7 +123,15 @@ abstract class CairnDatabase : RoomDatabase() {
             }
         }
 
-        internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+        /** Les actions existantes ne se répètent pas. */
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `items` ADD COLUMN `repeat_rule` TEXT")
+                db.execSQL("ALTER TABLE `items` ADD COLUMN `next_id` INTEGER")
+            }
+        }
+
+        internal val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         @Volatile private var instance: CairnDatabase? = null
 

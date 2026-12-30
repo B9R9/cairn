@@ -1,5 +1,6 @@
 package dev.cairn.agent.domains.chat
 
+import dev.cairn.agent.domains.items.Repeat
 import java.time.DateTimeException
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -18,6 +19,8 @@ internal data class Timing(
     val durationMin: Long? = null,
     /** Faux si le jour est seulement déduit de l'heure. */
     val daySaid: Boolean = date != null,
+    /** [date] en est alors la première fois. */
+    val repeat: Repeat? = null,
 ) {
     val isEmpty get() = date == null && time == null
 }
@@ -30,12 +33,12 @@ private val NUMBERS = mapOf(
     "trente" to 30, "vingt" to 20, "seize" to 16, "quinze" to 15, "quatorze" to 14, "treize" to 13, "douze" to 12, "onze" to 11,
     "dix" to 10, "neuf" to 9, "huit" to 8, "sept" to 7, "six" to 6, "cinq" to 5, "quatre" to 4, "trois" to 3, "deux" to 2, "une?" to 1,
 )
-private val NUMBER = NUMBERS.keys.joinToString("|")
-private fun number(text: String): Int? =
+internal val NUMBER = NUMBERS.keys.joinToString("|")
+internal fun number(text: String): Int? =
     text.toIntOrNull() ?: NUMBERS.entries.firstOrNull { Regex(it.key, I).matches(text) }?.value
 
-private const val END = "(?![\\p{L}\\d])"
-private const val START = "(?<![\\p{L}\\d'-])"
+internal const val END = "(?![\\p{L}\\d])"
+internal const val START = "(?<![\\p{L}\\d'-])"
 
 private val DELAY = Regex("$START(?:dans|d'ici) (\\d{1,3}|$NUMBER) ?(minutes?|mins?|heures?|h|jours?|semaines?|mois)( et demie?)?$END", I)
 private val HALF_HOUR = Regex("$START(?:dans|d'ici) (?:une )?demi[- ]heure$END", I)
@@ -79,8 +82,9 @@ private val END_OF_MONTH = Regex("$START(?:avant |pour |d'ici )?(?:à )?(?:la )?
 private val IN_MONTH = Regex("$START(?:avant |pour |d'ici )?(?:à )?(?:la )?(en|fin|début|mi)[- ](?:de )?($MONTHS)$END", I)
 private val BEFORE_MONTH = Regex("$START(?:avant|d'ici|courant) ($MONTHS)$END", I)
 private val WHOLE_MONTH = Regex("(?<!\\d )$START(?:de |en |du mois de )?($MONTHS)$END", I)
-private val EVERY_DAY = Regex("${START}(?:tous les|chaque) ($DAYS)s?$END", I)
-private val WEEKDAY = Regex("$START$LEAD(?<!chaque )($DAYS)( prochain| qui vient| en huit)?$PART_AFTER$END", I)
+/** Fin d'une répétition : « jusqu'au 30 juin », « jusqu'à fin juin ». */
+private val UNTIL = Regex("${START}jusqu'(?:au|à|en) (?:la )?(?:fin (?:de )?)?(?:(\\d{1,2}|1er) )?($MONTHS)(?: (\\d{4}))?$END", I)
+private val WEEKDAY = Regex("$START$LEAD($DAYS)( prochain| qui vient| en huit)?$PART_AFTER$END", I)
 /** « le 15 », suivi de rien qui en ferait un numéro. */
 private val DAY_NUMBER = Regex("$START(?:avant |pour |d'ici |dès |jusqu'au )?le (\\d{1,2}|1er)$END(?=\\s*(?:$|,|à |vers |au |et |il |je |on |pour ))", I)
 private val EARLY = Regex(",? (?:à la première heure|en fin de journée|en début de journée|dans la journée)$END", I)
@@ -122,6 +126,21 @@ internal fun readTiming(input: String, now: LocalDateTime): Timing {
     }
 
     text = LENGTH.replace(text) { kept += it.value; MASK + (kept.size - 1) + MASK }
+
+    // Avant le reste : « tous les lundis » n'est pas lundi prochain.
+    val every = readRepeat(text)
+    var repeat = every?.repeat
+    if (every != null) {
+        text = text.replaceRange(every.range, " ")
+        part(every.part)
+        UNTIL.find(text)?.let { match ->
+            val (day, name, year) = match.destructured
+            val month = month(name)
+            val end = YearMonth.of(year.toIntOrNull() ?: if (month < today.monthValue) today.year + 1 else today.year, month)
+            repeat = repeat?.copy(until = if (day.isEmpty()) end.atEndOfMonth() else end.atDay((day.toIntOrNull() ?: 1).coerceIn(1, end.lengthOfMonth())))
+            cut(match)
+        }
+    }
 
     val delay = DELAY.find(text)
     val halfHour = HALF_HOUR.find(text)
@@ -225,23 +244,22 @@ internal fun readTiming(input: String, now: LocalDateTime): Timing {
         }
     }
 
-    val daySaid = date != null
+    val daySaid = date != null || repeat != null
     if (time == null && part == "midi") time = LocalTime.NOON
     val said = time
     if (said != null && after == null) {
         if ((part == "soir" && said.hour in 5..11) || (part == "après-midi" && said.hour in 1..7)) time = said.plusHours(12)
-        // « tous les lundis à 9h » commence le prochain lundi ; les jours restent dans le titre.
-        val every = EVERY_DAY.find(text)?.let { DayOfWeek.of(DAYS.split('|').indexOf(it.groupValues[1].lowercase()) + 1) }
         // « à 8h » dit le soir vise le lendemain.
-        if (every != null && date == null) {
-            date = today.with(if (today.atTime(time) > now) TemporalAdjusters.nextOrSame(every) else TemporalAdjusters.next(every))
-        }
-        if (date == null) date = if (today.atTime(time) > now) today else today.plusDays(1)
+        if (date == null && repeat == null) date = if (today.atTime(time) > now) today else today.plusDays(1)
+    }
+    repeat = repeat?.let {
+        val from = date ?: if (time?.let { hour -> today.atTime(hour) <= now } == true) today.plusDays(1) else today
+        it.on(from).also { rule -> date = rule.first(from) }
     }
     text = text.replace(Regex("$MASK(\\d+)$MASK")) { kept[it.groupValues[1].toInt()] }
     return Timing(
         text.replace(Regex("\\s+"), " ").replace(" ,", ",").replace(LEADING, "").replace(DANGLING, "").trim(),
-        date, time, part, duration, daySaid,
+        date, time, part, duration, daySaid, repeat,
     )
 }
 

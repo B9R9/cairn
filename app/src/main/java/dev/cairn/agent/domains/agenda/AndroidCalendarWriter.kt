@@ -16,22 +16,30 @@ class AndroidCalendarWriter(private val context: Context) {
     fun insertEvent(draft: CalendarEventDraft): URI? {
         val calendarId = findWritableCalendarId() ?: return null
 
-        val startMillis = uriToMillis(draft.startIso)
-        val endMillis = startMillis + draft.durationMin * 60_000
-
-        val values = ContentValues().apply {
-            put(CalendarContract.Events.CALENDAR_ID, calendarId)
-            put(CalendarContract.Events.TITLE, draft.title)
-            put(CalendarContract.Events.DTSTART, startMillis)
-            put(CalendarContract.Events.DTEND, endMillis)
-            put(CalendarContract.Events.EVENT_TIMEZONE, java.time.ZoneId.systemDefault().id)
-            draft.location?.let { put(CalendarContract.Events.EVENT_LOCATION, it) }
-        }
+        val values = values(draft, calendarId)
 
         val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
         return uri?.let { ContentUris.parseId(it).let { id ->
             CalendarContract.Events.CONTENT_URI.buildUpon().appendPath(id.toString()).build().toString().let(::URI)
         } }
+    }
+
+    internal fun values(draft: CalendarEventDraft, calendarId: Long): ContentValues {
+        val startMillis = uriToMillis(draft.startIso)
+        val endMillis = startMillis + draft.durationMin * 60_000
+        return ContentValues().apply {
+            put(CalendarContract.Events.CALENDAR_ID, calendarId)
+            put(CalendarContract.Events.TITLE, draft.title)
+            put(CalendarContract.Events.DTSTART, startMillis)
+            // Android refuse une fin sur un événement répété : il veut sa durée.
+            if (draft.repeat == null) put(CalendarContract.Events.DTEND, endMillis)
+            else {
+                put(CalendarContract.Events.RRULE, draft.repeat)
+                put(CalendarContract.Events.DURATION, "P${draft.durationMin * 60}S")
+            }
+            put(CalendarContract.Events.EVENT_TIMEZONE, java.time.ZoneId.systemDefault().id)
+            draft.location?.let { put(CalendarContract.Events.EVENT_LOCATION, it) }
+        }
     }
 
     /** Sélectionne le calendrier principal modifiable (IS_PRIMARY=1 ou premier accessible en écriture). */

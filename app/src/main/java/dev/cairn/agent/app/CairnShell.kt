@@ -84,6 +84,7 @@ import dev.cairn.agent.domains.items.DetailActions
 import dev.cairn.agent.domains.items.DetailScreen
 import dev.cairn.agent.domains.items.EditorScreen
 import dev.cairn.agent.domains.items.EntryForm
+import dev.cairn.agent.domains.items.whenLabel
 import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.FeedActions
 import dev.cairn.agent.domains.items.FeedEntry
@@ -268,7 +269,11 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
 
     val listActions = FeedActions(
         open = { openKey = it.key },
-        setDone = { item, done -> scope.launch { app.items.setDone(item.id, done) } },
+        setDone = { item, done -> 
+            scope.launch {
+                app.items.setDone(item.id, done)?.let { toast("Prochaine fois : ${whenLabel(it, item.dueHasTime, today, zone)}") }
+            }
+        },
         validate = { validate(it.actionId, it.draft) },
     )
     val opened = openKey?.let { key -> feed.find { it.key == key } ?: agendaFeed.find { it.key == key } }

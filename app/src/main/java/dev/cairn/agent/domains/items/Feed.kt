@@ -118,12 +118,13 @@ internal fun draftFromJson(json: String): CalendarEventDraft {
         startIso = payload.getString("startIso"),
         durationMin = payload.getLong("durationMin"),
         location = payload.optString("location").takeIf { it.isNotBlank() },
+        repeat = payload.optString("repeat").takeIf { it.isNotBlank() },
     )
 }
 
 internal fun CalendarEventDraft.toJson(): String = JSONObject()
     .put("title", title).put("startIso", startIso).put("durationMin", durationMin)
-    .apply { location?.let { put("location", it) } }
+    .apply { location?.let { put("location", it) }; repeat?.let { put("repeat", it) } }
     .toString()
 
 /** [waiting] : ce qui est replié tant qu'on ne le demande pas. */

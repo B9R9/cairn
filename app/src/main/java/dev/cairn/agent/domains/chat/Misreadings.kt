@@ -61,7 +61,7 @@ internal fun understoodText(reply: ChatMessage): String =
     else reply.proposals.joinToString("\n") { "${it.form.kind.label} : ${line(it.form)}" }
 
 private fun line(form: EntryForm) =
-    listOfNotNull(form.text.replace('\n', ' '), form.date?.format(DAY), form.time?.toString()).joinToString(", ")
+    listOfNotNull(form.text.replace('\n', ' '), form.date?.format(DAY), form.time?.toString(), form.repeat?.label()).joinToString(", ")
 
 internal fun shareText(all: List<Misreading>) = "Phrases que Cairn a mal comprises :\n\n" +
     all.joinToString("\n\n") { "« ${it.phrase} »\nCompris :\n${it.understood}" }
