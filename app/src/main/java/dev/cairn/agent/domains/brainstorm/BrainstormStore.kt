@@ -3,6 +3,7 @@ package dev.cairn.agent.domains.brainstorm
 import android.util.AtomicFile
 import android.util.Log
 import dev.cairn.agent.domains.items.ItemKind
+import dev.cairn.agent.domains.kitchen.KitchenTarget
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,6 +56,7 @@ class BrainstormStore(file: File) {
                 .put("important", proposed.idea.important)
                 .put("dueAt", proposed.idea.dueAt)
                 .put("dueHasTime", proposed.idea.dueHasTime)
+                .put("kitchen", proposed.idea.kitchen?.name)
         }))
 
     private fun read(json: JSONObject) = BrainstormState(
@@ -75,6 +77,7 @@ class BrainstormStore(file: File) {
                         important = idea.getBoolean("important"),
                         dueAt = idea.longOrNull("dueAt"),
                         dueHasTime = idea.getBoolean("dueHasTime"),
+                        kitchen = if (idea.has("kitchen")) KitchenTarget.valueOf(idea.getString("kitchen")) else null,
                     ),
                 )
             }

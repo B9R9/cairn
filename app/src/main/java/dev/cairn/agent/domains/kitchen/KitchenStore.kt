@@ -4,6 +4,7 @@ import android.util.AtomicFile
 import android.util.Log
 import java.io.File
 import java.io.IOException
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -50,7 +51,7 @@ class KitchenStore(private val target: File) {
         .put("people", s.people)
         .put("meals", array(s.meals) { meal ->
             JSONObject().put("id", meal.id).put("name", meal.name).put("moment", meal.moment.name).put("people", meal.people)
-                .put("base", array(meal.base, ::write)).put("basePeople", meal.basePeople).put("eatenAt", meal.eatenAt)
+                .put("base", array(meal.base, ::write)).put("basePeople", meal.basePeople).put("eatenAt", meal.eatenAt).put("day", meal.day?.toString())
         })
         .put("stock", array(s.stock, ::write))
         .put("extras", array(s.extras, ::write))
@@ -72,6 +73,7 @@ class KitchenStore(private val target: File) {
                 meal.getLong("id"), meal.getString("name"), Moment.valueOf(meal.getString("moment")), meal.getInt("people"),
                 meal.getJSONArray("base").objects(::ingredient), meal.getInt("basePeople"),
                 if (meal.has("eatenAt")) meal.getLong("eatenAt") else null,
+                if (meal.has("day")) LocalDate.parse(meal.getString("day")) else null,
             )
         },
         stock = json.getJSONArray("stock").objects(::ingredient),

@@ -81,6 +81,7 @@ import dev.cairn.agent.domains.sharing.PersonRole
 import dev.cairn.agent.domains.sharing.sharedItems
 import dev.cairn.agent.shared.db.PendingActionStatus
 import dev.cairn.agent.shared.db.VaultFtsEntity
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -210,7 +211,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     val opened = openKey?.let { key -> feed.find { it.key == key } }
 
     if (brainstorming) {
-        BrainstormScreen(app.brainstorm, app.items, onClose = { brainstorming = false })
+        BrainstormScreen(app.brainstorm, app.items, app.kitchen, onClose = { brainstorming = false })
         return
     }
 
@@ -233,13 +234,14 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
         }
         EditorScreen(
             initial, isNew, app.parseFrenchEvent, today, zone, startWithVoice = edited == NEW_VOICE,
-            known, feed, (target as? FeedEntry.Own)?.item?.id,
+            known, feed, (target as? FeedEntry.Own)?.item?.id, app.kitchen.state.collectAsState().value,
             onSave = { form, roles ->
                 when (val result = app.saveEntry.save(form, target, parentId, zone, roles)) {
                     is SaveEntry.Result.Failed -> result.message
                     else -> {
                         editing = null
                         if (result is SaveEntry.Result.ToConfirm) validate(result.actionId, form.draft(zone))
+                        if (form.kind.kitchen != null) toast("Ajouté à Coursy.")
                         if (form.kind == EntryKind.DEPARTURE && !app.departures.remindersAreExact) {
                             toast("Rappels approximatifs : autorise les alarmes exactes dans Diagnostic système.")
                         }
@@ -267,6 +269,12 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                     },
                     addAction = { (opened as? FeedEntry.Own)?.let { editing = NEW_CHILD + it.item.id } },
                     openInObsidian = { uri -> openInObsidian(Uri.decode(uri).substringAfterLast('/')) },
+                    sendToKitchen = { to ->
+                        (opened as? FeedEntry.Own)?.item?.let { item ->
+                            val day = item.dueAt?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+                            toast(app.kitchen.addNote(to, item.title + "\n" + item.details, day) ?: "Ajouté à Coursy.")
+                        }
+                    },
                     respond = { response ->
                         (opened as? FeedEntry.Own)?.let { scope.launch { app.sharing.respond(it.item.id, ME, response) } }
                     },

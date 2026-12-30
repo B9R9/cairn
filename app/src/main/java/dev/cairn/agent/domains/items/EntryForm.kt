@@ -6,6 +6,7 @@ import dev.cairn.agent.domains.agenda.Confidence
 import dev.cairn.agent.domains.departure.DepartureChecklists
 import dev.cairn.agent.domains.departure.DepartureContext
 import dev.cairn.agent.domains.departure.DeparturePlanEntity
+import dev.cairn.agent.domains.kitchen.KitchenTarget
 import dev.cairn.agent.domains.sharing.ME
 import dev.cairn.agent.domains.sharing.PersonEntity
 import dev.cairn.agent.domains.sharing.PersonRole
@@ -18,7 +19,21 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 internal enum class EntryKind(val label: String) {
-    NOTE("Note"), ACTION("Action"), EVENT("Rendez-vous"), DEPARTURE("Départ")
+    NOTE("Note"), ACTION("Action"), EVENT("Rendez-vous"), DEPARTURE("Départ"),
+    // Rangés dans Coursy.
+    SHOPPING(KitchenTarget.LIST.label), MEAL(KitchenTarget.MEAL.label), PANTRY(KitchenTarget.PANTRY.label);
+
+    val kitchen: KitchenTarget?
+        get() = when (this) {
+            SHOPPING -> KitchenTarget.LIST
+            MEAL -> KitchenTarget.MEAL
+            PANTRY -> KitchenTarget.PANTRY
+            else -> null
+        }
+
+    companion object {
+        fun of(target: KitchenTarget) = entries.first { it.kitchen == target }
+    }
 }
 
 /** Contenu du formulaire d'ajout et de modification, commun à tous les types. */
@@ -45,13 +60,16 @@ internal data class EntryForm(
         return known.mapNotNull { person -> all[person.id]?.let { person.id to it } }.toMap()
     }
 
+    /** Tout ce qui a été dit : une dictée sur plusieurs lignes déborde dans les détails. */
+    val text get() = listOf(title, details).filter { it.isNotBlank() }.joinToString("\n")
+
     fun millis(zone: ZoneId): Long? =
         date?.atTime(time ?: LocalTime.MIDNIGHT)?.atZone(zone)?.toInstant()?.toEpochMilli()
 
     /** Ce qui empêche d'enregistrer, ou null. */
     fun problem(now: Long, zone: ZoneId): String? = when {
         title.isBlank() -> "Écris une description courte."
-        kind == EntryKind.NOTE || kind == EntryKind.ACTION -> null
+        kind == EntryKind.NOTE || kind == EntryKind.ACTION || kind.kitchen != null -> null
         date == null || time == null -> "Choisis une date et une heure."
         kind == EntryKind.DEPARTURE && millis(zone)!! <= now -> "Cette heure de départ est déjà passée."
         else -> null

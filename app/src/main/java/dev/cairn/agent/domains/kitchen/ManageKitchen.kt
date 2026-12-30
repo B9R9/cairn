@@ -1,5 +1,6 @@
 package dev.cairn.agent.domains.kitchen
 
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,14 +27,12 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
     fun dismiss() { _message.value = null }
     fun undo() { _message.value?.undo?.let { change(it) } }
 
-    private fun known(state: KitchenState) = state.meals.flatMap { it.base } + state.extras + state.stock
-
     // Repas
 
     /** Renvoie faux si le texte est à compléter. */
     fun addRecipe(text: String, moment: Moment): Boolean {
         val s = _state.value
-        val (name, written) = parseRecipe(text, known(s))
+        val (name, written) = parseRecipe(text, s.known())
         if (name.isBlank()) return false
         val recipe = if (written.isNotEmpty()) Recipe(name, moment, written, s.people) else recipes(s).find { foodKey(it.name) == foodKey(name) }
         if (recipe == null) {
@@ -44,9 +43,51 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
         return true
     }
 
-    private fun KitchenState.plan(recipes: List<Recipe>): KitchenState {
+    private fun KitchenState.plan(recipes: List<Recipe>, day: LocalDate? = null): KitchenState {
         val first = (meals.maxOfOrNull { it.id } ?: 0) + 1
-        return copy(meals = meals + recipes.mapIndexed { i, r -> Meal(first + i, r.name, r.moment, people, r.ingredients, r.people) })
+        return copy(meals = meals + recipes.mapIndexed { i, r -> Meal(first + i, r.name, r.moment, people, r.ingredients, r.people, day = day) })
+    }
+
+    /** Pour un repas noté sans recette. Renvoie faux si aucun ingrédient n'est lu. */
+    fun setIngredients(id: Long, text: String): Boolean {
+        val s = _state.value
+        val meal = s.meals.find { it.id == id } ?: return false
+        val items = parseIngredients(text, s.known())
+        if (items.isEmpty()) return false
+        val next = meal.copy(base = items, basePeople = meal.people)
+        change(s.copy(meals = s.meals.map { if (it.id == id) next else it }), "${meal.name} : la liste est à jour.")
+        return true
+    }
+
+    // Notes
+
+    /** Range une note prise ailleurs dans Cairn. Renvoie un message d'erreur, ou null. */
+    fun addNote(target: KitchenTarget, text: String, day: LocalDate? = null): String? {
+        val s = _state.value
+        when (target) {
+            KitchenTarget.LIST -> {
+                val (wanted, gone) = shoppingFrom(text, s.known())
+                val items = (wanted + gone).associateBy { it.key }
+                if (items.isEmpty()) return "Je ne lis aucun article dans cette note."
+                val finished = gone.map { it.food }.toSet()
+                change(
+                    s.copy(
+                        extras = s.extras.filter { it.key !in items } + items.values,
+                        stock = s.stock.filter { it.food !in finished }, cart = s.cart - items.keys,
+                    ),
+                    items.values.joinToString { it.name } + " : sur la liste.",
+                )
+            }
+            KitchenTarget.PANTRY -> if (!takeStock(stockText(text))) return "Je ne lis aucun article dans cette note."
+            KitchenTarget.MEAL -> {
+                val meal = mealFrom(text, s.known()) ?: return "Je ne lis pas de plat dans cette note."
+                val book = recipes(s).find { foodKey(it.name) == foodKey(meal.name) }
+                val recipe = if (meal.ingredients.isEmpty() && book != null) book.copy(moment = meal.moment)
+                else Recipe(meal.name, meal.moment, meal.ingredients, s.people)
+                change(s.plan(listOf(recipe), day), "${recipe.name} est au menu.")
+            }
+        }
+        return null
     }
 
     fun setMealPeople(id: Long, people: Int) {
@@ -142,7 +183,7 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
     /** La nouvelle quantité remplace l'ancienne. */
     fun addExtras(text: String): Boolean {
         val s = _state.value
-        val items = parseIngredients(text, known(s)).associateBy { it.key }
+        val items = parseIngredients(text, s.known()).associateBy { it.key }
         if (items.isEmpty()) return false
         change(
             s.copy(extras = s.extras.filter { it.key !in items } + items.values, cart = s.cart - items.keys),
@@ -202,7 +243,7 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
     /** Les achats s'ajoutent au placard ; ce qui manque encore reste sur la liste. */
     fun storeReceipt() {
         val s = _state.value
-        val bought = _receipt.value.orEmpty().mapNotNull { it.toIngredient(known(s)) }
+        val bought = _receipt.value.orEmpty().mapNotNull { it.toIngredient(s.known()) }
         if (bought.isEmpty()) return
         _receipt.value = null
         val foods = bought.map { it.food }.toSet()
@@ -235,7 +276,7 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
     /** Ce qui est dit remplace ce qu'on savait de ces aliments, le reste ne bouge pas. */
     fun takeStock(text: String): Boolean {
         val s = _state.value
-        val (present, gone) = parseInventory(text, known(s))
+        val (present, gone) = parseInventory(text, s.known())
         if (present.isEmpty() && gone.isEmpty()) return false
         val foods = (present + gone).map { it.food }.toSet()
         change(

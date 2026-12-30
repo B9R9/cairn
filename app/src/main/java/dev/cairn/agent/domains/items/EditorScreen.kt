@@ -54,6 +54,10 @@ import androidx.compose.ui.unit.dp
 import dev.cairn.agent.domains.agenda.ParseFrenchEvent
 import dev.cairn.agent.domains.capture.clipboardText
 import dev.cairn.agent.domains.departure.DepartureContext
+import dev.cairn.agent.domains.kitchen.KitchenState
+import dev.cairn.agent.domains.kitchen.KitchenTarget
+import dev.cairn.agent.domains.kitchen.kitchenPreview
+import dev.cairn.agent.domains.kitchen.kitchenTarget
 import dev.cairn.agent.domains.sharing.PeopleField
 import dev.cairn.agent.domains.sharing.PersonEntity
 import dev.cairn.agent.domains.sharing.PersonRole
@@ -82,6 +86,8 @@ internal fun EditorScreen(
     /** Sert à signaler ce que les personnes choisies ont déjà au même moment. */
     feed: List<FeedEntry>,
     editedId: Long?,
+    /** Pour reconnaître les courses et les repas de la famille. */
+    kitchen: KitchenState,
     onSave: suspend (EntryForm, Map<Long, PersonRole>) -> String?,
     onClose: () -> Unit,
 ) {
@@ -182,9 +188,28 @@ internal fun EditorScreen(
                 )
             }
 
+            val target = form.kind.kitchen
+            if (target != null) {
+                Text(
+                    remember(target, form.text, kitchen) { kitchenPreview(target, form.text, kitchen) },
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (isNew) {
+                val proposed = remember(form.text, kitchen) { kitchenTarget(form.text, kitchen) }
+                if (proposed != null) {
+                    SuggestionChip(
+                        {
+                            val date = detected?.takeIf { proposed == KitchenTarget.MEAL }?.let { form.withDetected(it, zone).date }
+                            form = form.copy(kind = EntryKind.of(proposed), date = date ?: form.date)
+                        },
+                        { Text("Coursy, ${proposed.label.lowercase()} : ${kitchenPreview(proposed, form.text, kitchen)}") },
+                    )
+                }
+            }
+
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
 
-            DateRow(form, today, zone) { form = it }
+            if (target != KitchenTarget.LIST && target != KitchenTarget.PANTRY) DateRow(form, today, zone) { form = it }
 
             if (form.kind == EntryKind.EVENT) {
                 Field("Durée") {
@@ -220,7 +245,13 @@ internal fun EditorScreen(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
             }
-            if (people.isNotEmpty()) People(form, people, feed, editedId, zone) { form = it }
+            if (target != null) {
+                OutlinedTextField(
+                    form.details, { form = form.copy(details = it) }, Modifier.fillMaxWidth(),
+                    label = { Text(if (target == KitchenTarget.MEAL) "Ingrédients, si la recette est nouvelle" else "Autres articles") },
+                    minLines = 3, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+            } else if (people.isNotEmpty()) People(form, people, feed, editedId, zone) { form = it }
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton({ dictate() }) { Text("Dicter") }
@@ -283,11 +314,12 @@ private fun Field(label: String, content: @Composable () -> Unit) {
 private fun DateRow(form: EntryForm, today: LocalDate, zone: ZoneId, onChange: (EntryForm) -> Unit) {
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickTime by rememberSaveable { mutableStateOf(false) }
-    val optional = form.kind == EntryKind.NOTE || form.kind == EntryKind.ACTION
+    val optional = form.kind == EntryKind.NOTE || form.kind == EntryKind.ACTION || form.kind == EntryKind.MEAL
 
     Field(if (form.kind == EntryKind.ACTION) "Échéance" else "Date") {
         OutlinedButton({ pickDate = true }) { Text(form.date?.let { dayLabel(it, today) } ?: "Choisir une date") }
-        if (form.date != null || !optional) {
+        // Un repas a un jour, pas d'heure.
+        if (form.kind != EntryKind.MEAL && (form.date != null || !optional)) {
             OutlinedButton({ pickTime = true }) { Text(form.time?.toString() ?: "Choisir l'heure") }
         }
         if (optional && form.date != null) {

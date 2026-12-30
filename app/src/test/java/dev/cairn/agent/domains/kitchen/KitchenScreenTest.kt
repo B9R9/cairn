@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -81,6 +82,37 @@ class KitchenScreenTest {
         compose.onNodeWithText("Bougies").assertIsDisplayed()
         compose.onNodeWithText("1 l").assertIsDisplayed()
     }
+
+    @Test fun `une note de courses part dans la liste`() {
+        compose.onNodeWithContentDescription("Ajouter").performClick()
+        tap("Écrire")
+        compose.onNode(hasSetTextAction() and hasText("Description courte")).performTextInput("Il faut du lait et 6 œufs")
+        tap("Coursy, courses : Lait, Œufs 6")
+        tap("Enregistrer")
+        waitForText("Tout")
+        tap("Coursy")
+        tap("Liste")
+        compose.onNodeWithContentDescription("Pris : Lait").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Pris : Œufs").assertIsDisplayed()
+    }
+
+    @Test fun `un repas note sans recette se complete dans Coursy`() {
+        compose.onNodeWithContentDescription("Ajouter").performClick()
+        tap("Écrire")
+        compose.onNode(hasSetTextAction() and hasText("Description courte")).performTextInput("Lasagnes demain")
+        tap("Coursy, repas : Dîner : Lasagnes, ingrédients à compléter dans Coursy")
+        tap("Enregistrer")
+        waitForText("Tout")
+        tap("Coursy")
+        compose.onNodeWithText("Demain · Dîner · 4 personnes · ingrédients à compléter").assertIsDisplayed()
+        tap("Lasagnes")
+        compose.onNode(hasSetTextAction() and hasText("Ingrédients")).performTextInput("500 g pâtes")
+        tap("Ajouter à la liste")
+        compose.onNodeWithText("500 g").assertIsDisplayed()
+    }
+
+    private fun waitForText(text: String) =
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     /** Aucun accès à Internet : c'est ce qui garantit que tickets et photos ne partent pas. */
     @Test fun `l'app ne demande pas Internet`() {

@@ -3,6 +3,8 @@ package dev.cairn.agent.domains.brainstorm
 import dev.cairn.agent.domains.agenda.Confidence
 import dev.cairn.agent.domains.agenda.ParseFrenchEvent
 import dev.cairn.agent.domains.items.ItemKind
+import dev.cairn.agent.domains.kitchen.KitchenTarget
+import dev.cairn.agent.domains.kitchen.kitchenTarget
 import java.time.Clock
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -17,6 +19,8 @@ data class Idea(
     val important: Boolean = false,
     val dueAt: Long? = null,
     val dueHasTime: Boolean = false,
+    /** Rangée dans Coursy plutôt que dans les notes et actions. */
+    val kitchen: KitchenTarget? = null,
 )
 
 data class Extraction(
@@ -82,7 +86,7 @@ class ExtractIdeas(private val clock: Clock = Clock.systemDefaultZone()) : IdeaE
     private fun toIdea(part: Part, sentence: String): Idea? {
         val due = findDue(part.text)
         val cue = part.cue
-        if (cue == null && due?.hasTime != true) return null
+        if (cue == null && due?.hasTime != true && kitchenTarget(part.text) == null) return null
 
         val afterCue = if (cue == null) "" else clean(part.text.drop(part.cueEnd))
         if (cue != null && afterCue.isEmpty()) return null
@@ -97,6 +101,7 @@ class ExtractIdeas(private val clock: Clock = Clock.systemDefaultZone()) : IdeaE
             important = IMPORTANT.containsMatchIn(part.text.lowercase(Locale.FRENCH)),
             dueAt = due?.millis,
             dueHasTime = due?.hasTime ?: false,
+            kitchen = kitchenTarget(title),
         )
     }
 

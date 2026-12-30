@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.domains.items.ItemKind
 import dev.cairn.agent.domains.items.whenLabel
+import dev.cairn.agent.domains.kitchen.KitchenTarget
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -39,7 +40,7 @@ import java.time.ZoneId
 internal fun IdeaRow(proposed: ProposedIdea, enabled: Boolean, onSelect: (Long, Boolean) -> Unit, onOpen: () -> Unit) {
     val idea = proposed.idea
     val summary = listOfNotNull(
-        if (idea.kind == ItemKind.ACTION) "Action" else "Note",
+        idea.kitchen?.let { "Coursy, ${it.label.lowercase()}" } ?: if (idea.kind == ItemKind.ACTION) "Action" else "Note",
         idea.dueAt?.let { dueLabel(it, idea.dueHasTime) },
         "Important".takeIf { idea.important },
     ).joinToString(" · ")
@@ -77,9 +78,14 @@ internal fun EditIdeaScreen(idea: Idea, onDismiss: () -> Unit, onConfirm: (Idea)
                 draft.details, { draft = draft.copy(details = it) }, Modifier.fillMaxWidth(), label = { Text("Détails") },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(draft.kind == ItemKind.ACTION, { draft = draft.copy(kind = ItemKind.ACTION) }, { Text("Action") })
-                FilterChip(draft.kind == ItemKind.NOTE, { draft = draft.copy(kind = ItemKind.NOTE) }, { Text("Note") })
+                FilterChip(draft.kitchen == null && draft.kind == ItemKind.ACTION, { draft = draft.copy(kind = ItemKind.ACTION, kitchen = null) }, { Text("Action") })
+                FilterChip(draft.kitchen == null && draft.kind == ItemKind.NOTE, { draft = draft.copy(kind = ItemKind.NOTE, kitchen = null) }, { Text("Note") })
                 FilterChip(draft.important, { draft = draft.copy(important = !draft.important) }, { Text("Important") })
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KitchenTarget.entries.forEach { target ->
+                    FilterChip(draft.kitchen == target, { draft = draft.copy(kitchen = target) }, { Text(target.label) })
+                }
             }
             draft.dueAt?.let { due ->
                 OutlinedButton({ draft = draft.copy(dueAt = null, dueHasTime = false) }) {

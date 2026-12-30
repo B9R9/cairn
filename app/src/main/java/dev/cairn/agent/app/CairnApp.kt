@@ -54,7 +54,7 @@ class CairnApp : Application() {
     val departures by lazy { ManageDepartures(this, database) }
     val parseDeparture by lazy { ParseDeparture(parseFrenchEvent) }
 
-    internal val saveEntry by lazy { SaveEntry(items, database.pendingActionDao(), departures, sharing) }
+    internal val saveEntry by lazy { SaveEntry(items, database.pendingActionDao(), departures, sharing, kitchen) }
 
     /** Chaque domaine ajoute ici sa route, par ordre de priorité. Niveaux 1 et 2 désactivés. */
     val orchestrator by lazy {

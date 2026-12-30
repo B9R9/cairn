@@ -1,6 +1,7 @@
 package dev.cairn.agent.domains.kitchen
 
 import java.text.Normalizer
+import java.time.LocalDate
 import kotlin.math.ceil
 import kotlin.math.round
 
@@ -46,6 +47,8 @@ data class Meal(
     val base: List<Ingredient>,
     val basePeople: Int,
     val eatenAt: Long? = null,
+    /** Jour prévu, s'il a été dit. */
+    val day: LocalDate? = null,
 ) {
     val ingredients get() = scale(base, basePeople, people)
 }
@@ -72,7 +75,9 @@ data class KitchenState(
     val avoided: List<String> = emptyList(),
     val ideas: List<Idea> = emptyList(),
 ) {
-    val planned get() = meals.filter { it.eatenAt == null }
+    /** Les repas datés d'abord, dans l'ordre des jours. */
+    val planned get() = meals.filter { it.eatenAt == null }.sortedWith(compareBy(nullsLast()) { it.day })
+    fun known() = meals.flatMap { it.base } + extras + stock
     val eaten get() = meals.filter { it.eatenAt != null }.sortedByDescending { it.eatenAt }
     fun stars(meal: String) = ratings[foodKey(meal)]?.stars ?: 0
 }

@@ -9,6 +9,9 @@ import dev.cairn.agent.domains.items.Importance
 import dev.cairn.agent.domains.items.ItemKind
 import dev.cairn.agent.domains.items.ItemRepository
 import dev.cairn.agent.domains.items.ItemSource
+import dev.cairn.agent.domains.kitchen.KitchenStore
+import dev.cairn.agent.domains.kitchen.KitchenTarget
+import dev.cairn.agent.domains.kitchen.ManageKitchen
 import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.vault.FakeVault
 import java.io.File
@@ -52,6 +55,20 @@ class BrainstormSessionTest {
         onListening()
         speech.forEach(::onSegment)
         onStopped()
+    }
+
+    @Test fun `les courses et les repas validés vont dans Coursy, le reste dans les items`() = runTest {
+        val kitchen = ManageKitchen(KitchenStore(File(folder.root, "kitchen.json")))
+        val session = session()
+        session.hear("il faut acheter du lait", "il faut appeler Paul", "on n'a plus de beurre")
+        assertEquals(listOf(KitchenTarget.LIST, null, KitchenTarget.LIST), session.state.value.ideas.map { it.idea.kitchen })
+        assertTrue(kitchen.state.value.extras.isEmpty())
+
+        session.save(items, kitchen)
+
+        assertEquals(listOf("Appeler Paul"), saved().map { it.title })
+        assertEquals(listOf("Lait", "Beurre"), kitchen.state.value.extras.map { it.name })
+        assertEquals("3 items ajoutés.", session.state.value.message)
     }
 
     @Test fun `rien n'est créé avant la validation, puis seuls les items cochés le sont`() = runTest {
