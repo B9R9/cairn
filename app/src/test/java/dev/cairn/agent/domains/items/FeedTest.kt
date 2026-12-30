@@ -111,15 +111,15 @@ class FeedTest {
         )
     }
 
-    @Test fun `un jour charge ne montre que trois taches, et tous les rendez-vous`() {
-        val tasks = (1..5).map { item("tâche $it", due = at(25), importance = if (it == 5) Importance.HIGH else Importance.NORMAL) }
-        val meeting = event("dentiste", at(25, 14), at(25, 15))
-        val (shown, folded) = calmDay(tasks + meeting)
+    @Test fun `un jour charge ne montre que trois taches, et tout ce qui a une heure`() {
+        val tasks = (1..5).map { item("tâche $it", due = at(22), importance = if (it == 5) Importance.HIGH else Importance.NORMAL) }
+        val timed = listOf(event("dentiste", at(24, 14), at(24, 15)), item("médicament", due = at(24, 20)))
+        val section = Section("À faire", tasks + timed).calmed(today, zone)
 
-        assertTrue(folded)
-        assertEquals(4, shown.size)
-        assertTrue("tâche 5" in shown.map { it.title } && "dentiste" in shown.map { it.title })
-        assertFalse(calmDay(tasks.take(3)).second)
+        assertEquals(5, section.entries.size)
+        assertEquals(2, section.waiting.size)
+        assertTrue(section.entries.containsAll(timed + tasks.last()))
+        assertTrue(Section("À faire", tasks.take(3)).calmed(today, zone).waiting.isEmpty())
     }
 
     @Test fun `la recherche ignore casse et accents`() {

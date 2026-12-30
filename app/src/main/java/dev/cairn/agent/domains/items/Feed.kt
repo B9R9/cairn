@@ -126,7 +126,14 @@ internal fun CalendarEventDraft.toJson(): String = JSONObject()
     .apply { location?.let { put("location", it) } }
     .toString()
 
-data class Section(val title: String, val entries: List<FeedEntry>)
+/** [waiting] : ce qui est replié tant qu'on ne le demande pas. */
+data class Section(val title: String, val entries: List<FeedEntry>, val waiting: List<FeedEntry> = emptyList())
+
+/** Replie ce qui peut attendre. */
+internal fun Section.calmed(day: LocalDate, zone: ZoneId): Section {
+    val shown = calm(entries, day, zone)
+    return copy(entries = shown, waiting = entries - shown.toSet())
+}
 
 internal fun Long.toDay(zone: ZoneId): LocalDate = Instant.ofEpochMilli(this).atZone(zone).toLocalDate()
 
@@ -229,14 +236,17 @@ internal fun agendaDays(feed: List<FeedEntry>, today: LocalDate, until: LocalDat
         if (last < today || first > until) null else maxOf(first, today) to entry
     }.groupBy({ it.first }, { it.second }).toSortedMap().map { (day, entries) -> day to entries.sortedWith(byDate) }
 
-/** Au-delà, les tâches d'un jour sont repliées : une longue liste ne doit pas peser. */
+/** Au-delà, les tâches sont repliées : une longue liste ne doit pas peser. */
 private const val CALM_TASKS = 3
 
-/** Les rendez-vous et les départs restent tous visibles, avec les tâches les plus importantes. Faux si rien n'est replié. */
-internal fun calmDay(entries: List<FeedEntry>): Pair<List<FeedEntry>, Boolean> {
-    val tasks = entries.filter { it is FeedEntry.Own }
-    val kept = tasks.sortedWith(byImportance).take(CALM_TASKS).toSet()
-    return entries.filter { it !is FeedEntry.Own || it in kept } to (tasks.size > kept.size)
+/**
+ * Ce qui reste visible un jour donné ; le reste attend sous un bouton.
+ * Tout ce qui a une heure ce jour-là reste affiché, avec les trois autres tâches les plus importantes.
+ */
+internal fun calm(entries: List<FeedEntry>, day: LocalDate, zone: ZoneId): List<FeedEntry> {
+    fun canWait(entry: FeedEntry) = entry is FeedEntry.Own && !(entry.hasTime && entry.at?.toDay(zone) == day)
+    val kept = entries.filter(::canWait).sortedWith(byImportance).take(CALM_TASKS).toSet()
+    return entries.filter { !canWait(it) || it in kept }
 }
 
 /** Tous les mots doivent être présents, sans tenir compte de la casse ni des accents. */

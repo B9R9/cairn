@@ -10,6 +10,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -33,7 +37,8 @@ internal fun TodayScreen(
     actions: FeedActions,
     footer: @Composable () -> Unit,
 ) {
-    val sections = todaySections(feed, today, zone)
+    val sections = todaySections(feed, today, zone).map { it.calmed(today, zone) }
+    var open by rememberSaveable { mutableStateOf(emptyList<String>()) }
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = ListPadding) {
         item {
             Text(
@@ -42,7 +47,7 @@ internal fun TodayScreen(
                 style = MaterialTheme.typography.headlineMedium,
             )
         }
-        sections(sections, today, zone, actions)
+        sections(sections, today, zone, actions, open) { open = if (it in open) open - it else open + it }
         if (sections.isEmpty()) {
             item {
                 Text(

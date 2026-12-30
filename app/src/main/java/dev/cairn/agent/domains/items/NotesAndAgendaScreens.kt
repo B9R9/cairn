@@ -168,9 +168,9 @@ private fun AgendaList(
                 SectionTitle(name + longDayLabel(day) + if (day.year == today.year) "" else " ${day.year}")
             }
             val open = day.toString() in openDays
-            val (calm, folded) = calmDay(entries)
+            val calm = calm(entries, day, zone)
             items(if (open) entries else calm, key = { it.key }) { FeedRow(it, today, zone, actions) }
-            if (folded) item(key = "more:$day") {
+            if (calm.size < entries.size) item(key = "more:$day") {
                 TextButton(
                     { openDays = if (open) openDays - day.toString() else openDays + day.toString() }, Modifier.padding(horizontal = 16.dp),
                 ) { Text(if (open) "Replier" else "Voir les autres tâches") }

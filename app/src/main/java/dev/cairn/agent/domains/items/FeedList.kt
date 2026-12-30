@@ -35,10 +35,24 @@ internal class FeedActions(
     val validate: (FeedEntry.Proposal) -> Unit,
 )
 
-internal fun LazyListScope.sections(sections: List<Section>, today: LocalDate, zone: ZoneId, actions: FeedActions) {
+/** Seul ce qui attend une réponse est compté : un total de tâches ne ferait que peser. */
+private val COUNTED = setOf("On t'attend", "À revoir", "À valider")
+
+/** [open] : titres des sections dépliées. */
+internal fun LazyListScope.sections(
+    sections: List<Section>, today: LocalDate, zone: ZoneId, actions: FeedActions,
+    open: List<String> = emptyList(), onOpen: (String) -> Unit = {},
+) {
     sections.forEach { section ->
-        item(key = "section:${section.title}") { SectionTitle(section.title, section.entries.size) }
+        item(key = "section:${section.title}") { SectionTitle(section.title, section.entries.size.takeIf { section.title in COUNTED }) }
         items(section.entries, key = { it.key }) { FeedRow(it, today, zone, actions) }
+        if (section.waiting.isNotEmpty()) {
+            val isOpen = section.title in open
+            if (isOpen) items(section.waiting, key = { it.key }) { FeedRow(it, today, zone, actions) }
+            item(key = "waiting:${section.title}") {
+                TextButton({ onOpen(section.title) }, Modifier.padding(horizontal = 16.dp)) { Text(if (isOpen) "Replier" else "Peut attendre") }
+            }
+        }
     }
 }
 
@@ -87,13 +101,12 @@ internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: 
                 textDecoration = if (done) TextDecoration.LineThrough else null,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            val late = own?.kind == ItemKind.ACTION && !done && own.dueAt?.toDay(zone)?.let { it < today } == true
             val facts = facts(entry, today, zone)
             if (facts.isNotEmpty()) {
                 Text(
                     facts,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
