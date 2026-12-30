@@ -29,7 +29,7 @@ NOTE : information ou idée à garder
 QUESTION : la personne demande une information
 Règles :
 - Un élément par demande. Des courses ensemble font un seul élément.
-- Titre court, sans la date. Une action commence par un verbe à l'infinitif.
+- Titre court, sans la date, mais avec les noms, les lieux et les codes. Ne laisse de côté aucun produit. Une action commence par un verbe à l'infinitif.
 - « quand » : le moment dit par la personne, comme "demain à 14h", "lundi", "le 12 janvier à 9h", "tous les lundis". Vide si rien n'est dit. N'invente jamais de date ni d'heure.
 - Rien à garder : [].
 Exemple : « faudrait voir avec Paul pour la voiture demain, et y a plus de lait »

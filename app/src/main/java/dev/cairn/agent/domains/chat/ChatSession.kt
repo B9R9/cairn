@@ -1,6 +1,7 @@
 package dev.cairn.agent.domains.chat
 
 import dev.cairn.agent.domains.items.EntryForm
+import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.ItemSource
 import dev.cairn.agent.domains.kitchen.KitchenState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,7 +11,11 @@ import kotlinx.coroutines.flow.asStateFlow
 internal enum class ProposalStatus { PENDING, ADDED, DROPPED }
 
 /** Une action déduite, à valider. Elle n'existe que dans la conversation tant qu'elle n'est pas ajoutée. */
-internal data class Proposal(val form: EntryForm, val status: ProposalStatus = ProposalStatus.PENDING)
+internal data class Proposal(
+    val form: EntryForm, val status: ProposalStatus = ProposalStatus.PENDING,
+    /** Trouvée par le LLM en relisant la phrase, à côté de la note des règles. */
+    val suggested: Boolean = false,
+)
 
 internal data class ChatMessage(
     val id: Long,
@@ -69,11 +74,42 @@ internal class ChatSession(
 
     fun set(message: Long, index: Int, status: ProposalStatus, form: EntryForm? = null) = change(
         _messages.value.map { m ->
-            if (m.id != message) m else m.copy(proposals = m.proposals.mapIndexed { i, p ->
-                if (i == index) p.copy(form = form ?: p.form, status = status) else p
+            if (m.id != message) return@map m
+            val chosen = m.proposals.getOrNull(index)
+            // L'action relue garde la phrase entière dans ses détails : la note ferait double emploi.
+            val replaces = status == ProposalStatus.ADDED && chosen?.suggested == true && (form ?: chosen.form).kind == EntryKind.ACTION
+            m.copy(proposals = m.proposals.mapIndexed { i, p ->
+                when {
+                    i == index -> p.copy(form = form ?: p.form, status = status)
+                    replaces && !p.suggested && p.status == ProposalStatus.PENDING -> p.copy(status = ProposalStatus.DROPPED)
+                    else -> p
+                }
             })
         }
     )
+
+    /** La phrase à faire relire par le LLM, si [message] n'en a tiré qu'une note que personne n'a demandée ni traitée. */
+    fun toReread(message: Long): String? {
+        val at = _messages.value.indexOfFirst { it.id == message && !it.mine }
+        val proposals = _messages.value.getOrNull(at)?.proposals.orEmpty()
+        if (proposals.isEmpty() || proposals.any { it.suggested || it.form.kind != EntryKind.NOTE || it.status != ProposalStatus.PENDING }) return null
+        return _messages.value.take(at).lastOrNull { it.mine }?.text?.takeIf { !Vocabulary.ORDER_NOTE.containsMatchIn(it) }
+    }
+
+    /** Ajoute à [message] ce que le LLM a trouvé. La note des règles reste : elle seule garde la phrase exacte. */
+    fun suggest(message: Long, found: List<EntryForm>) {
+        val phrase = toReread(message) ?: return
+        val forms = found.filter { it.kind != EntryKind.NOTE }.map {
+            if (it.kind == EntryKind.ACTION) it.copy(details = listOf(it.details, "« $phrase »").filter(String::isNotEmpty).joinToString("\n")) else it
+        }
+        if (forms.isEmpty()) return
+        change(_messages.value.map { m ->
+            if (m.id != message) m else m.copy(
+                text = m.text + "\n" + (listOf("En relisant ta phrase, je te propose aussi autre chose.") + listOfNotNull(missing(forms))).joinToString(" "),
+                proposals = m.proposals + forms.map { Proposal(it.copy(source = m.proposals.first().form.source), suggested = true) },
+            )
+        })
+    }
 
     /** Garde la phrase à laquelle [message] répond, avec ce qui en a été compris. Faux si rien n'a pu être enregistré. */
     fun reportMisread(message: Long): Boolean {
@@ -99,12 +135,13 @@ internal class ChatSession(
 
 private val REMIND = Regex("rappelle[rz]?[- ]moi|me rappeler", RegexOption.IGNORE_CASE)
 
+/** Ce qu'il reste à demander, ou null. */
+private fun missing(forms: List<EntryForm>): String? = forms.firstOrNull { it.incomplete }
+    ?.let { if (it.date == null) "Quel jour et à quelle heure ?" else "À quelle heure ?" }
+
 private fun proposalText(forms: List<EntryForm>, request: String): String {
-    val open = forms.firstOrNull { it.incomplete }
     val intro = if (forms.size == 1) "Voilà ce que j'ai compris." else "J'ai compris ${forms.size} choses."
-    val more = when {
-        open != null && open.date == null -> "Quel jour et à quelle heure ?"
-        open != null -> "À quelle heure ?"
+    val more = missing(forms) ?: when {
         // Le dire maintenant, plutôt que de laisser attendre une alarme qui ne viendra pas.
         REMIND.containsMatchIn(request) && forms.any { it.time != null } ->
             "Je ne sonne pas encore pour une action : tu la retrouveras dans Aujourd'hui."

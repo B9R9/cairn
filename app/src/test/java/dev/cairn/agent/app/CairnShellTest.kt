@@ -71,7 +71,7 @@ class CairnShellTest {
 
     @Test fun `l'essai du modele s'ouvre depuis Reglages et propose de l'importer`() {
         tab("Réglages").performClick()
-        compose.onNodeWithText("Modèle local (essai)").performScrollTo().performClick()
+        compose.onNodeWithText("Modèle local").performScrollTo().performClick()
         compose.onNodeWithText("Choisir le fichier").performScrollTo().assertIsDisplayed()
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }

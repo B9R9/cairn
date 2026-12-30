@@ -88,7 +88,7 @@ private val EXAMPLES = listOf("Il faut du lait et des œufs", "Appeler le garage
 
 @Composable
 internal fun ChatScreen(
-    messages: List<ChatMessage>, misread: Set<Long>, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
+    messages: List<ChatMessage>, rereading: Long?, misread: Set<Long>, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
@@ -105,7 +105,7 @@ internal fun ChatScreen(
             },
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (messages.isEmpty()) Welcome(actions.send) else Conversation(messages, misread, kitchen, today, zone, actions)
+            if (messages.isEmpty()) Welcome(actions.send) else Conversation(messages, rereading, misread, kitchen, today, zone, actions)
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -159,7 +159,7 @@ private fun Welcome(onExample: (String) -> Unit) {
 
 @Composable
 private fun Conversation(
-    messages: List<ChatMessage>, misread: Set<Long>, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
+    messages: List<ChatMessage>, rereading: Long?, misread: Set<Long>, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
 ) {
     val state = rememberLazyListState()
     // La liste est inversée : l'indice 0 est le dernier message.
@@ -170,7 +170,7 @@ private fun Conversation(
     ) {
         items(messages.asReversed(), key = { it.id }) { message ->
             if (message.mine) Mine(message.text)
-            else Reply(message, message === messages.last(), message.misread?.takeIf { it in misread }, kitchen, today, zone, actions)
+            else Reply(message, message === messages.last(), message.id == rereading, message.misread?.takeIf { it in misread }, kitchen, today, zone, actions)
         }
     }
 }
@@ -186,7 +186,7 @@ private fun Mine(text: String) {
 
 @Composable
 private fun Reply(
-    message: ChatMessage, latest: Boolean, misreading: Long?, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
+    message: ChatMessage, latest: Boolean, rereading: Boolean, misreading: Long?, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
 ) {
     Column(Modifier.fillMaxWidth().padding(end = 24.dp), Arrangement.spacedBy(8.dp)) {
         Text(
@@ -196,7 +196,9 @@ private fun Reply(
         message.proposals.forEachIndexed { index, proposal ->
             ProposalCard(proposal, kitchen, today, zone, message.id, index, actions)
         }
-        if (message.proposals.count { it.status == ProposalStatus.PENDING && !it.form.incomplete } > 1) {
+        if (rereading) Text("Je relis ta phrase…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Une proposition relue remplace la note ou s'y ajoute : à choisir une par une.
+        if (message.proposals.none { it.suggested } && message.proposals.count { it.status == ProposalStatus.PENDING && !it.form.incomplete } > 1) {
             Button({ actions.addAll(message) }) { Text("Tout ajouter") }
         }
         if (misreading == null) {
@@ -230,7 +232,7 @@ private fun ProposalCard(
         Column(Modifier.padding(start = if (pebbles) 26.dp else 18.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(app.icon, null, Modifier.size(18.dp), tint = quiet)
-                Text("${app.label} · ${form.kind.label}", style = MaterialTheme.typography.labelLarge, color = quiet)
+                Text("${app.label} · ${form.kind.label}" + if (proposal.suggested) " · relu" else "", style = MaterialTheme.typography.labelLarge, color = quiet)
             }
             Text(summary(form, kitchen), style = MaterialTheme.typography.titleLarge)
             details(form, today, zone)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = quiet) }

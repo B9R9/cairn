@@ -1,6 +1,8 @@
 package dev.cairn.agent.app
 
+import android.app.ActivityManager
 import android.app.Application
+import android.content.ComponentCallbacks2
 import dev.cairn.agent.Checks
 import dev.cairn.agent.domains.agenda.AndroidCalendarWriter
 import dev.cairn.agent.domains.agenda.CalendarEvents
@@ -17,6 +19,7 @@ import dev.cairn.agent.domains.chat.ChatSession
 import dev.cairn.agent.domains.chat.ChatStore
 import dev.cairn.agent.domains.chat.Misreadings
 import dev.cairn.agent.domains.chat.ModelTrial
+import dev.cairn.agent.domains.chat.SecondReading
 import dev.cairn.agent.domains.chat.Understand
 import dev.cairn.agent.domains.departure.DepartureRoute
 import dev.cairn.agent.domains.departure.ManageDepartures
@@ -62,7 +65,20 @@ class CairnApp : Application() {
     internal val misreadings by lazy { Misreadings(File(noBackupFilesDir, "misread.json")) }
     internal val chat by lazy { ChatSession(Understand(), ChatStore(File(noBackupFilesDir, "chat.json")), misreadings) }
 
-    internal val modelTrial by lazy { ModelTrial(ModelFile(this), LiteRtLlm(File(cacheDir, "llm"))) }
+    private val modelFile by lazy { ModelFile(this) }
+    private val llm = lazy { LiteRtLlm(File(cacheDir, "llm")) }
+    internal val modelTrial by lazy { ModelTrial(modelFile, llm.value) }
+    internal val secondReading by lazy {
+        SecondReading(
+            chat, modelFile, llm.value, getSharedPreferences("modele", MODE_PRIVATE),
+            lowMemory = { ActivityManager.MemoryInfo().also(getSystemService(ActivityManager::class.java)::getMemoryInfo).lowMemory },
+        )
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && llm.isInitialized()) secondReading.free()
+    }
 
     val receipts by lazy { ReadReceipt(this) }
     val kitchen by lazy { ManageKitchen(KitchenStore(File(filesDir, "kitchen.json"))) }

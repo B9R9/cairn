@@ -72,7 +72,7 @@ internal class ModelTrial(
         phrases.map { it.trim() }.filter { it.isNotEmpty() }.forEach { phrase ->
             _state.update { it.copy(running = "Lecture de « $phrase »") }
             val asked = TimeSource.Monotonic.markNow()
-            val reply = llm.reply(MODEL_INSTRUCTIONS, phrase)
+            val reply = llm.reply(model.file, state.value.gpu, MODEL_INSTRUCTIONS, phrase)
             val seconds = asked.seconds()
             val rules = understand.understand(phrase, ItemSource.MANUAL, KitchenState())
             val result = TrialResult(phrase, show(rules), read.read(reply)?.let(::show) ?: "Réponse inutilisable : ${reply.trim()}", seconds)

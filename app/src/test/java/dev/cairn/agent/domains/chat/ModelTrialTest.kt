@@ -40,7 +40,7 @@ class ModelTrialTest {
     private class FakeLlm(val answer: suspend (String) -> String) : LocalLlm {
         var loaded = false
         override suspend fun load(model: File, gpu: Boolean) { loaded = true }
-        override suspend fun reply(instructions: String, message: String) = answer(message)
+        override suspend fun reply(model: File, gpu: Boolean, instructions: String, message: String): String { loaded = true; return answer(message) }
         override fun interrupt() = Unit
         override suspend fun release() { loaded = false }
     }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -21,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,9 +33,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.domains.items.open
 import dev.cairn.agent.shared.llm.ModelFile
@@ -41,7 +45,7 @@ import java.util.Locale
 
 /** Essaie le LLM à côté des règles. Rien de ce qui est lu ici n'est enregistré. */
 @Composable
-internal fun ModelTrialScreen(trial: ModelTrial, misread: List<String>, onShare: (String) -> Unit, onBack: () -> Unit) {
+internal fun ModelTrialScreen(trial: ModelTrial, second: SecondReading, misread: List<String>, onShare: (String) -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val state by trial.state.collectAsState()
     LaunchedEffect(trial) { trial.refresh() }
@@ -58,9 +62,9 @@ internal fun ModelTrialScreen(trial: ModelTrial, misread: List<String>, onShare:
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp),
     ) {
         TextButton(onBack) { Text("Retour") }
-        Text("Modèle local (essai)", style = MaterialTheme.typography.headlineSmall)
+        Text("Modèle local", style = MaterialTheme.typography.headlineSmall)
         Text(
-            "Gemma 4 E2B lit tes phrases à côté des règles du chat, sur le téléphone et sans Internet. Rien n'est enregistré dans tes apps.",
+            "Gemma 4 E2B relit sur le téléphone, sans Internet, les phrases dont le chat ne tire qu'une note.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         state.problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -75,7 +79,19 @@ internal fun ModelTrialScreen(trial: ModelTrial, misread: List<String>, onShare:
                 TextButton(trial::stop) { Text("Annuler") }
             }
             bytes == null -> GetModel(trial)
-            else -> Compare(trial, state, bytes, misread, busy, onShare)
+            else -> {
+                val enabled by second.enabled.collectAsState()
+                Row(
+                    Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = second::enable),
+                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+                ) {
+                    Text("Aider le chat", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    Switch(enabled, onCheckedChange = null)
+                }
+                Text("Essayer", style = MaterialTheme.typography.titleMedium)
+                Text("Compare le modèle aux règles. Rien n'est enregistré dans tes apps.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Compare(trial, state, bytes, misread, busy, onShare)
+            }
         }
     }
 }

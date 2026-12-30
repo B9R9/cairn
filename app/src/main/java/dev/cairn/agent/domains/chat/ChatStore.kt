@@ -20,7 +20,7 @@ private fun write(message: ChatMessage) = JSONObject()
     .put("id", message.id).put("mine", message.mine).put("text", message.text)
     .put("misread", message.misread)
     .put("proposals", JSONArray(message.proposals.map {
-        JSONObject().put("status", it.status.name).put("form", JSONArray(it.form.toStrings()))
+        JSONObject().put("status", it.status.name).put("suggested", it.suggested).put("form", JSONArray(it.form.toStrings()))
     }))
 
 private fun read(json: JSONObject): ChatMessage {
@@ -32,7 +32,7 @@ private fun read(json: JSONObject): ChatMessage {
             val form = proposal.getJSONArray("form")
             Proposal(
                 EntryForm.fromStrings(List(form.length()) { form.getString(it) }),
-                ProposalStatus.valueOf(proposal.getString("status")),
+                ProposalStatus.valueOf(proposal.getString("status")), proposal.optBoolean("suggested"),
             )
         },
         if (json.has("misread")) json.getLong("misread") else null,

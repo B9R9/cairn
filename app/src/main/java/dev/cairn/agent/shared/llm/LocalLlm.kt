@@ -19,8 +19,8 @@ internal interface LocalLlm {
     /** Charge [model] en mémoire, s'il ne l'est pas déjà. Prend plusieurs secondes. */
     suspend fun load(model: File, gpu: Boolean)
 
-    /** Chaque appel est indépendant : rien n'est retenu du précédent. */
-    suspend fun reply(instructions: String, message: String): String
+    /** Charge [model] au besoin. Chaque appel est indépendant : rien n'est retenu du précédent. */
+    suspend fun reply(model: File, gpu: Boolean, instructions: String, message: String): String
 
     /** Interrompt la réponse en cours. */
     fun interrupt()
@@ -37,8 +37,10 @@ internal class LiteRtLlm(private val cache: File) : LocalLlm {
     private var loaded: Pair<File, Boolean>? = null
     @Volatile private var talking: Conversation? = null
 
-    override suspend fun load(model: File, gpu: Boolean) = locked {
-        if (loaded == model to gpu) return@locked
+    override suspend fun load(model: File, gpu: Boolean) = locked { open(model, gpu) }
+
+    private fun open(model: File, gpu: Boolean) {
+        if (loaded == model to gpu) return
         close()
         cache.mkdirs()
         val next = Engine(EngineConfig(model.path, if (gpu) Backend.GPU() else Backend.CPU(), maxNumTokens = MAX_TOKENS, cacheDir = cache.path))
@@ -52,7 +54,8 @@ internal class LiteRtLlm(private val cache: File) : LocalLlm {
         loaded = model to gpu
     }
 
-    override suspend fun reply(instructions: String, message: String): String = locked {
+    override suspend fun reply(model: File, gpu: Boolean, instructions: String, message: String): String = locked {
+        open(model, gpu)
         val config = ConversationConfig(
             systemInstruction = Contents.of(instructions),
             // Toujours la réponse la plus probable : la même phrase donne le même résultat.

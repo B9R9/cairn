@@ -312,6 +312,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     }
 
     val chat by app.chat.messages.collectAsState()
+    val rereading by app.secondReading.reading.collectAsState()
     val misreadings by app.misreadings.all.collectAsState()
     val kitchen by app.kitchen.state.collectAsState()
     fun send(text: String, source: ItemSource) {
@@ -334,8 +335,10 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                 }
             }
             // À qui parle, Cairn répond à voix haute ; à qui écrit, en silence.
-            if (source == ItemSource.VOICE) app.chat.messages.value.lastOrNull()?.takeIf { !it.mine }
-                ?.let { voice.say(spokenReply(it, kitchen, today)) }
+            app.chat.messages.value.lastOrNull()?.takeIf { !it.mine }?.let {
+                if (source == ItemSource.VOICE) voice.say(spokenReply(it, kitchen, today))
+                app.secondReading.consider(it.id)
+            }
         }
     }
     suspend fun addFromChat(message: Long, index: Int) {
@@ -466,7 +469,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
             tabStates.SaveableStateProvider(tab.name + openApp?.name.orEmpty()) {
                 when {
                     tab == Tab.CHAT -> ChatScreen(
-                        chat, misreadings.map { it.id }.toSet(), kitchen, today, zone,
+                        chat, rereading, misreadings.map { it.id }.toSet(), kitchen, today, zone,
                         ChatActions(
                             send = { send(it, ItemSource.MANUAL) },
                             speak = ::speak,
@@ -547,7 +550,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         onBack = { showMisread = false },
                     )
                     showModel -> ModelTrialScreen(
-                        app.modelTrial, misreadings.map { it.phrase },
+                        app.modelTrial, app.secondReading, misreadings.map { it.phrase },
                         onShare = { text ->
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
                             ctx.open(Intent.createChooser(send, null))
@@ -621,8 +624,8 @@ private fun SettingsTab(
             modifier = Modifier.clickable(onClick = onMisread),
         )
         ListItem(
-            headlineContent = { Text("Modèle local (essai)") },
-            supportingContent = { Text("Un LLM sur le téléphone, comparé aux règles du chat") },
+            headlineContent = { Text("Modèle local") },
+            supportingContent = { Text("Un LLM sur le téléphone, qui aide le chat") },
             modifier = Modifier.clickable(onClick = onModel),
         )
         ListItem(
