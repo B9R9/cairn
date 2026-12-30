@@ -50,8 +50,8 @@ private const val CLOCK_LEAD = "(?:(?:aux alentours de|à partir de|au plus tard
 private const val CLOCK = "(\\d{1,2}) ?(?:h|heures?) ?(\\d{2})?|(\\d{1,2}):(\\d{2})"
 private val RANGE = Regex("$START(?:de |entre )?(?:$CLOCK)$END ?(?:à|a|et|-|jusqu'à) ?(?:$CLOCK)$END", I)
 private val TIME = Regex(
-    "$START$CLOCK_LEAD(?:$CLOCK|(midi|minuit))$END" +
-        "( et demie?| et quart| trois[- ]quarts| moins le quart| moins (?:\\d{1,2}|$NUMBER)| (?:$NUMBER)(?! \\p{L}))?" +
+    "$START$CLOCK_LEAD(?:$CLOCK|(?<!ce )(midi|minuit))$END" +
+        "( et demie?| et quart| trois[- ]quarts| moins le quart| moins (?:\\d{1,2}|$NUMBER)| (?:quarante[- ]cinq|quarante|cinquante|vingt[- ]cinq|trente|quinze)$END| (?:$NUMBER)(?! \\p{L}))?" +
         "(?: (?:pile|précises?|environ))?( du matin| du soir| de l'après-midi| de l'aprem)?$END", I,
 )
 private val SPOKEN_HOUR = Regex("$START((?:à|vers|avant|dès|pour|de|jusqu'à) )?($NUMBER) heures?$END", I)
@@ -77,7 +77,10 @@ private val NEXT_WEEK = Regex("$START(?:pour |dans |de |dès )?la semaine procha
 private val NEXT_MONTH = Regex("$START(?:pour |dans |dès )?le mois prochain$END", I)
 private val END_OF_MONTH = Regex("$START(?:avant |pour |d'ici )?(?:à )?(?:la )?fin (?:du|de ce) mois$END", I)
 private val IN_MONTH = Regex("$START(?:avant |pour |d'ici )?(?:à )?(?:la )?(en|fin|début|mi)[- ](?:de )?($MONTHS)$END", I)
-private val WEEKDAY = Regex("$START$LEAD($DAYS)( prochain| qui vient| en huit)?$PART_AFTER$END", I)
+private val BEFORE_MONTH = Regex("$START(?:avant|d'ici|courant) ($MONTHS)$END", I)
+private val WHOLE_MONTH = Regex("(?<!\\d )$START(?:de |en |du mois de )?($MONTHS)$END", I)
+private val EVERY_DAY = Regex("${START}(?:tous les|chaque) ($DAYS)s?$END", I)
+private val WEEKDAY = Regex("$START$LEAD(?<!chaque )($DAYS)( prochain| qui vient| en huit)?$PART_AFTER$END", I)
 /** « le 15 », suivi de rien qui en ferait un numéro. */
 private val DAY_NUMBER = Regex("$START(?:avant |pour |d'ici |dès |jusqu'au )?le (\\d{1,2}|1er)$END(?=\\s*(?:$|,|à |vers |au |et |il |je |on |pour ))", I)
 private val EARLY = Regex(",? (?:à la première heure|en fin de journée|en début de journée|dans la journée)$END", I)
@@ -194,6 +197,10 @@ internal fun readTiming(input: String, now: LocalDateTime): Timing {
                     else -> month.atDay(1).coerceAtLeast(today)
                 }
             } ||
+            find(BEFORE_MONTH) { m ->
+                val target = month(m.groupValues[1])
+                LocalDate.of(if (target <= today.monthValue) today.year + 1 else today.year, target, 1)
+            } ||
             find(WEEKEND) { m ->
                 today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)).let { if (m.groupValues[1].isEmpty() || it > today) it else it.plusWeeks(1) }
             } ||
@@ -223,7 +230,12 @@ internal fun readTiming(input: String, now: LocalDateTime): Timing {
     val said = time
     if (said != null && after == null) {
         if ((part == "soir" && said.hour in 5..11) || (part == "après-midi" && said.hour in 1..7)) time = said.plusHours(12)
+        // « tous les lundis à 9h » commence le prochain lundi ; les jours restent dans le titre.
+        val every = EVERY_DAY.find(text)?.let { DayOfWeek.of(DAYS.split('|').indexOf(it.groupValues[1].lowercase()) + 1) }
         // « à 8h » dit le soir vise le lendemain.
+        if (every != null && date == null) {
+            date = today.with(if (today.atTime(time) > now) TemporalAdjusters.nextOrSame(every) else TemporalAdjusters.next(every))
+        }
         if (date == null) date = if (today.atTime(time) > now) today else today.plusDays(1)
     }
     text = text.replace(Regex("$MASK(\\d+)$MASK")) { kept[it.groupValues[1].toInt()] }
@@ -231,6 +243,13 @@ internal fun readTiming(input: String, now: LocalDateTime): Timing {
         text.replace(Regex("\\s+"), " ").replace(" ,", ",").replace(LEADING, "").replace(DANGLING, "").trim(),
         date, time, part, duration, daySaid,
     )
+}
+
+/** « mes rendez-vous de janvier » : tout le mois, à partir d'aujourd'hui. */
+internal fun wholeMonth(text: String, today: LocalDate): Pair<LocalDate, LocalDate>? {
+    val target = month((WHOLE_MONTH.find(text) ?: return null).groupValues[1])
+    val month = YearMonth.of(if (target < today.monthValue) today.year + 1 else today.year, target)
+    return maxOf(month.atDay(1), today) to month.atEndOfMonth()
 }
 
 private const val MASK = "\u0001"

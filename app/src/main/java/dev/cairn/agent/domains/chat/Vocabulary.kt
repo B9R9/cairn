@@ -29,10 +29,11 @@ internal object Vocabulary {
         "dise" to "dire", "lise" to "lire", "relise" to "relire", "conduise" to "conduire", "construise" to "construire", "traduise" to "traduire",
         "vienne" to "venir", "revienne" to "revenir", "prévienne" to "prévenir", "tienne" to "tenir", "voie" to "voir", "reçoive" to "recevoir",
         "boive" to "boire", "sorte" to "sortir", "parte" to "partir", "dorme" to "dormir", "serve" to "servir", "ouvre" to "ouvrir", "offre" to "offrir",
-        "coure" to "courir", "suive" to "suivre", "peigne" to "peindre", "éteigne" to "éteindre", "résolve" to "résoudre", "couse" to "coudre",
+        "coure" to "courir", "suive" to "suivre", "peigne" to "peindre", "repeigne" to "repeindre", "atteigne" to "atteindre", "obtienne" to "obtenir", "retienne" to "retenir", "devienne" to "devenir", "comprenne" to "comprendre", "surprenne" to "surprendre", "promette" to "promettre", "permette" to "permettre", "transmette" to "transmettre", "batte" to "battre", "perde" to "perdre", "morde" to "mordre", "tonde" to "tondre", "couvre" to "couvrir", "découvre" to "découvrir", "cueille" to "cueillir", "accueille" to "accueillir", "souscrive" to "souscrire", "décrive" to "décrire", "vive" to "vivre", "aperçoive" to "apercevoir", "sache" to "savoir", "cuise" to "cuire", "réduise" to "réduire", "produise" to "produire", "introduise" to "introduire", "parcoure" to "parcourir", "ressorte" to "ressortir", "reparte" to "repartir", "poursuive" to "poursuivre", "rejoigne" to "rejoindre", "joigne" to "joindre", "plaigne" to "plaindre", "élise" to "élire", "exclue" to "exclure", "conclue" to "conclure", "revoie" to "revoir", "prévoie" to "prévoir", "refende" to "refendre", "défende" to "défendre", "tende" to "tendre", "étende" to "étendre", "entende" to "entendre", "suspende" to "suspendre", "détende" to "détendre", "revende" to "revendre", "redescende" to "redescendre", "corresponde" to "correspondre", "confonde" to "confondre", "fonde" to "fondre", "éteigne" to "éteindre", "résolve" to "résoudre", "couse" to "coudre",
         "appelle" to "appeler", "rappelle" to "rappeler", "jette" to "jeter", "glisse" to "glisser", "visse" to "visser", "laisse" to "laisser", "baisse" to "baisser",
         "essaie" to "essayer", "renouvelle" to "renouveler",
     )
+    private val GRAVE = Regex(".*(?:achète|mène|lève|pèse|sème|gèle|pèle|crève|achève|cisèle|modèle|martèle|harcèle)")
     val SUBJUNCTIVE_CUE = Regex("(?:que (?:je|tu)|que j'|qu'on)\\s*$", I)
     private val PRONOUNS = Regex("^$PRONOUN", I)
 
@@ -45,8 +46,9 @@ internal object Vocabulary {
             plain.endsWith("isse") -> plain.dropLast(4) + "ir"
             plain.endsWith("oie") || plain.endsWith("uie") -> plain.dropLast(2) + "yer"
             plain == "paie" -> "payer"
-            // achète, amène, enlève : l'accent disparaît.
-            plain[plain.length - 3] == 'è' -> plain.dropLast(3) + "e" + plain[plain.length - 2] + "er"
+            // achète, enlève : l'accent disparaît. Récupère, sèche, règle : il change.
+            plain.lastIndexOf('è') >= plain.length - 5 && 'è' in plain ->
+                plain.replaceRange(plain.lastIndexOf('è'), plain.lastIndexOf('è') + 1, if (GRAVE.matches(plain)) "e" else "é") + "r"
             else -> plain + "r"
         }
         return pronouns + base + text.drop(pronouns.length + verb.length)
@@ -72,20 +74,20 @@ internal object Vocabulary {
     private const val CUES =
         // ne pas oublier
         "(?:il )?(?:ne )?(?:faut|faudra|faudrait)(?: surtout)? pas (?:que (?:je|tu|nous) |que j'|qu'on )?(?:n')?oubli(?:er|e|es|ions)(?: de$END| d')?|" +
-            "(?:n'oublie|n'oublions|n'oubliez|(?:ne )?(?:surtout )?pas oublier)(?: surtout)?(?: pas)?(?: de$END| d')?|" +
+            "(?:(?:n')?oublie(?= (?:surtout )?pas)|n'oublions|(?:n')?oubliez(?= (?:surtout )?pas)|(?:ne )?(?:surtout )?pas oublier)(?: surtout)?(?: pas)?(?: de$END| d')?|" +
             // il faut
             "(?:il )?(?:(?:me|te|nous|vous) )?(?:faut|faudra|faudrait|va falloir)$END(?: (?:bien|aussi|vraiment|absolument)(?= qu))?(?! (?:pas|plus|jamais)$END)$WHO|" +
             "(?:je|tu) (?:dois|devrais|devrai|devais|vais devoir)$END(?! (?:pas|plus|dire|avouer)$END)|" +
             "on (?:doit|devrait|devra|va devoir)$END(?! (?:pas|plus|dire)$END)|nous (?:devons|devrions|devrons)$END(?! (?:pas|plus)$END)|" +
-            "(?:j'ai|on a|nous avons)(?: vraiment)? besoin (?:de$END|d')(?= ?$INFINITIVE)|(?:j'ai|on a|nous avons)(?: encore)? à (?=$INFINITIVE)|" +
-            "il (?:me |nous )?reste(?: encore)? à (?=$INFINITIVE)|il (?:est|serait) temps (?:de$END|d')|c'est le moment (?:de$END|d')|" +
+            "(?:j'ai|j'aurais|on a|on aurait|nous avons)(?: vraiment)? besoin (?:de$END|d')(?= ?$INFINITIVE)|(?:j'ai|on a|nous avons)(?: encore)? à (?=$INFINITIVE)|" +
+            "il (?:me |nous )?reste(?: encore)? à (?=$INFINITIVE)|il (?:est|serait)(?: grand)? temps (?:de$END|d')|c'est le moment (?:de$END|d')|" +
             // envies et engagements
             "(?:j'aimerais(?: bien)?|je voudrais|je veux|on aimerait|on voudrait|on veut|je compte|je pense|j'espère) (?=$INFINITIVE)|" +
             "(?:j'ai (?:promis|prévu|décidé|envie|oublié|accepté)|on a (?:prévu|promis|décidé)|je me charge|je m'occupe) (?:de$END|d')(?= ?$INFINITIVE)|" +
             "je me suis engagée? à|" +
             // rappels
             "(?:penser|pense|pensez|pensons)(?: bien)? (?:à|aux?)$END|fais[- ]moi penser (?:à|aux?)$END|" +
-            "rappelle[rz]?[- ]moi(?: de$END| d'| qu'il faut$END| que(?=\\s)| qu')?|rappeler (?:de$END|d')|préviens[- ]moi (?:de$END|d')|" +
+            "rappelle[rz]?[- ]moi(?: de$END| d'| qu'il faut$END| que(?=\\s)| qu')?|rappeler (?:de$END|d')|tu me rappelles (?:de$END|d')|tu me fais penser (?:à|aux?)$END|préviens[- ]moi (?:de$END|d')|" +
             "(?:à faire|to ?do)$END ?:?"
     val CUE = Regex("$START(?:$CUES)", I)
     val STARTS_WITH_CUE = Regex("^(?:$CUES)", I)
@@ -104,7 +106,7 @@ internal object Vocabulary {
             "note[rz]? (?=(?:le |la |les |mon |ma |mes |l')(?!rdv|rendez|réunion|courses|événement|départ))|" +
             "(?:souviens-toi|rappelle-toi|retiens|mémorise|garde en tête|sache|pour info ?:?|pense-bête ?:)(?: que$END)?|(?:j'ai une |une |nouvelle )?idée ?:|mémo ?:?) ?", I,
     )
-    val ORDER_ACTION = Regex("^$CREATE (?:une |un )?(?:nouvelle |nouveau )?(?:action|tâche|rappel|chose à faire)$END$COLON", I)
+    val ORDER_ACTION = Regex("^$CREATE (?:une |un )?(?:nouvelle |nouveau )?(?:action|tâche|rappel|alerte|alarme|chose à faire)$END$COLON", I)
     val ORDER_AGENDA = Regex("^$CREATE (?:dans |à |sur )?(?:mon |l'|le )(?:agenda|calendrier)$END(?: ?:)? ?", I)
     val ORDER_AGENDA_END = Regex("^$CREATE (?:un |une |le |la )?(.+?) (?:dans|à|sur) (?:mon |l'|le )(?:agenda|calendrier)$", I)
     val ORDER_EVENT = Regex("^$CREATE (?:un |une |le |la )?(?=(?:rendez[- ]vous|rdv|réunion|visio|événement)$END)", I)
@@ -117,6 +119,9 @@ internal object Vocabulary {
     val EMPTY_ORDER = Regex(
         "^$CREATE (?:une |un |des |les |le |la )?(?:nouvelle |nouveau )?(?:note|action|tâche|rappel|courses|rendez[- ]vous|rdv|événement|repas|départ|article)$", I,
     )
+
+    /** « bloque mardi matin pour la compta », une fois la date retirée. */
+    val ORDER_BLOCK = Regex("^(?:bloque|cale|réserve)[rz]?(?:[- ]moi)?(?: (?:du temps|un créneau|la matinée|la journée|la soirée|l'après-midi))? pour ", I)
 
     // Rendez-vous et départs
 
@@ -146,14 +151,14 @@ internal object Vocabulary {
 
     val PAST = Regex(
         "(?<![\\p{L}-])(?:hier|avant-hier)$END|$START(?:j'ai|on a|nous avons|(?:il|elle) a|(?:ils|elles) ont) (?:pas |bien |déjà |enfin )?" +
-            "(?!(?:réservé|prévu|calé|bloqué|pris (?:rdv|rendez)))(?:\\p{L}+é|vu|eu|fait|pris|mis|dit|lu|reçu|perdu|fini|couru|bu|appris|entendu|répondu|rendu|vendu)$END|" +
+            "(?!(?:kiné|ciné|café|thé|marché|congé|musée|réservé|prévu|calé|bloqué|pris (?:rdv|rendez)))(?:\\p{L}+é|vu|eu|fait|pris|mis|dit|lu|reçu|perdu|fini|couru|bu|appris|entendu|répondu|rendu|vendu)$END|" +
             "$START(?:(?:la semaine|le mois|l'année|l'an) derni(?:er|ère)|(?:$DAYS) dernier|était|étaient|c'était|j'avais|avait|j'ai déjà|on a déjà|il y a (?:\\d+|un|une|deux|trois) (?:jours?|semaines?|mois|ans?|heures?|minutes?))$END", I,
     )
     private const val DAYS = "lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche"
     val REFUSAL = Regex("(?:ne |n'|^)(?:\\p{L}+ )?(?:faut|faudra|faudrait|dois|doit|devons|ai|a)(?: plus| pas| jamais)$END(?! (?:que |qu'|de(?:s| la)? |d'|du )?(?:(?:je|tu|on|nous) |j')?(?:n')?oubli)", I)
     val IDEA = Regex("^(?:et si |pourquoi (?:ne )?pas |(?:on|je|tu|nous) (?:pourrait|pourrais|pourrions) |(?:ce|ça) serait |idées? |j'ai une idée)", I)
     /** Un fait qui donne une heure sans que personne n'ait rendez-vous. */
-    val FACT = Regex("$START(?:ferme|ferment|ouvre|ouvrent|est servie?|est ouverte?|(?:est|sont) (?:annulée?s?|reportée?s?|décalée?s?)|est fermée?|finit toujours|s'appelle|coûte|mesure|pèse|consomme)$END", I)
+    val FACT = Regex("$START(?:ferme|ferment|ouvre|ouvrent|est servie?|est ouverte?|(?:est|sont) (?:annulée?s?|reportée?s?|décalée?s?)|est fermée?|finit toujours|s'appelle|(?:a|ont) dit|coûte|mesure|pèse|consomme)$END", I)
 
     // Politesse et hésitations
 
@@ -173,7 +178,7 @@ internal object Vocabulary {
     )
     val SMALL_TALK = Regex(
         "(?:(?:bonjour|bonsoir|bonne (?:nuit|journée|soirée)|salut|coucou|hello|hey|merci(?: beaucoup| bien)?|ok|okay|d'accord|oui|non|super|parfait|génial|" +
-            "top|cool|nickel|euh|ça va|cairn|au revoir|à plus|à demain|bien|très bien)[ .!?,…]*)+", I,
+            "top|cool|nickel|euh|ça va|cairn|au revoir|bonne année|bonnes fêtes|joyeux noël|joyeuses fêtes|c'est bon|c'est tout|à plus|à demain|bien|très bien)[ .!?,…]*)+", I,
     )
     val CANCEL = Regex("^(?:non(?: merci)?|annule[rz]?(?: ça)?|laisse(?: tomber)?|oublie(?: ça)?|rien|tant pis|peu importe)[.! ]*$", I)
 
@@ -181,14 +186,14 @@ internal object Vocabulary {
 
     val ASKS = Regex(
         "^(?:qu'est-ce|est-ce|qu'ai-je|ai-je|quoi|quels?|quelles?|qui|quand|ou est|ou sont|combien|comment|c'est quoi|c'est quand|mon (?:programme|planning|agenda)|" +
-            "le programme|dis[- ]moi (?:ce|quel|si|quand))(?!\\p{L})|(?:j'ai|on a|je fais|on fait|on mange|y a|il manque|je dois faire|prevu) quoi(?!\\p{L})|" +
-            "^(?:montre|affiche|lis|donne|rappelle)(?:[- ]moi)? (?!de |d'|que |qu')(?=.*(?:liste|courses|agenda|programme|planning|menu|repas|rendez-vous|rdv))",
+            "le programme|dis[- ]moi (?:ce|quel|si|quand))(?!\\p{L})|(?:j'ai|on a|je fais|on fait|on mange|y a|il (?:nous |me )?manque|je dois faire|prevu) quoi(?!\\p{L})|" +
+            "^(?:montre|affiche|lis|donne|rappelle)(?:[- ]moi)? (?!moi |de |d'|que |qu')(?=.*(?:liste|courses|agenda|programme|planning|menu|repas|rendez-vous|rdv))",
     )
     val ABOUT_MEALS = Regex("(?<!\\p{L})(?:mange|manger|repas|menu|cuisine|dine)(?!\\p{L})")
     val ABOUT_SHOPPING = Regex("(?<!\\p{L})(?:courses|acheter|achete|manque|la liste)(?!\\p{L})")
     val ABOUT_AGENDA = Regex(
         "(?<!\\p{L})(?:libre|dispo|disponible|occupee?|prevue?s?|programme|agenda|planning|rendez-vous|rdv|reunions?|(?:a|dois|doit) faire|fasse|(?:j'ai|on a|fais|fait) quoi|ai-je|j'ai quelque chose|on a quelque chose|" +
-            "qu'est-ce (?:que j'ai|qu'on a|qu'il y a|que je fais|qu'on fait)|quoi (?:de beau|demain|aujourd'hui))(?!\\p{L})",
+            "qu'est-ce (?:que j'ai|qu'on a|qu'il y a|que je fais|qu'on fait)|m'attend|un truc|quelque chose|du temps|quoi (?:de beau|demain|aujourd'hui))(?!\\p{L})",
     )
-    val UNANSWERABLE = Regex("^(?:qui|quand|ou|combien|comment|pourquoi|c'est quand)(?!\\p{L})")
+    val UNANSWERABLE = Regex("^(?:tu (?:fais|es|vas|peux|sais)|qui|quand|ou|combien|comment|pourquoi|c'est quand)(?!\\p{L})")
 }

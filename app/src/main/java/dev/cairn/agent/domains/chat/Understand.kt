@@ -11,6 +11,7 @@ import dev.cairn.agent.domains.kitchen.KitchenState
 import dev.cairn.agent.domains.kitchen.KitchenTarget
 import dev.cairn.agent.domains.kitchen.SHOPPING_HEAD
 import dev.cairn.agent.domains.kitchen.kitchenTarget
+import dev.cairn.agent.domains.kitchen.runsOut
 import dev.cairn.agent.domains.kitchen.unaccented
 import java.time.Clock
 import java.time.DayOfWeek
@@ -125,7 +126,8 @@ internal class Understand(
         if (Vocabulary.ORDER_NOTE.containsMatchIn(part)) return listOf(part)
         val start = readTiming(part, now).rest
         val asks = Vocabulary.STARTS_WITH_CUE.containsMatchIn(start) || Vocabulary.STARTS_WITH_VERB.containsMatchIn(start) || ORDERS.containsMatchIn(start)
-        val pieces = if (asks) part.split(NEXT_VERB) else part.split(NEXT_REQUEST)
+        // « … et de rendre les livres » : ce « de » venait de « rappelle-moi ».
+        val pieces = (if (asks) part.split(NEXT_VERB) else part.split(NEXT_REQUEST)).mapIndexed { i, piece -> if (i == 0) piece else piece.replace(LINKED, "") }
         return joinDates(pieces).flatMap { it.split(NEXT_APPOINTMENT) }.flatMap(::splitMoments)
             .flatMap { piece -> if (MUST_THAT.containsMatchIn(piece)) piece.split(NEXT_QUE).mapIndexed { i, p -> if (i == 0) p else "il faut $p" } else listOf(piece) }
     }
@@ -195,6 +197,11 @@ internal class Understand(
             return
         }
 
+        if (!timing.isEmpty && Vocabulary.ORDER_BLOCK.containsMatchIn(timing.rest)) {
+            out.forms += event(clause.replace(BLOCK, ""), out.source).let { it.copy(title = it.title.replace(FOR, "").capitalized()) }
+            return
+        }
+
         val core = Vocabulary.FILLER.replace(timing.rest, "").replace(URGENCY, "")
         val occasion = core.replace(Vocabulary.HAVE, "")
         val meets = Vocabulary.APPOINTMENT.containsMatchIn(occasion) || (!timing.isEmpty && Vocabulary.OCCASION.containsMatchIn(occasion))
@@ -210,7 +217,7 @@ internal class Understand(
 
         val refuses = Vocabulary.REFUSAL.containsMatchIn(clause)
         val target = kitchenTarget(clause, out.kitchen)?.let { it to clause } ?: kitchenTarget(core, out.kitchen)?.let { it to core }
-        if (target != null && !(refuses && BUYS.containsMatchIn(clause)) && (asked || !Vocabulary.PAST.containsMatchIn(clause))) {
+        if (target != null && !(refuses && BUYS.containsMatchIn(clause)) && (asked || runsOut(clause) || !Vocabulary.PAST.containsMatchIn(clause))) {
             out.forms += kitchenForm(target.first, target.second, timing.date, out.source)
             return
         }
@@ -220,6 +227,8 @@ internal class Understand(
             Vocabulary.PAST.containsMatchIn(clause) || Vocabulary.FACT.containsMatchIn(clause) -> out.notes += clause.capitalized()
             meets -> out.forms += event(clause, out.source)
             Vocabulary.STARTS_WITH_VERB.containsMatchIn(core) -> out.forms += action(clause, out.source)
+            // « les poubelles jaunes c'est jeudi »
+            timing.daySaid && timing.time == null && IT_IS.containsMatchIn(timing.rest) -> out.forms += action(clause, out.source).let { it.copy(title = it.title.replace(IT_IS, "")) }
             // Une heure précise, ou une rencontre un jour donné.
             timing.time != null || (timing.date != null && Vocabulary.MEETS.containsMatchIn(core)) -> out.forms += event(clause, out.source)
             else -> out.notes += clause.capitalized()
@@ -309,7 +318,7 @@ internal class Understand(
             WEEKEND.containsMatchIn(text) ->
                 if (today.dayOfWeek == DayOfWeek.SUNDAY) today to today
                 else today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)).let { it to it.plusDays(1) }
-            else -> (readTiming(text.trimEnd(' ', '?'), now).date ?: today).let { it to it }
+            else -> wholeMonth(text, today) ?: (readTiming(text.trimEnd(' ', '?'), now).date ?: today).let { it to it }
         }
     }
 }
@@ -327,8 +336,12 @@ private val NEXT_VERB = Regex("$NEXT(?=(?:d'|de |à )?(?:${Vocabulary.INFINITIVE
 /** Après autre chose qu'une demande, seul un ordre net ouvre une nouvelle demande. */
 private val NEXT_REQUEST = Regex("$NEXT(?=(?:appelle|envoie|achète|réserve|ajoute|note|crée|mets|programme|planifie|rappeler|appeler|acheter|envoyer|réserver|payer)(?!\\p{L}))", I)
 private val NEXT_APPOINTMENT = Regex("$NEXT(?=(?:un |une |le |la )?(?:rdv|rendez-vous|réunion)(?!\\p{L}))", I)
+private val IT_IS = Regex("(?<=\\p{L}{3}),? c'est(?: pour)?$", I)
+private val LINKED = Regex("^(?:d'|de |à )(?=${Vocabulary.INFINITIVE})", I)
 private val NEXT_ANY = Regex(NEXT, I)
-private val DONE = Regex("^(?:j'ai|on a|nous avons) \\p{L}+(?:é|is)(?!\\p{L})", I)
+private val DONE = Regex("^(?:j'ai|on a|nous avons) (?!(?:kiné|ciné)(?!\\p{L}))\\p{L}+(?:é|is)(?!\\p{L})", I)
+private val BLOCK = Regex("^(?:bloque|cale|réserve)[rz]?(?:[- ]moi)?(?: (?:du temps|un créneau))? ", I)
+private val FOR = Regex("^pour (?:la |le |les |l')?", I)
 private val ORDERS = Regex("^${Vocabulary.CREATE}(?!\\p{L})", I)
 private val CREATE_HEAD = Regex("^${Vocabulary.CREATE}(?!\\p{L}) ?", I)
 private val BUYS = Regex("(?<!\\p{L})(?:faut|faudra|dois|doit|achet|prendre)", I)
