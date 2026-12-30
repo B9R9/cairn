@@ -92,6 +92,8 @@ internal class BookRecipe(
 ) {
     val key = foodKey(recipe.name)
     val traits = facts.flatMapTo(HashSet()) { it.contains }
+    /** [wanted] si le plat s'y prête, sinon son moment habituel. */
+    fun at(wanted: Moment) = if (wanted in moments) wanted else recipe.moment
 }
 
 private val MOMENTS = mapOf('s' to Moment.DINNER, 'm' to Moment.LUNCH, 'p' to Moment.BREAKFAST, 'd' to Moment.DESSERT)

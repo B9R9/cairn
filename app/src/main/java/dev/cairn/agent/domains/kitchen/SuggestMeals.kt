@@ -5,6 +5,8 @@ import java.time.ZoneId
 import kotlin.math.ceil
 import kotlin.random.Random
 
+/** Même quand presque tout est choisi, il reste de quoi hésiter. */
+private const val FEWEST = 4
 private const val RECENT_MILLIS = 14 * 24 * 60 * 60 * 1000L
 
 /** Un plat possible, avec ce qui sert à le comparer aux autres. */
@@ -48,7 +50,8 @@ internal fun suggestMeals(state: KitchenState, moment: Moment, now: Long, random
     val month = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).monthValue
     val kept = state.ideas.filter { it.picked && it.recipe.moment == moment }
     val seen = state.ideas.filter { !it.picked }.map { foodKey(it.recipe.name) }.toSet()
-    val busy = (state.planned.map { it.name } + kept.map { it.recipe.name }).map(::foodKey).toSet()
+    val elsewhere = state.ideas.filter { it.recipe.moment != moment }
+    val busy = (state.planned.map { it.name } + (kept + elsewhere).map { it.recipe.name }).map(::foodKey).toSet()
     val recent = state.eaten.filter { now - it.eatenAt!! < RECENT_MILLIS }.map { foodKey(it.name) }.toSet()
     val home = state.stock.map { it.food }.toSet()
     val tastes = tastes(state)
@@ -105,7 +108,7 @@ internal fun suggestMeals(state: KitchenState, moment: Moment, now: Long, random
         return s
     }
     return kept + buildList {
-        while (size < moment.ideas - kept.size && left.isNotEmpty()) {
+        while (size < maxOf(FEWEST, moment.ideas - kept.size) && left.isNotEmpty()) {
             val best = left.maxBy { score(it, size) }
             left -= best
             add(Idea(best.recipe))
@@ -144,7 +147,7 @@ internal fun searchBook(state: KitchenState, text: String = "", moment: Moment? 
 internal fun reasonFor(recipe: Recipe, state: KitchenState): String? {
     val foods = recipe.ingredients.filter { FOODS[it.food]?.perishable == true }
     foods.find { item -> state.stock.any { it.food == item.food } }?.let { return "${it.name} déjà à la maison" }
-    val others = state.planned.map { it.name to it.base } + state.ideas.map { it.recipe.name to it.recipe.ingredients }
+    val others = state.planned.map { it.name to it.base } + state.ideas.filter { it.picked }.map { it.recipe.name to it.recipe.ingredients }
     return foods.map { item -> item to others.filter { (name, list) -> name != recipe.name && list.any { it.food == item.food } } }
         .maxByOrNull { it.second.size }?.takeIf { it.second.isNotEmpty() }
         ?.let { (item, meals) -> "${item.name} aussi dans : ${meals.first().first}" }

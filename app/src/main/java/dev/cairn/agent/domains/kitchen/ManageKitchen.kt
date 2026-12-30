@@ -1,6 +1,9 @@
 package dev.cairn.agent.domains.kitchen
 
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,31 +38,35 @@ class ManageKitchen(
     // Repas
 
     /** Renvoie faux si le texte est à compléter. */
-    fun addRecipe(text: String, moment: Moment): Boolean {
+    fun addRecipe(text: String, moment: Moment = Moment.DINNER): Boolean {
         val s = _state.value
         val (name, written) = parseRecipe(text, s.known())
         if (name.isBlank()) return false
         if (written.isNotEmpty()) {
             val recipe = Recipe(name, moment, written, s.people)
-            change(s.plan(listOf(recipe)), "${recipe.name} est au menu, la liste est à jour." + warning(s, recipe))
+            planOne(s, recipe)
             return true
         }
-        val exact = findRecipe(name, s)
+        val exact = findRecipe(name, s)?.let { found -> bookRecipe(found.name)?.let { found.copy(moment = it.at(moment)) } ?: found }
         if (exact != null) return !refusedForAllergy(s, exact) && planOne(s, exact)
         val near = searchBook(s, name).let { found -> found.find { moment in it.moments } ?: found.firstOrNull() }
-        if (near != null) return planOne(s, near.recipe)
+        if (near != null) return planOne(s, near.recipe.copy(moment = near.at(moment)))
         say("Je ne connais pas « $name ». Écris ses ingrédients après deux points : « Quiche : 4 œufs, 20 cl de crème ».")
         return false
     }
 
-    private fun planOne(s: KitchenState, recipe: Recipe): Boolean {
-        change(s.plan(listOf(recipe)), "${recipe.name} est au menu, la liste est à jour.")
+    private fun planOne(s: KitchenState, recipe: Recipe, day: LocalDate? = freeDay(s.meals, recipe.moment, clock())): Boolean {
+        val at = day?.let { " (${mealTime(it, recipe.moment, clock().toLocalDate())})" }.orEmpty()
+        change(s.plan(listOf(recipe)) { day }, "${recipe.name} est au menu$at, la liste est à jour." + warning(s, recipe))
         return true
     }
 
-    fun planRecipe(recipe: Recipe) {
+    private fun clock() = LocalDateTime.ofInstant(Instant.ofEpochMilli(now()), ZoneId.systemDefault())
+
+    /** [day] null : le premier jour libre. */
+    fun planRecipe(recipe: Recipe, day: LocalDate? = null) {
         val s = _state.value
-        if (!refusedForAllergy(s, recipe)) planOne(s, recipe)
+        if (!refusedForAllergy(s, recipe)) planOne(s, recipe, day ?: freeDay(s.meals, recipe.moment, clock()))
     }
 
     private fun refusedForAllergy(s: KitchenState, recipe: Recipe): Boolean {
@@ -75,11 +82,39 @@ class ManageKitchen(
         items.mapNotNull { item -> s.rules.alerts(item.name).takeIf { it.isNotEmpty() }?.let { "${item.name} ${it.text()}" } }
             .let { if (it.isEmpty()) "" else " Attention, allergie : ${it.joinToString(". ")}." }
 
-    private fun KitchenState.plan(recipes: List<Recipe>, day: LocalDate? = null): KitchenState {
-        val first = (meals.maxOfOrNull { it.id } ?: 0) + 1
-        return copy(meals = meals + recipes.mapIndexed { i, r ->
-            Meal(first + i, r.name, r.moment, people, r.ingredients, r.people, day = day, baseSteps = r.steps, minutes = r.minutes)
+    /** [day] reçoit les repas déjà placés : deux dîners ajoutés ensemble ont chacun leur soir. */
+    private fun KitchenState.plan(recipes: List<Recipe>, day: (Recipe, List<Meal>) -> LocalDate?): KitchenState =
+        copy(meals = recipes.fold(meals) { placed, r ->
+            val id = (placed.maxOfOrNull { it.id } ?: 0) + 1
+            placed + Meal(id, r.name, r.moment, people, r.ingredients, r.people, day = day(r, placed), baseSteps = r.steps, minutes = r.minutes)
         })
+
+    private fun KitchenState.plan(recipes: List<Recipe>, day: () -> LocalDate?) = plan(recipes) { _, _ -> day() }
+
+    private fun changeMeal(id: Long, text: String? = null, next: (Meal) -> Meal) {
+        val s = _state.value
+        change(s.copy(meals = s.meals.map { if (it.id == id) next(it) else it }), text)
+    }
+
+    fun moveMeal(id: Long, day: LocalDate?, moment: Moment) = changeMeal(id) { it.copy(day = day, moment = moment) }
+
+    /** Donne un jour libre à chaque déjeuner et dîner qui n'en a pas. */
+    fun spreadMeals() {
+        val s = _state.value
+        val now = clock()
+        val waiting = s.planned.filter { it.day == null && it.moment in DAILY }.map { it.id }
+        val meals = waiting.fold(s.meals) { meals, id -> meals.map { if (it.id == id) it.copy(day = freeDay(meals, it.moment, now)) else it } }
+        change(s.copy(meals = meals), "${waiting.size} repas répartis. Touche un plat pour changer son jour.")
+    }
+
+    /** Écrites pour les personnes du repas. Sans texte, celles du livre reviennent. */
+    fun setSteps(id: Long, text: String) {
+        val written = text.lines().map { it.trim().replace(Regex("^\\d+[.)]\\s*"), "") }.filter { it.isNotEmpty() }
+        changeMeal(id, if (written.isEmpty()) "Étapes remises comme avant." else "Étapes enregistrées.") { meal ->
+            val book = bookRecipe(meal.name)?.recipe
+            val steps = written.ifEmpty { book?.let { scaleSteps(it.steps, it.people, meal.people) }.orEmpty() }
+            meal.copy(base = meal.ingredients, basePeople = meal.people, baseSteps = steps)
+        }
     }
 
     /** Pour un repas noté sans recette. Renvoie faux si aucun ingrédient n'est lu. */
@@ -118,7 +153,7 @@ class ManageKitchen(
                 val book = findRecipe(meal.name, s)
                 val recipe = if (meal.ingredients.isEmpty() && book != null) book.copy(moment = meal.moment)
                 else Recipe(meal.name, meal.moment, meal.ingredients, s.people)
-                change(s.plan(listOf(recipe), day), "${recipe.name} est au menu." + warning(s, recipe))
+                change(s.plan(listOf(recipe)) { day }, "${recipe.name} est au menu." + warning(s, recipe))
             }
         }
         return null
@@ -126,8 +161,7 @@ class ManageKitchen(
 
     fun setMealPeople(id: Long, people: Int) {
         if (people !in PEOPLE) return
-        val s = _state.value
-        change(s.copy(meals = s.meals.map { if (it.id == id) it.copy(people = people) else it }))
+        changeMeal(id) { it.copy(people = people) }
     }
 
     fun setPeople(people: Int) { if (people in PEOPLE) change(_state.value.copy(people = people)) }
@@ -167,7 +201,7 @@ class ManageKitchen(
         val s = _state.value
         val meal = s.meals.find { it.id == id } ?: return
         val recipe = meal.asRecipe()
-        if (!refusedForAllergy(s, recipe)) change(s.plan(listOf(recipe)), "${meal.name} est de nouveau au menu.")
+        if (!refusedForAllergy(s, recipe)) planOne(s, recipe)
     }
 
     /** Toucher la note déjà donnée l'efface. */
@@ -186,13 +220,31 @@ class ManageKitchen(
     fun suggest(moment: Moment) {
         val s = _state.value
         val ideas = suggestMeals(s, moment, now(), random)
-        if (ideas.isEmpty()) return say("Aucune recette ne correspond. Change de régime, de temps ou d'aliments à éviter dans « Le foyer ».")
+        if (ideas.none { !it.picked }) return say("Aucune recette ne correspond. Change de régime, de temps ou d'aliments à éviter dans « Le foyer ».")
         change(s.copy(ideas = s.ideas.filter { it.recipe.moment != moment } + ideas))
     }
 
-    fun pick(name: String, picked: Boolean) {
+    private fun decide(name: String, next: (Idea) -> Idea) {
         val s = _state.value
-        change(s.copy(ideas = s.ideas.map { if (it.recipe.name == name) it.copy(picked = picked) else it }))
+        change(s.copy(ideas = s.ideas.map { if (it.recipe.name == name) next(it) else it }))
+    }
+
+    /** Oui, ou non pour cette fois. */
+    fun pick(name: String, picked: Boolean) = decide(name) { it.copy(picked = picked, passed = !picked) }
+
+    /** La carte revient devant les autres. */
+    fun reopenIdea(name: String) {
+        val s = _state.value
+        val idea = s.ideas.find { it.recipe.name == name } ?: return
+        change(s.copy(ideas = listOf(Idea(idea.recipe)) + (s.ideas - idea)))
+    }
+
+    /** « Choisis pour moi » : complète jusqu'à une semaine de repas. */
+    fun pickForMe(moment: Moment) {
+        val s = _state.value
+        val missing = WEEK - s.ideas.count { it.picked && it.recipe.moment == moment }
+        val chosen = s.ideas.filter { it.recipe.moment == moment && !it.picked && !it.passed }.take(maxOf(0, missing)).toSet()
+        change(s.copy(ideas = s.ideas.map { if (it in chosen) it.copy(picked = true) else it }))
     }
 
     fun refuse(name: String) {
@@ -212,13 +264,13 @@ class ManageKitchen(
         val s = _state.value
         val picked = s.ideas.filter { it.picked }.map { it.recipe }
         if (picked.isEmpty()) return
+        val now = clock()
         change(
-            s.plan(picked).copy(ideas = s.ideas.filter { !it.picked }),
-            if (picked.size == 1) "1 repas ajouté, la liste est à jour." else "${picked.size} repas ajoutés, la liste est à jour.",
+            s.plan(picked) { recipe, placed -> freeDay(placed, recipe.moment, now) }.copy(ideas = s.ideas.filter { !it.picked }),
+            if (picked.size == 1) "1 repas ajouté, la liste est à jour."
+            else "${picked.size} repas ajoutés et répartis sur les jours libres. La liste est à jour.",
         )
     }
-
-    fun clearIdeas() = change(_state.value.copy(ideas = emptyList()))
 
     // Liste
 

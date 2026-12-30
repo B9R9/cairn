@@ -1,7 +1,9 @@
 package dev.cairn.agent.domains.kitchen
 
+import dev.cairn.agent.domains.items.dayLabel
 import java.text.Normalizer
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.math.ceil
 import kotlin.math.round
 
@@ -33,7 +35,7 @@ data class Ingredient(val name: String, val quantity: Double?, val unit: Measure
 
 enum class Moment(val label: String, val plural: String, val ideas: Int) {
     DINNER("Dîner", "Dîners", 14),
-    LUNCH("Midi", "Midis", 10),
+    LUNCH("Déjeuner", "Déjeuners", 10),
     BREAKFAST("Petit déjeuner", "Petits déjeuners", 5),
     /** Jamais proposé avec les idées de la semaine. */
     DESSERT("Dessert", "Desserts", 0),
@@ -63,7 +65,7 @@ data class Meal(
 data class Rating(val name: String, val stars: Int = 0, val refused: Boolean = false)
 
 /** Recette proposée, pas encore au menu. */
-data class Idea(val recipe: Recipe, val picked: Boolean = false)
+data class Idea(val recipe: Recipe, val picked: Boolean = false, val passed: Boolean = false)
 
 data class KitchenState(
     /** Personnes à table par défaut, réglable ensuite repas par repas. */
@@ -88,6 +90,23 @@ data class KitchenState(
     val eaten get() = meals.filter { it.eatenAt != null }.sortedByDescending { it.eatenAt }
     fun stars(meal: String) = ratings[foodKey(meal)]?.stars ?: 0
 }
+
+/** Les repas qui ont leur place chaque jour ; les autres se prennent quand on veut. */
+internal val DAILY = listOf(Moment.LUNCH, Moment.DINNER)
+internal const val WEEK = 7
+
+/** Le premier jour sans repas à ce moment, à partir de [now]. Null pour un petit déjeuner ou un dessert. */
+internal fun freeDay(meals: List<Meal>, moment: Moment, now: LocalDateTime): LocalDate? {
+    if (moment !in DAILY) return null
+    val taken = meals.filter { it.eatenAt == null && it.moment == moment }.mapNotNull { it.day }.toSet()
+    // Trop tard pour prévoir le repas du jour.
+    val over = now.hour >= if (moment == Moment.LUNCH) 14 else 21
+    return generateSequence(now.toLocalDate().plusDays(if (over) 1 else 0)) { it.plusDays(1) }.first { it !in taken }
+}
+
+/** « demain, dîner », dans une phrase. */
+internal fun mealTime(day: LocalDate, moment: Moment, today: LocalDate) =
+    dayLabel(day, today).replaceFirstChar { it.lowercase() } + ", " + moment.label.lowercase()
 
 private val SMALL_WORDS = setOf("de", "du", "des", "d", "la", "le", "les", "l", "a", "au", "aux")
 
