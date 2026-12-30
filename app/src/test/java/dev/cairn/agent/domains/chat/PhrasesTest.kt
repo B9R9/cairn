@@ -25,6 +25,8 @@ class PhrasesTest {
     @Test fun `les phrases de reference sont comprises`() = check("phrases.txt")
     @Test fun `les phrases de controle sont comprises`() = check("phrases-controle.txt")
 
+    @Test fun `les phrases de la troisieme serie sont comprises`() = check("phrases-3.txt")
+
     private fun check(file: String) {
         val lines = javaClass.getResource("/chat/$file")!!.readText().lines().filter { " => " in it && !it.startsWith("#") }
         val wrong = lines.mapNotNull { line ->
