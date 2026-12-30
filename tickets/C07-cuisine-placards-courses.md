@@ -2,7 +2,7 @@
 
 ← [Retour à l'Index des Cycles](INDEX.md) · Réf. : [roadmap.md](../roadmap.md) · [spec.md](../spec.md)
 
-* **Statut du cycle :** `[ ] TODO`
+* **Statut du cycle :** `[~] EN COURS`
 * **Phase :** Phase 3 — Cuisine, Placards, OCR, Mails & Web
 * **Prérequis (`depends_on`) :** `C01`, `C02`
 * **Débloque :** `C08`, `C10`, `C12`
@@ -96,4 +96,4 @@
 ## 4. Journal & Notes
 * *Début :* —
 * *Fin / PR :* —
-* *Notes / Blocages :* —
+* *Notes / Blocages :* repas, liste, placard, votes et idées sont dans `domains/kitchen` (« Coursy »), enregistrés dans `kitchen.json` plutôt que dans Room. Restent : seuils critiques, dates courtes et fichiers Obsidian.
