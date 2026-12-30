@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,12 +25,18 @@ import androidx.compose.ui.unit.dp
 
 private val TIMES = listOf(20, 30, 45, 60, null)
 
+/** Où garder une copie des données, au choix de la personne. */
+internal class BackupFiles(val save: () -> Unit, val restore: () -> Unit)
+
 /** Qui mange, et ce que l'on ne propose pas. */
 @Composable
-internal fun Household(state: KitchenState, kitchen: ManageKitchen) {
+internal fun Household(state: KitchenState, kitchen: ManageKitchen, backup: BackupFiles) {
     var avoided by rememberSaveable { mutableStateOf(state.avoided.joinToString(", ")) }
     var allergies by rememberSaveable { mutableStateOf(state.rules.otherAllergies.joinToString(", ")) }
     val rules = state.rules
+    // Une sauvegarde restaurée ou une annulation change ces textes sans qu'on les écrive.
+    LaunchedEffect(state.avoided) { if (avoided.words() != state.avoided) avoided = state.avoided.joinToString(", ") }
+    LaunchedEffect(rules.otherAllergies) { if (allergies.words() != rules.otherAllergies) allergies = rules.otherAllergies.joinToString(", ") }
     Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
         Text("À table d'habitude, pour les prochains repas", style = MaterialTheme.typography.bodyMedium)
         Stepper(people(state.people), "Le foyer", { kitchen.setPeople(state.people - 1) }) { kitchen.setPeople(state.people + 1) }
@@ -64,6 +72,13 @@ internal fun Household(state: KitchenState, kitchen: ManageKitchen) {
                 Text(rating.name, Modifier.weight(1f))
                 TextButton({ kitchen.allowAgain(key) }) { Text("Proposer à nouveau") }
             }
+        }
+
+        Text("Sauvegarde", style = MaterialTheme.typography.titleSmall)
+        Hint("Si tu désinstalles Cairn ou changes de téléphone, Coursy part avec. Le fichier contient aussi vos allergies : garde-le dans un endroit à toi.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(backup.save) { Text("Sauvegarder") }
+            OutlinedButton(backup.restore) { Text("Restaurer") }
         }
     }
 }

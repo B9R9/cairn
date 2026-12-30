@@ -20,6 +20,8 @@ data class ReceiptLine(
     val estimated: Boolean,
     /** L'article n'a pas été reconnu : le nom est celui du ticket. */
     val unknown: Boolean,
+    /** Le nom proposé, avant correction. */
+    val read: String = name,
 )
 
 /** Le nom à gauche et le prix à droite sont lus séparément : on les remet sur la même ligne. */
@@ -113,13 +115,22 @@ internal fun recognizeFood(ticket: String): Food? {
     }
 }
 
+/** Le même article d'un ticket à l'autre, quels que soient le format et la quantité. */
+internal fun ticketKey(ticket: String) = unaccented(ticket).replace(Regex("\\d+([.,]\\d+)?\\s*(kg|g|l|dl|cl|ml|kpl)\\b"), " ")
+    .replace(Regex("[^a-z ]"), " ").split(' ').filter { it.length > 1 }.joinToString(" ")
+
+/** Les noms à retenir : ceux que la relecture a changés, ou confirmés faute de les reconnaître. */
+internal fun learnedFrom(lines: List<ReceiptLine>): Map<String, String> =
+    lines.filter { it.name.isNotBlank() && (it.unknown || it.name.trim() != it.read) }.associate { ticketKey(it.ticket) to it.name.trim() } - ""
+
 /** Lit les lignes d'un ticket finlandais (ou français) et les ramène aux unités de la liste. Rien n'est inventé. */
 internal fun parseReceipt(rows: List<String>, state: KitchenState): List<ReceiptLine> {
     val wanted = shoppingList(state).toBuy.associateBy { it.item.food }
     return purchases(rows).mapIndexed { index, purchase ->
         val plain = unaccented(purchase.text)
-        val food = recognizeFood(purchase.text)
-        val key = food?.let { foodKey(it.name) }
+        val taught = state.learned[ticketKey(purchase.text)]
+        val food = if (taught != null) RECEIPT_FOODS[foodKey(taught)] else recognizeFood(purchase.text)
+        val key = (food?.name ?: taught)?.let(::foodKey)
         val line = wanted[key]
         val example = line?.item?.copy(quantity = line.quantity) ?: BOOK_USE[key]
 
@@ -156,8 +167,8 @@ internal fun parseReceipt(rows: List<String>, state: KitchenState): List<Receipt
             else -> purchase.count to false
         }
         ReceiptLine(
-            index, purchase.text, food?.name ?: purchase.text.lowercase().replaceFirstChar { it.uppercase() },
-            quantity?.let(::plainNumber).orEmpty(), unit, estimated, unknown = food == null,
+            index, purchase.text, taught ?: food?.name ?: purchase.text.lowercase().replaceFirstChar { it.uppercase() },
+            quantity?.let(::plainNumber).orEmpty(), unit, estimated, unknown = food == null && taught == null,
         )
     }
 }
