@@ -53,6 +53,8 @@ internal data class EntryForm(
     val shared: Boolean = false,
     /** Rôles choisis à la main ; null : personne écartée. Ils passent avant ceux que Cairn reconnaît. */
     val people: Map<Long, PersonRole?> = emptyMap(),
+    /** Pour une action ou un rendez-vous daté ; [date] en est la prochaine fois. */
+    val repeat: Repeat? = null,
 ) {
     /** Rôles à afficher et à enregistrer, limités aux personnes de [known]. */
     fun roles(known: List<PersonEntity>): Map<Long, PersonRole> {
@@ -65,6 +67,20 @@ internal data class EntryForm(
 
     fun millis(zone: ZoneId): Long? =
         date?.atTime(time ?: LocalTime.MIDNIGHT)?.atZone(zone)?.toInstant()?.toEpochMilli()
+
+    val repeats get() = kind == EntryKind.ACTION || kind == EntryKind.EVENT
+
+    /** Répétition à enregistrer. */
+    private val rule get() = repeat?.takeIf { repeats && date != null }?.on(date!!)?.toRule()
+
+    fun withDate(next: LocalDate?) = copy(date = next, repeat = next?.let { repeat?.movedTo(it) })
+
+    /** Sans date, la première fois est aujourd'hui. */
+    fun withRepeat(next: Repeat?, today: LocalDate): EntryForm {
+        if (next == null) return copy(repeat = null)
+        val from = date ?: today
+        return next.on(from).let { copy(repeat = it, date = it.first(from)) }
+    }
 
     /** Ce qui empêche d'enregistrer, ou null. */
     fun problem(now: Long, zone: ZoneId): String? = when {
@@ -108,19 +124,21 @@ internal data class EntryForm(
     fun newItem(parentId: Long?, zone: ZoneId) = NewItem(
         kind = if (kind == EntryKind.NOTE) ItemKind.NOTE else ItemKind.ACTION,
         title = title, details = details, importance = importance,
-        dueAt = millis(zone), dueHasTime = time != null, parentId = parentId, source = source, shared = shared,
+        dueAt = millis(zone), dueHasTime = time != null, parentId = parentId, source = source, shared = shared, repeat = rule,
     )
 
     fun applyTo(item: ItemEntity, zone: ZoneId) = item.copy(
         title = title.trim(), details = details.trim(), importance = importance,
-        dueAt = millis(zone), dueHasTime = date != null && time != null, shared = shared,
+        dueAt = millis(zone), dueHasTime = date != null && time != null, shared = shared, repeat = rule,
     )
 
     fun draft(zone: ZoneId) = CalendarEventDraft(
         title = title.trim(),
-        startIso = date!!.atTime(time!!).atZone(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+        // Android attend que la première fois suive la règle.
+        startIso = (repeat?.on(date!!)?.first(date) ?: date!!).atTime(time!!).atZone(zone).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
         durationMin = durationMin,
         location = location.trim().ifEmpty { null },
+        repeat = rule,
     )
 
     /** [before] : départ modifié, dont les éléments déjà cochés le restent. */
@@ -142,6 +160,7 @@ internal data class EntryForm(
         kind.name, title, details, importance.name, date?.toString().orEmpty(),
         time?.toString().orEmpty(), "$durationMin", location, context.name, checklist, source.name,
         "$shared", people.entries.joinToString(",") { (id, role) -> "$id:${role?.name.orEmpty()}" },
+        repeat?.toRule().orEmpty(),
     )
 
     companion object {
@@ -158,10 +177,12 @@ internal data class EntryForm(
                     // Une personne citée mais écartée à l'enregistrement ne doit pas revenir d'elle-même.
                     people = recognizePeople(entry.item.title + "\n" + entry.item.details, known).mapValues { null } +
                         entry.people.filter { it.personId != ME }.associate { it.personId to it.role },
+                    repeat = Repeat.parse(entry.item.repeat),
                 )
                 is FeedEntry.Proposal -> EntryForm(
                     kind = EntryKind.EVENT, title = entry.draft.title, date = date, time = time,
                     durationMin = entry.draft.durationMin, location = entry.draft.location.orEmpty(),
+                    repeat = Repeat.parse(entry.draft.repeat),
                 )
                 is FeedEntry.Departure -> EntryForm(
                     kind = EntryKind.DEPARTURE, title = entry.plan.label, date = date, time = time,
@@ -183,6 +204,8 @@ internal data class EntryForm(
                 val (id, role) = entry.split(':')
                 id.toLong() to role.ifEmpty { null }?.let(PersonRole::valueOf)
             },
+            // Absent des conversations enregistrées avant les répétitions.
+            Repeat.parse(it.getOrNull(13)),
         )
     }
 }

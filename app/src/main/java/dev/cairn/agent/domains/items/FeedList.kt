@@ -140,12 +140,14 @@ private fun facts(entry: FeedEntry, today: LocalDate, zone: ZoneId): String = bu
     when (entry) {
         is FeedEntry.Own -> {
             entry.item.dueAt?.let { add(whenLabel(it, entry.item.dueHasTime, today, zone)) }
+            Repeat.parse(entry.item.repeat)?.let { add(it.label()) }
             addAll(entry.sharingLabels)
             entry.item.details.lineSequence().firstOrNull { it.isNotBlank() }?.let { add(it.trim()) }
             if (isEmpty() && entry.item.kind == ItemKind.NOTE) add(whenLabel(entry.createdAt, true, today, zone))
         }
         is FeedEntry.Proposal -> {
             add(whenLabel(entry.at, true, today, zone))
+            Repeat.parse(entry.draft.repeat)?.let { add(it.label()) }
             entry.draft.location?.let { add(it) }
         }
         is FeedEntry.Departure -> add("Départ · " + dayLabel(entry.at.toDay(zone), today))

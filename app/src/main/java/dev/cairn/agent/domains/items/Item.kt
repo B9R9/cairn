@@ -43,6 +43,10 @@ data class ItemEntity(
     @ColumnInfo(defaultValue = "0") val shared: Boolean = false,
     /** Personne qui a envoyé l'item, ou null s'il vient de ce téléphone. */
     @ColumnInfo(name = "author_id") val authorId: Long? = null,
+    /** Règle de [Repeat] : l'action cochée laisse place à la suivante. */
+    @ColumnInfo(name = "repeat_rule") val repeat: String? = null,
+    /** Action créée quand celle-ci a été cochée. */
+    @ColumnInfo(name = "next_id") val nextId: Long? = null,
 )
 
 /** Item à créer : voir [ItemRepository.create]. */
@@ -57,6 +61,7 @@ data class NewItem(
     val source: ItemSource = ItemSource.MANUAL,
     val shared: Boolean = false,
     val authorId: Long? = null,
+    val repeat: String? = null,
 )
 
 @Dao
@@ -78,9 +83,6 @@ interface ItemDao {
 
     @Query("SELECT * FROM items WHERE kind = 'NOTE'")
     suspend fun notes(): List<ItemEntity>
-
-    @Query("UPDATE items SET done = :done, updated_at = :now WHERE id = :id")
-    suspend fun setDone(id: Long, done: Boolean, now: Long)
 
     @Query("UPDATE items SET doc_uri = :docUri WHERE id = :id")
     suspend fun setDocUri(id: Long, docUri: String?)

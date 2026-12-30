@@ -190,6 +190,7 @@ private fun detailFacts(entry: FeedEntry, today: LocalDate, zone: ZoneId): List<
             entry.item.dueAt?.let {
                 add((if (entry.item.kind == ItemKind.ACTION) "Échéance" else "Date") to moment(it, entry.item.dueHasTime))
             }
+            Repeat.parse(entry.item.repeat)?.let { add("Répétition" to it.label()) }
             if (entry.importance != Importance.NORMAL) add("Importance" to entry.importance.label)
             if (entry.item.shared || entry.people.isNotEmpty()) {
                 add("Visibilité" to if (entry.item.shared) "Partagé, connexion simulée" else "Privé")
@@ -207,6 +208,7 @@ private fun detailFacts(entry: FeedEntry, today: LocalDate, zone: ZoneId): List<
         }
         is FeedEntry.Proposal -> {
             add("Quand" to "${moment(entry.at, true)}, ${durationLabel(entry.draft.durationMin)}")
+            Repeat.parse(entry.draft.repeat)?.let { add("Répétition" to it.label()) }
             entry.draft.location?.let { add("Lieu" to it) }
         }
         is FeedEntry.Departure -> {

@@ -236,6 +236,7 @@ private fun summary(form: EntryForm, kitchen: KitchenState): String {
 
 private fun details(form: EntryForm, today: LocalDate, zone: ZoneId): String? = listOfNotNull(
     form.millis(zone)?.let { whenLabel(it, form.time != null, today, zone) },
+    form.repeat?.label(),
     form.location.takeIf { it.isNotBlank() }?.let { "chez $it" },
     "Important".takeIf { form.importance == Importance.HIGH },
     form.details.takeIf { it.isNotBlank() && form.kind.kitchen == null },

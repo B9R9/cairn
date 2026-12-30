@@ -102,6 +102,25 @@ class CombinationsTest {
         tasks.flatMap { task -> listOf(action("$task ${at.said}", task, at), action("${at.said} il faut $task", task, at)) }
     })
 
+    @Test fun `chaque repetition se lit au debut comme a la fin`() {
+        val said = mapOf(
+            "tous les lundis" to "Tous les lundis", "chaque mardi" to "Tous les mardis", "tous les mardis et vendredis" to "Tous les mardis et vendredis",
+            "tous les jours" to "Tous les jours", "tous les matins" to "Tous les jours", "chaque soir" to "Tous les jours",
+            "tous les deux jours" to "Tous les 2 jours", "toutes les deux semaines" to "Toutes les 2 semaines, le mercredi",
+            "un jeudi sur deux" to "Toutes les 2 semaines, le jeudi", "une fois par semaine" to "Tous les mercredis",
+            "le 5 de chaque mois" to "Tous les mois, le 5", "chaque premier lundi du mois" to "Tous les mois, le premier lundi",
+            "tous les ans" to "Tous les ans", "tous les trois mois" to "Tous les 3 mois, le 30", "à chaque fin de mois" to "Tous les mois, le dernier jour",
+        )
+        val wrong = said.flatMap { (moment, label) ->
+            tasks.flatMap { listOf("$it $moment", "$moment il faut $it", "$moment $it") }.mapNotNull { phrase ->
+                val form = understand.understand(phrase, ItemSource.MANUAL, KitchenState()).forms.singleOrNull()
+                val right = form?.kind == EntryKind.ACTION && form.repeat?.label() == label && form.date != null && tasks.any { it.capitalized() == form.title }
+                if (right) null else "$phrase : ${form?.kind} ${form?.title} ${form?.date} ${form?.repeat?.label()}"
+            }
+        }
+        assertTrue("${wrong.size} répétitions mal lues\n" + wrong.take(40).joinToString("\n"), wrong.isEmpty())
+    }
+
     @Test fun `un rendez-vous a chaque heure`() = check(hours.flatMap { at ->
         meetings.flatMap { meeting ->
             val expected = meeting.capitalized()

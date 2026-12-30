@@ -7,11 +7,13 @@ import dev.cairn.agent.domains.capture.CaptureResult
 import dev.cairn.agent.domains.capture.CaptureSource
 import dev.cairn.agent.domains.capture.IndexVaultNotes
 import dev.cairn.agent.domains.capture.stripFrontmatter
+import dev.cairn.agent.domains.sharing.Response
 import dev.cairn.agent.shared.db.CairnDatabase
 import dev.cairn.agent.shared.db.VaultFtsEntity
 import dev.cairn.agent.shared.vault.VaultGateway
 import dev.cairn.agent.shared.vault.VaultNotConfigured
 import dev.cairn.agent.shared.vault.VaultPermissionLost
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -55,7 +57,39 @@ class ItemRepository(
         ids.first()
     }
 
-    suspend fun setDone(id: Long, done: Boolean) = dao.setDone(id, done, now())
+    /** Cocher une action répétée crée la suivante, dont l'échéance est renvoyée. Décocher la retire. */
+    suspend fun setDone(id: Long, done: Boolean): Long? = mutex.withLock {
+        database.withTransaction {
+            val item = dao.byId(id)?.takeIf { it.done != done } ?: return@withTransaction null
+            val time = now()
+            if (!done) {
+                val next = item.nextId?.let { dao.byId(it) }
+                if (next != null && !next.done) dao.delete(next.id)
+                // Une suite déjà faite porte la répétition : la garder ici la doublerait.
+                val repeat = item.repeat.takeIf { next?.done != true }
+                dao.update(item.copy(done = false, nextId = null, repeat = repeat, updatedAt = time))
+                return@withTransaction null
+            }
+            val next = nextDue(item, time)?.let { due ->
+                val copy = item.copy(id = 0, dueAt = due, createdAt = time, updatedAt = time)
+                val nextId = dao.insert(copy)
+                // Chacun doit répondre à nouveau pour la nouvelle date.
+                val sharing = database.sharingDao()
+                sharing.insertLinks(sharing.links(id).map { it.copy(itemId = nextId, response = Response.PENDING) })
+                nextId to due
+            }
+            dao.update(item.copy(done = true, nextId = next?.first, updatedAt = time))
+            next?.second
+        }
+    }
+
+    private fun nextDue(item: ItemEntity, now: Long): Long? {
+        val repeat = Repeat.parse(item.repeat) ?: return null
+        val zone = ZoneId.systemDefault()
+        val last = Instant.ofEpochMilli(item.dueAt ?: return null).atZone(zone)
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        return repeat.next(last.toLocalDate(), today)?.atTime(last.toLocalTime())?.atZone(zone)?.toInstant()?.toEpochMilli()
+    }
 
     suspend fun update(item: ItemEntity): String? = mutex.withLock {
         val before = dao.byId(item.id) ?: return "Cet item n'existe plus."
@@ -165,7 +199,7 @@ class ItemRepository(
             kind = item.kind, title = item.title.trim(), details = item.details.trim(),
             importance = item.importance, dueAt = item.dueAt, dueHasTime = item.dueHasTime,
             parentId = item.parentId, source = item.source, createdAt = time, updatedAt = time,
-            shared = item.shared, authorId = item.authorId,
+            shared = item.shared, authorId = item.authorId, repeat = item.repeat,
         )
     }
 
