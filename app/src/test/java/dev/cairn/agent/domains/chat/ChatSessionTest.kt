@@ -1,8 +1,12 @@
 package dev.cairn.agent.domains.chat
 
+import dev.cairn.agent.domains.items.EntryForm
+import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.ItemSource
 import dev.cairn.agent.domains.kitchen.KitchenState
 import java.io.File
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -52,6 +56,23 @@ class ChatSessionTest {
         assertEquals(ProposalStatus.PENDING, second.status)
         assertEquals(first.form.date, second.form.date)
         assertTrue(!second.form.incomplete)
+    }
+
+    @Test fun `la reponse dite finit par la question`() {
+        val today = LocalDate.of(2026, 12, 30)
+        fun reply(text: String, vararg forms: EntryForm) =
+            spokenReply(ChatMessage(1, false, text, forms.map { Proposal(it) }), KitchenState(), today)
+        val dentist = EntryForm(EntryKind.EVENT, "Dentiste", date = today.plusDays(1))
+
+        assertEquals(
+            "Voilà ce que j'ai compris. Dans Agenda : Dentiste, demain. À quelle heure ?",
+            reply("Voilà ce que j'ai compris. À quelle heure ?", dentist),
+        )
+        assertEquals(
+            "Voilà ce que j'ai compris. Dans Agenda : Dentiste, demain, à 14 heures 30.",
+            reply("Voilà ce que j'ai compris.", dentist.copy(time = LocalTime.of(14, 30))),
+        )
+        assertEquals("Demain : 9 heures Dentiste. Appeler Paul", reply("Demain :\n• 09:00 Dentiste\n• Appeler Paul"))
     }
 
     @Test fun `un rappel a heure fixe dit qu'il ne sonnera pas`() = runTest {

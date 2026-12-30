@@ -36,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,10 +65,12 @@ import dev.cairn.agent.domains.chat.ChatActions
 import dev.cairn.agent.domains.chat.ChatScreen
 import dev.cairn.agent.domains.chat.ProposalStatus
 import dev.cairn.agent.domains.chat.Question
+import dev.cairn.agent.domains.chat.ReplyVoice
 import dev.cairn.agent.domains.chat.agendaText
 import dev.cairn.agent.domains.chat.incomplete
 import dev.cairn.agent.domains.chat.mealsText
 import dev.cairn.agent.domains.chat.shoppingText
+import dev.cairn.agent.domains.chat.spokenReply
 import dev.cairn.agent.domains.focus.FocusDashboardCard
 import dev.cairn.agent.domains.focus.FocusNotifications
 import dev.cairn.agent.domains.focus.FocusSchedule
@@ -152,6 +155,8 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     var brainstorming by rememberSaveable { mutableStateOf(false) }
 
     /** Une dictée couperait le micro d'une séance en cours : on rouvre plutôt la séance. */
+    val voice = remember { ReplyVoice(ctx) }
+    DisposableEffect(voice) { onDispose { voice.release() } }
     var talking by rememberSaveable { mutableStateOf(false) }
     val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         talking = granted
@@ -159,6 +164,8 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     }
     fun speak() {
         tab = Tab.CHAT
+        // Le micro entendrait la réponse en cours.
+        voice.stop()
         when {
             app.brainstorm.state.value.isActive -> brainstorming = true
             ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> talking = true
@@ -271,6 +278,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     val chat by app.chat.messages.collectAsState()
     val kitchen by app.kitchen.state.collectAsState()
     fun send(text: String, source: ItemSource) {
+        voice.stop()
         scope.launch {
             app.chat.send(text, source, kitchen) { question ->
                 when (question) {
@@ -288,6 +296,9 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                     Question.Unknown -> "Je ne sais pas encore répondre à ça. Je sais te donner ton programme, tes repas et tes courses."
                 }
             }
+            // À qui parle, Cairn répond à voix haute ; à qui écrit, en silence.
+            if (source == ItemSource.VOICE) app.chat.messages.value.lastOrNull()?.takeIf { !it.mine }
+                ?.let { voice.say(spokenReply(it, kitchen, today)) }
         }
     }
     suspend fun addFromChat(message: Long, index: Int) {
@@ -419,7 +430,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         ChatActions(
                             send = { send(it, ItemSource.MANUAL) },
                             speak = ::speak,
-                            brainstorm = { brainstorming = true },
+                            brainstorm = { voice.stop(); brainstorming = true },
                             add = { message, index -> scope.launch { addFromChat(message, index) } },
                             addAll = { message ->
                                 scope.launch {
