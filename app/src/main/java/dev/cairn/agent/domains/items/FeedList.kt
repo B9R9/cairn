@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,7 +44,8 @@ internal class FeedActions(
 )
 
 internal const val TO_DO = "À faire"
-internal const val SCHEDULE = "Au programme"
+internal const val AHEAD = "À venir"
+internal const val OVER = "Passé"
 
 /** Seul ce qui attend une réponse est compté : un total de tâches ne ferait que peser. */
 private val COUNTED = setOf("On t'attend", "À revoir", "À valider")
@@ -57,11 +59,11 @@ internal fun LazyListScope.sections(
         item(key = "section:${section.title}") { SectionTitle(section.title, section.entries.size.takeIf { section.title in COUNTED }) }
         itemsIndexed(section.entries, key = { _, it -> it.key }) { i, it ->
             // Seules les tâches du jour forment la pile de galets colorés : une longue liste reste calme.
-            FeedRow(it, today, zone, actions, pebble = i.takeIf { section.title == TO_DO })
+            FeedRow(it, today, zone, actions, pebble = i.takeIf { section.title == TO_DO }, over = section.title == OVER)
         }
         if (section.waiting.isNotEmpty()) {
             val isOpen = section.title in open
-            if (isOpen) items(section.waiting, key = { it.key }) { FeedRow(it, today, zone, actions) }
+            if (isOpen) items(section.waiting, key = { it.key }) { FeedRow(it, today, zone, actions, over = section.title == OVER) }
             item(key = "waiting:${section.title}") {
                 TextButton({ onOpen(section.title) }, Modifier.padding(horizontal = 16.dp)) { Text(if (isOpen) "Replier" else "Peut attendre") }
             }
@@ -78,9 +80,12 @@ internal fun SectionTitle(title: String, count: Int? = null) {
     )
 }
 
-/** Une ligne : description courte, date ou contexte, et l'action la plus utile à portée de pouce. */
+/**
+ * Une ligne : description courte, date ou contexte, et l'action la plus utile à portée de pouce.
+ * [over] : c'est passé, la ligne s'efface et ne propose plus d'action.
+ */
 @Composable
-internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: FeedActions, pebble: Int? = null) {
+internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: FeedActions, pebble: Int? = null, over: Boolean = false) {
     val context = LocalContext.current
     val own = (entry as? FeedEntry.Own)?.item
     val done = own?.done == true
@@ -91,9 +96,15 @@ internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: 
         Modifier.padding(horizontal = if (piled) (36 - 10 * pebble!!.coerceAtMost(2)).dp else 16.dp, vertical = if (piled) 3.dp else 4.dp)
             .fillMaxWidth()
             .clip(if (piled) PebbleShape(pebble!!) else MaterialTheme.shapes.medium)
-            .background(if (piled) PEBBLE_COLORS[pebble!!.mod(PEBBLE_COLORS.size)] else MaterialTheme.colorScheme.surfaceContainer)
+            .background(
+                when {
+                    piled -> PEBBLE_COLORS[pebble!!.mod(PEBBLE_COLORS.size)]
+                    over -> Color.Transparent
+                    else -> MaterialTheme.colorScheme.surfaceContainer
+                }
+            )
             .clickable { actions.open(entry) }
-            .heightIn(min = if (piled) 88.dp else 64.dp)
+            .heightIn(min = if (piled) 88.dp else if (over) 48.dp else 64.dp)
             .padding(start = if (piled) 10.dp else 0.dp, end = if (piled) 18.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -111,11 +122,11 @@ internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: 
                 )
             }
         }
-        Column(Modifier.weight(1f).padding(top = 10.dp, bottom = 10.dp, end = 8.dp), Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f).padding(top = if (over) 4.dp else 10.dp, bottom = if (over) 4.dp else 10.dp, end = 8.dp), Arrangement.spacedBy(2.dp)) {
             Text(
                 entry.title,
                 style = if (piled) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                color = if (done || over) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                 textDecoration = if (done) TextDecoration.LineThrough else null,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
@@ -129,7 +140,7 @@ internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: 
                 )
             }
         }
-        when (entry) {
+        if (!over) when (entry) {
             is FeedEntry.Proposal -> TextButton({ actions.validate(entry) }) { Text("Valider") }
             is FeedEntry.Event -> entry.event.location?.let { place ->
                 TextButton({ context.open(directions(place)) }) { Text("Itinéraire") }

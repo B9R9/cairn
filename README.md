@@ -12,8 +12,7 @@ fonctionnent sur le téléphone :
 1. **Prérequis** : notifications, batterie non restreinte, alarmes exactes.
 2. **Alarme exacte + voix** : alarme `setExactAndAllowWhileIdle` téléphone verrouillé, annonce `TextToSpeech` avec atténuation de la musique.
 3. **Vault Obsidian** : choix du dossier (Storage Access Framework) et écriture d'une note dans `00 - Inbox/`.
-4. **Lecture des notifications** : `NotificationListenerService`.
-5. **Temps d'écran** : `UsageStatsManager`, top 5 du jour.
+4. **Temps d'écran** : `UsageStatsManager`, top 5 du jour.
 
 Le bouton « Copier le rapport » met tous les résultats dans le presse-papiers.
 

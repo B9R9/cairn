@@ -2,7 +2,6 @@ package dev.cairn.agent.domains.focus
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,22 +20,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.shared.db.CairnDatabase
 import java.time.LocalDate
-import java.time.LocalTime
 
 /**
- * Écran de réglages Focus : heure du digest, seuils de temps d'écran par application.
- * Les packages filtrés sont gérés via le système (accès notifications).
+ * Réglages du temps d'écran : une limite par jour et par application.
  */
 @Composable
 fun FocusSettingsScreen(database: CairnDatabase, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var digestTime by remember { mutableStateOf(FocusSettings.digestTime(context)) }
-    fun updateDigestTime(time: LocalTime) {
-        digestTime = time
-        FocusSettings.setDigestTime(context, time)
-        FocusSchedule.realignDigest(context)
-    }
-
     val today = LocalDate.now().toString()
     val usage by remember(today) { database.screenUsageLogDao().observeByDate(today) }
         .collectAsState(initial = emptyList())
@@ -48,31 +38,7 @@ fun FocusSettingsScreen(database: CairnDatabase, modifier: Modifier = Modifier) 
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Réglages Focus", style = MaterialTheme.typography.headlineSmall)
-
-        Text("Heure du digest", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = digestTime.hour.toString().padStart(2, '0'),
-                onValueChange = { new ->
-                    new.toIntOrNull()?.let { updateDigestTime(digestTime.withHour(it.coerceIn(0, 23))) }
-                },
-                label = { Text("Heure") },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-            )
-            OutlinedTextField(
-                value = digestTime.minute.toString().padStart(2, '0'),
-                onValueChange = { new ->
-                    new.toIntOrNull()?.let { updateDigestTime(digestTime.withMinute(it.coerceIn(0, 59))) }
-                },
-                label = { Text("Minute") },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-            )
-        }
-
-        Text("Seuils de temps d'écran", style = MaterialTheme.typography.titleMedium)
+        Text("Temps d'écran", style = MaterialTheme.typography.titleMedium)
         // Les apps les plus utilisées du jour, plus celles qui ont déjà un seuil.
         val apps = (usage.take(8).map { it.packageName } + thresholds.keys.sorted()).distinct()
         if (apps.isEmpty()) {
@@ -92,7 +58,8 @@ fun FocusSettingsScreen(database: CairnDatabase, modifier: Modifier = Modifier) 
                     }
                 },
                 label = { Text(appLabel(context, app)) },
-                placeholder = { Text("Pas de seuil") },
+                placeholder = { Text("Pas de limite") },
+                supportingText = { Text("${usage.find { it.packageName == app }?.minutesUsed ?: 0} min aujourd'hui") },
                 suffix = { Text("min par jour") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),

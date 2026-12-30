@@ -39,7 +39,7 @@ import java.time.ZoneId
 /** Laisse le dernier élément visible au-dessus du bouton +. */
 internal val ListPadding = PaddingValues(bottom = 96.dp)
 
-/** Récap de la journée. [footer] : cartes des autres domaines. */
+/** Récap de la journée. */
 @Composable
 internal fun TodayScreen(
     feed: List<FeedEntry>,
@@ -49,10 +49,9 @@ internal fun TodayScreen(
     calendarAllowed: Boolean,
     onAllowCalendar: () -> Unit,
     actions: FeedActions,
-    footer: @Composable () -> Unit,
 ) {
-    val all = todaySections(feed, today, zone)
-    val next = nextOf(all, LocalNow.current.toEpochMilli())
+    val all = todaySections(feed, today, zone, LocalNow.current.toEpochMilli())
+    val next = nextOf(all)
     val sections = all.without(next).map { it.calmed(today, zone) }
     var open by rememberSaveable { mutableStateOf(emptyList<String>()) }
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = ListPadding) {
@@ -71,7 +70,6 @@ internal fun TodayScreen(
             }
         }
         if (!calendarAllowed) item { CalendarAccess(onAllowCalendar) }
-        item { footer() }
     }
 }
 

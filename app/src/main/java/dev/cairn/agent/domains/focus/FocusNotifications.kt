@@ -7,7 +7,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
-/** Notifications du domaine Focus : digest et temps d'écran. */
+/** Notifications du domaine Focus : limites de temps d'écran. */
 object FocusNotifications {
     const val CHANNEL_ID = "cairn_digest"
 
@@ -15,20 +15,20 @@ object FocusNotifications {
     fun canShow(context: Context): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "Digest et temps d'écran", NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_ID, "Temps d'écran", NotificationManager.IMPORTANCE_LOW)
         )
         return NotificationManagerCompat.from(context).areNotificationsEnabled() &&
             manager.getNotificationChannel(CHANNEL_ID)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     /** Retourne false si la notification n'a pas pu être affichée. */
-    fun show(context: Context, id: Int, title: String, summary: String, details: String = summary): Boolean {
+    fun show(context: Context, id: Int, title: String, summary: String): Boolean {
         if (!canShow(context)) return false
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_more)
             .setContentTitle(title)
             .setContentText(summary)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(details))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(summary))
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setAutoCancel(true)
             .build()

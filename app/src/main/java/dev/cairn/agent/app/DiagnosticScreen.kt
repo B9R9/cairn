@@ -107,11 +107,7 @@ internal fun DiagnosticScreen(onChanged: () -> Unit) {
             }) { Text("Écrire une note test") }
         }
 
-        Section("4. Lecture des notifications", Checks.notifStatus(ctx)) {
-            OutlinedButton({ open(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) { Text("Autoriser") }
-        }
-
-        Section("5. Temps d'écran", Checks.usageStatus(ctx)) {
+        Section("4. Temps d'écran", Checks.usageStatus(ctx)) {
             OutlinedButton({ open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("Autoriser") }
         }
 

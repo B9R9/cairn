@@ -4,9 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import dev.cairn.agent.shared.db.CairnDatabase
-import dev.cairn.agent.shared.db.QueuedNotificationEntity
 import dev.cairn.agent.shared.db.ScreenUsageLogEntity
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -19,46 +17,9 @@ import org.robolectric.RobolectricTestRunner
 class FocusDaoTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val db = Room.inMemoryDatabaseBuilder(context, CairnDatabase::class.java).build()
-    private val notifDao = db.queuedNotificationDao()
     private val usageDao = db.screenUsageLogDao()
 
     @After fun close() = db.close()
-
-    private fun notif(pkg: String, title: String = "T", body: String = "B", at: Long = 1000L) =
-        QueuedNotificationEntity(
-            packageName = pkg,
-            title = title,
-            body = body,
-            receivedAt = at,
-        )
-
-    // --- QueuedNotificationDao ---
-
-    @Test fun `notification inseree apparait en pending`() = runTest {
-        notifDao.insert(notif("com.google.android.gm", title = "Email", body = "Bonjour"))
-
-        val pending = notifDao.observePending().first()
-        assertEquals(1, pending.size)
-        assertEquals("com.google.android.gm", pending.first().packageName)
-    }
-
-    @Test fun `markDigested retire de la file pending`() = runTest {
-        val id = notifDao.insert(notif("com.whatsapp", title = "Message", body = "Hello"))
-
-        notifDao.markDigested(listOf(id))
-
-        assertTrue(notifDao.observePending().first().isEmpty())
-        assertEquals(0, notifDao.pendingCount())
-    }
-
-    @Test fun `pendingCount compte correctement`() = runTest {
-        notifDao.insert(notif("app.a", at = 1L))
-        notifDao.insert(notif("app.b", at = 2L))
-
-        assertEquals(2, notifDao.pendingCount())
-    }
-
-    // --- ScreenUsageLogDao ---
 
     @Test fun `upsert cree un log journalier`() = runTest {
         usageDao.upsert(

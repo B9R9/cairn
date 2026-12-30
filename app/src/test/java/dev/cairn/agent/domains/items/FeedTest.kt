@@ -51,29 +51,42 @@ class FeedTest {
             linkedMapOf(
                 "À valider" to listOf("dentiste"),
                 "À faire" to listOf("urgent sans date", "retard", "ce soir"),
-                "Au programme" to listOf("réunion"),
+                "À venir" to listOf("réunion"),
                 "Ajouté aujourd'hui" to listOf("nouvelle idée"),
                 "Fait aujourd'hui" to listOf("finie"),
             ),
-            todaySections(feed, today, zone).titles(),
+            todaySections(feed, today, zone, at(24)).titles(),
         )
     }
 
-    @Test fun `ce qui vient ensuite est sorti de la liste, et une journee entiere n'a pas d'heure`() {
-        val sections = todaySections(
-            listOf(
-                event("congé", at(24, 0), at(25, 0), allDay = true),
-                event("ce matin", at(24, 9), at(24, 10)),
-                event("dîner", at(24, 19), at(24, 21)),
-                event("réunion", at(24, 14), at(24, 15)),
-            ),
-            today, zone,
+    @Test fun `aujourd'hui separe ce qui est en cours, a venir et passe`() {
+        val feed = listOf(
+            event("congé", at(24, 0), at(25, 0), allDay = true),
+            event("ce matin", at(24, 9), at(24, 10)),
+            event("dîner", at(24, 19), at(24, 21)),
+            event("réunion", at(24, 14), at(24, 15)),
+            item("appeler", due = at(24, 9)),
         )
-        val next = nextOf(sections, at(24, 12))
+        fun sections(hour: Int) = todaySections(feed, today, zone, at(24, hour))
 
+        assertEquals(
+            linkedMapOf(
+                // L'heure d'une tâche peut passer : elle reste à faire.
+                "À faire" to listOf("appeler"),
+                "En ce moment" to listOf("congé"),
+                "À venir" to listOf("réunion", "dîner"),
+                "Passé" to listOf("ce matin"),
+            ),
+            sections(12).titles(),
+        )
+        assertEquals(listOf("congé", "réunion"), sections(14).titles()["En ce moment"])
+        assertEquals(listOf("ce matin", "réunion", "dîner"), sections(21).titles()["Passé"])
+        assertFalse("À venir" in sections(21).titles())
+
+        val next = nextOf(sections(12))
         assertEquals("réunion", next?.title)
-        assertFalse("réunion" in sections.without(next).titles().getValue("Au programme"))
-        assertEquals(null, nextOf(sections, at(24, 20)))
+        assertEquals(listOf("dîner"), sections(12).without(next).titles()["À venir"])
+        assertEquals(null, nextOf(sections(21)))
     }
 
     @Test fun `tri par date puis par importance`() {
