@@ -40,15 +40,14 @@ internal fun RecipesSection(state: KitchenState, kitchen: ManageKitchen, search:
     LaunchedEffect(search, moment, state.rules, state.avoided, state.ratings) {
         found = withContext(Dispatchers.Default) { searchBook(state, search, moment) }
     }
+    // Hors de la liste : on garde sous les yeux le repas que l'on cherche.
+    if (slot != null) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Pour ${mealTime(slot.day, slot.moment, LocalDate.now())}", Modifier.weight(1f))
+        TextButton(onForget) { Text("Annuler") }
+    }
     val recipes = found ?: return Quiet("Ouverture du livre…")
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { SectionTitle("Recettes pour vous", recipes.size) }
-        if (slot != null) item {
-            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Pour ${mealTime(slot.day, slot.moment, LocalDate.now())}", Modifier.weight(1f))
-                TextButton(onForget) { Text("Annuler") }
-            }
-        }
         item {
             FlowRow(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
                 FilterChip(moment == null, { moment = null }, { Text("Tout") })
