@@ -21,8 +21,6 @@ data class Idea(
     val dueHasTime: Boolean = false,
     /** Rangée dans Coursy plutôt que dans les notes et actions. */
     val kitchen: KitchenTarget? = null,
-    /** Faux : seule l'heure l'a fait remarquer, comme « dentiste demain à 9h ». */
-    val asked: Boolean = true,
 )
 
 data class Extraction(
@@ -104,7 +102,6 @@ class ExtractIdeas(private val clock: Clock = Clock.systemDefaultZone()) : IdeaE
             dueAt = due?.millis,
             dueHasTime = due?.hasTime ?: false,
             kitchen = kitchenTarget(title),
-            asked = cue != null,
         )
     }
 
@@ -165,7 +162,7 @@ private const val MAX_LEAD_WORDS = 4
 private const val MAX_TITLE = 80
 
 /** « 14 heures 30 » et « 14 h 30 » deviennent « 14h30 », la forme connue du parseur. */
-internal fun normalizeHours(text: String) =
+private fun normalizeHours(text: String) =
     SPOKEN_HOUR.replace(text) { "${it.groupValues[1]}h${it.groupValues[2]}" }
 
 /** « et si » ouvre une idée : ce « et » n'est pas un mot de liaison. */

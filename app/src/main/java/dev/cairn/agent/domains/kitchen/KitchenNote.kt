@@ -8,17 +8,17 @@ private val I = RegexOption.IGNORE_CASE
 /** Pas de \b : son sens diffère entre la JVM et Android devant une lettre accentuée. */
 private fun words(pattern: String) = Regex("(?<![\\p{L}'’])(?:$pattern)(?![\\p{L}])", I)
 
-private const val NEED = "(?:il )?(?:nous |me )?(?:faut|faudra|faudrait)|(?:je|on) (?:dois|doit)|penser à|pense à|n['’]oublie pas(?: de)?|ne pas oublier(?: de)?"
-private const val BUY = "(?:r?acheter?|r?achète[rz]?|prendre|commander|ajouter?|mettre|mets)"
-private val LIST_WORDS = "(?:à|a|sur|dans) (?:la |ma )?liste(?: de courses| des courses)?"
+private const val NEED = "(?:il )?(?:nous |me )?(?:faut|faudra|faudrait)|(?:je|on) (?:dois|doit)|penser à|pense à|n['’]oublie pas(?: de)?|ne pas oublier(?: de)?|(?:j['’](?:ai|aurais)|on a|on aurait|nous avons) besoin (?:de|d['’])"
+private const val BUY = "(?:r?acheter?|r?achète[rz]?|(?:re)?prendre|(?:re)?prends|commander?|r?ajoute[rz]?|mettre|mets|refaire le plein de)"
+private val LIST_WORDS = "(?:à|a|sur|dans) (?:la |ma )?liste(?: de courses| des courses)?|(?:aux|dans les|sur les|à mes) courses"
 
 /** « liste de courses : … » : tout ce qui suit est à acheter, connu ou non. */
 internal val SHOPPING_HEAD = Regex("^(?:(?:la )?liste (?:de|des) courses|(?:les |faire les )?courses|coursy)\\s*[:,]\\s*", I)
 private val BUY_HEAD = Regex("^(?:(?:$NEED)\\s+)?$BUY\\s+", I)
-private val MISSING_HEAD = Regex("^(?:il (?:nous |me )?)?manque\\s+", I)
-private val NEED_HEAD = Regex("^(?:$NEED)\\s+", I)
-private val LIST_TAIL = Regex("\\s+$LIST_WORDS\\s*$", I)
-private val OUT = words("(?:n['’](?:y )?a|n['’]ai|n['’]en reste|ne reste)?\\s*plus (?:de|d['’]|du)")
+private val MISSING_HEAD = Regex("^(?:il (?:nous |me )?)?manque(?: de)?\\s+|^(?:on|je|nous) manquo?n?s? (?:de\\s+|d['’])", I)
+private val NEED_HEAD = Regex("^(?:$NEED)(?:\\s+|(?<=['’]))", I)
+private val LIST_TAIL = Regex("\\s+(?:$LIST_WORDS)\\s*$", I)
+private val OUT = Regex("(?<!\\p{L})(?:plus|à court|en panne|en rupture) (?:(?:de|du)(?!\\p{L})|d['’])", I)
 private val LEFT = Regex("^(?:il (?:nous )?reste|il y a encore|on a encore|on a déjà|dans le (?:placard|frigo))(?![\\p{L}])\\s*[:,]?\\s*", I)
 
 private const val DAYS = "lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche"
@@ -35,15 +35,21 @@ private val ELSEWHERE = words("avec|chez|resto|restaurant|réserver|réservation
 private val CLOCK = Regex("\\d{1,2}\\s?h(?:\\d{2})?(?!\\p{L})|\\d{1,2}:\\d{2}|\\d{1,2} heures", I)
 
 private val MEAL_HEAD = Regex(
-    "^(?:(?:$NEED)\\s+)?(?:(?:on|je) (?:va |vais |pourrait |pourrais )?(?:mange(?:r)?|fait|fais|faire|cuisine(?:r)?|prépare(?:r)?)" +
-        "|manger|cuisiner|préparer|faire|repas|menu|au menu|recette(?: de| d['’])?|dîner|diner|déjeuner|petit[- ]déjeuner)\\s*[:,]?\\s+", I,
+    "^(?:(?:$NEED)\\s+)?(?:(?:on|je) (?:va |vais |pourrait |pourrais )?(?:mange(?:r)?|fait|fais|faire|cuisine(?:r)?|prépare(?:r)?|prévoit|prévois)" +
+        "|manger|cuisiner|préparer|prévoir|prévois|faire|repas|menu|au menu|recette(?: de| d['’])?|dîner|diner|déjeuner|petit[- ]déjeuner)\\s*[:,]?\\s+", I,
 )
 private val EAT_HEAD = Regex("^(?:(?:$NEED)\\s+)?(?:(?:on|je) (?:va |vais )?mange(?:r)?|manger|cuisiner|repas|menu|au menu|recette)(?![\\p{L}])", I)
+private val AT_TABLE = words("soir|midi|dîner|diner|déjeuner|souper")
 private val DISH_ARTICLE = Regex("^(?:(?:un|une|des|du|de la|la|le|les)\\s+|(?:de )?l['’])", I)
 private val DISHES = listOf(
     "lasagnes", "pizza", "pizzas", "quiche", "gratin", "soupe", "raclette", "crêpes", "curry", "risotto", "burgers", "hamburgers",
     "couscous", "tartiflette", "omelette", "chili", "ratatouille", "fondue", "tacos", "sushis", "paella", "blanquette", "hachis",
     "gnocchis", "ramen", "dhal", "bolognaise", "carbonara", "galettes", "poke", "velouté", "tajine", "moussaka", "pot-au-feu",
+    "croque-monsieur", "falafels", "fajitas", "burritos", "enchiladas", "quesadillas", "nems", "samoussas", "bibimbap", "poutine", "choucroute", "cassoulet",
+    "ravioli", "raviolis", "cannelloni", "cannellonis", "tortellini", "tortellinis", "minestrone", "gaspacho", "bouillabaisse", "potée", "bourguignon",
+    "bœuf bourguignon", "parmentier", "purée", "gaufres", "pancakes", "wok", "maki", "makis", "pad thaï", "pho", "bo bun", "barbecue", "tarte", "tourte",
+    "flammekueche", "pissaladière", "aligot", "truffade", "spaghettis bolognaise", "brochettes", "boulettes", "rôti", "couscoussier", "naans", "houmous",
+    "kebab", "kebabs", "lohikeitto", "karjalanpiirakka", "hot-dogs", "wraps", "bagels", "nuggets", "steak-frites", "moules-frites", "poke bowl",
 ).map(::foodKey).toSet()
 
 private fun isKnownFood(name: String, state: KitchenState, loose: Boolean): Boolean {
@@ -58,7 +64,24 @@ private fun shoppingText(text: String): String {
     for (head in listOf(SHOPPING_HEAD, BUY_HEAD, MISSING_HEAD, NEED_HEAD)) {
         if (head.containsMatchIn(rest)) { rest = head.replace(rest, ""); break }
     }
-    return rest.lines().joinToString("\n") { WHEN.replace(SHOP.replace(it, " "), " ").replace(PURPOSE, "").trim(' ', ',', '.') }
+    return rest.lines().joinToString("\n") { WHEN.replace(SHOP.replace(it, " "), " ").replace(PURPOSE, "").trim(' ', ',', '.').let(::separate) }
+}
+
+private val DICTATED = Regex("^(?:(?:des|du|de la|de|le|la|les|et|un|une)\\s+|(?:de l|d|l)['’])", I)
+
+/** Une dictée n'a pas de virgules : « lait beurre œufs » devient trois articles, si tous les mots sont connus. */
+private fun separate(text: String): String {
+    if (text.any { it.isDigit() || it == ',' }) return text
+    val found = mutableListOf<String>()
+    var rest = text
+    while (rest.isNotBlank()) {
+        val item = generateSequence(rest.trim()) { r -> DICTATED.replace(r, "").takeIf { it != r } }.last()
+        val words = item.split(' ')
+        val size = (minOf(words.size, 5) downTo 1).firstOrNull { foodKey(words.take(it).joinToString(" ")) in FOODS } ?: return text
+        found += words.take(size).joinToString(" ")
+        rest = words.drop(size).joinToString(" ")
+    }
+    return if (found.size < 2) text else found.joinToString(", ")
 }
 
 /** « on n'a plus de lait » veut dire à la fois qu'il n'y en a plus et qu'il en faut. */
@@ -101,7 +124,10 @@ internal fun kitchenTarget(text: String, state: KitchenState = KitchenState()): 
     if (meal != null && !BUY_HEAD.containsMatchIn(clean)) {
         val key = foodKey(meal.name)
         val dish = recipes(state).any { foodKey(it.name) == key } || (key.substringBefore('-') in DISHES && key.count { it == '-' } < 6)
-        if (dish || (EAT_HEAD.containsMatchIn(clean) && key.count { it == '-' } < 6)) return KitchenTarget.MEAL
+        // « dimanche midi poulet rôti » : un aliment à un moment de repas.
+        val served = AT_TABLE.containsMatchIn(clean) && !NEED_HEAD.containsMatchIn(clean) && !MISSING_HEAD.containsMatchIn(clean) &&
+            !OUT.containsMatchIn(clean) && key.count { it == '-' } < 5 && (1..3).any { key.split('-').take(it).joinToString("-") in FOODS }
+        if (dish || served || (EAT_HEAD.containsMatchIn(clean) && key.count { it == '-' } < 6)) return KitchenTarget.MEAL
     }
 
     val (wanted, gone) = shoppingFrom(clean, known)
@@ -109,7 +135,7 @@ internal fun kitchenTarget(text: String, state: KitchenState = KitchenState()): 
     if (all.isEmpty()) return null
     val cued = BUY_HEAD.containsMatchIn(clean) || MISSING_HEAD.containsMatchIn(clean) || gone.isNotEmpty()
     val sure = all.count { isKnownFood(it.name, state, loose = cued || NEED_HEAD.containsMatchIn(clean)) }
-    return KitchenTarget.LIST.takeIf { if (cued) sure > 0 && sure * 2 >= all.size else sure == all.size }
+    return KitchenTarget.LIST.takeIf { if (cued || NEED_HEAD.containsMatchIn(clean)) sure > 0 && sure * 2 >= all.size else sure == all.size }
 }
 
 /** Ce qui sera enregistré, pour le relire avant de valider. */

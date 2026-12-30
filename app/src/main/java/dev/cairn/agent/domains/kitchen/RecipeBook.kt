@@ -33,15 +33,29 @@ internal val FOODS: Map<String, Food> = mapOf(
         Poivrons=paprika!; Champignons=herkkusieni!; Chou=valkokaali!; Courge=myskikurpitsa!; Concombre=kurkku!
         Salade=salaatti!; Citrons=sitruuna; Pommes=omena; Bananes=banaani!; Avocats=avokado!; Gingembre=inkivääri
         Persil=persilja!; Poires=päärynä!; Oranges=appelsiini; Mandarines=mandariini; Fraises=mansikka!; Myrtilles=mustikka!
-        Raisin=viinirypäle!; Betteraves=punajuuri""",
+        Raisin=viinirypäle!; Betteraves=punajuuri; Aubergines=munakoiso!; Échalotes=salottisipuli; Radis=retiisi!
+        Céleri=selleri!; Navets=nauris; Panais=palsternakka; Fenouil=fenkoli!; Haricots verts=vihreä papu!; Asperges=parsa!
+        Chou-fleur=kukkakaali!; Choux de Bruxelles=ruusukaali!; Chou rouge=punakaali!; Roquette=rucola!; Mâche=vuonankaali!; Endives=endiivi!
+        Artichauts=artisokka!; Potiron=kurpitsa!; Tomates cerises=kirsikkatomaatti!; Basilic=basilika!; Coriandre=korianteri!; Menthe=minttu!
+        Ciboulette=ruohosipuli!; Aneth=tilli!; Thym=timjami!; Romarin=rosmariini!; Citrons verts=lime!; Clémentines=klementiini
+        Pamplemousse=greippi; Kiwis=kiivi!; Ananas=ananas!; Mangue=mango!; Pêches=persikka!; Abricots=aprikoosi!; Prunes=luumu!; Cerises=kirsikka!
+        Framboises=vadelma!; Melon=meloni!; Pastèque=vesimeloni!; Figues=viikuna!; Grenade=granaattiomena!; Fruits=hedelmä!; Légumes=vihannes!""",
     Aisle.MEAT to """
         Poulet=broilerin fileesuikale!/POULTRY; Dinde=kalkkunan filee!/POULTRY; Bœuf haché=naudan jauheliha!/MEAT
-        Saumon=lohifilee!/FISH; Colin=seitifilee!/FISH; Jambon=keittokinkku!/MEAT; Saucisses=nakki!/MEAT; Bacon=pekoni!/MEAT""",
+        Saumon=lohifilee!/FISH; Colin=seitifilee!/FISH; Jambon=keittokinkku!/MEAT; Saucisses=nakki!/MEAT; Bacon=pekoni!/MEAT
+        Steak haché=jauhelihapihvi!/MEAT; Steak=pihvi!/MEAT; Viande hachée=jauheliha!/MEAT; Viande=liha!/MEAT; Bœuf=naudanliha!/MEAT; Porc=porsaanliha!/MEAT
+        Veau=vasikanliha!/MEAT; Agneau=karitsa!/MEAT; Lardons=pekonikuutio!/MEAT; Côtelettes=kyljys!/MEAT; Merguez=merguez!/MEAT; Saucisson=meetvursti/MEAT
+        Chorizo=chorizo!/MEAT; Canard=ankka!/POULTRY; Blancs de poulet=broilerin rintafilee!/POULTRY; Cuisses de poulet=broilerin koipi!/POULTRY
+        Nuggets=kananugetti!/POULTRY; Poisson=kala!/FISH; Cabillaud=turska!/FISH; Truite=kirjolohi!/FISH; Saumon fumé=savulohi!/FISH
+        Crevettes=katkarapu!/FISH; Moules=simpukka!/FISH; Surimi=surimi!/FISH; Poisson pané=kalapuikko/FISH""",
     Aisle.FRESH to """
         Œufs=kananmuna/EGG; Lait=maito; Crème=ruokakerma!; Beurre=voi; Fromage râpé=juustoraaste!; Feta=feta!
         Mozzarella=mozzarella!; Yaourt nature=maustamaton jogurtti!; Fromage blanc=maitorahka!; Tofu=tofu!/TOFU
         Fromage frais=tuorejuusto!; Parmesan=parmesaani; Pâte brisée=piirakkataikina!; Fromage=juusto
-        Yaourt aux fruits=hedelmäjogurtti!""",
+        Yaourt aux fruits=hedelmäjogurtti!; Yaourts=jogurtti!; Lait d'avoine=kaurajuoma; Lait de soja=soijajuoma; Lait d'amande=mantelijuoma
+        Crème fraîche=ranskankerma!; Petits-suisses=rahka!; Skyr=skyr!; Mascarpone=mascarpone!; Ricotta=ricotta!; Gruyère=gruyère; Emmental=emmental
+        Comté=comté; Chèvre=vuohenjuusto!; Halloumi=halloumi!; Raclette=raclettejuusto; Pâte feuilletée=lehtitaikina!; Pâte à pizza=pizzataikina!
+        Houmous=hummus!; Margarine=margariini""",
     Aisle.GROCERY to """
         Riz=riisi; Pâtes=pasta; Spaghettis=spagetti; Nouilles=nuudeli; Couscous=couscous; Quinoa=kvinoa; Farine=vehnäjauho
         Lentilles corail=punaiset linssit/LEGUME; Lentilles vertes=vihreät linssit/LEGUME; Pois chiches=kikherne/LEGUME
@@ -52,11 +66,30 @@ internal val FOODS: Map<String, Food> = mapOf(
         Tortillas=tortilla; Pains pita=pitaleipä; Flocons d'avoine=kaurahiutale; Muesli=mysli; Miel=hunaja; Confiture=hillo
         Raisins secs=rusina; Beurre de cacahuète=maapähkinävoi; Café=kahvi; Thé=tee; Riz rond=puuroriisi
         Chocolat=suklaa; Biscuits=keksi; Chips=perunalastu; Jus d'orange=appelsiinimehu; Jus=mehu; Pain de seigle=ruisleipä
-        Ketchup=ketsuppi; Mayonnaise=majoneesi; Huile de colza=rypsiöljy; Amandes=manteli; Bonbons=karkki; Eau gazeuse=kivennäisvesi""",
-    Aisle.FROZEN to "Petits pois=herne; Fruits rouges=marjasekoitus; Glace=jäätelö; Frites=ranskanperuna",
+        Ketchup=ketsuppi; Mayonnaise=majoneesi; Huile de colza=rypsiöljy; Amandes=manteli; Bonbons=karkki; Eau gazeuse=kivennäisvesi
+        Baguette=patonki!; Pain de mie=paahtoleipä!; Croissants=croissant!; Brioche=pulla!; Biscottes=korppu; Céréales=muro; Chocolat noir=tumma suklaa
+        Cacao=kaakao; Pâte à tartiner=pähkinälevite; Compote=hedelmäsose; Gâteaux=kakku!; Crackers=suolakeksi; Olives=oliivi; Cornichons=maustekurkku
+        Câpres=kapris; Sauce tomate=tomaattikastike; Concentré de tomate=tomaattipyree; Pesto=pesto; Sauce piquante=chilikastike; Huile=öljy
+        Huile de tournesol=auringonkukkaöljy; Vinaigre=viinietikka; Vinaigre balsamique=balsamiviinietikka; Lentilles=linssi/LEGUME
+        Haricots=papu/LEGUME; Semoule=mannasuuna; Boulgour=bulgur; Polenta=polenta; Maïzena=maissitärkkelys; Chapelure=korppujauho
+        Sucre glace=tomusokeri; Sucre vanillé=vaniljasokeri; Bicarbonate=ruokasooda; Noix=saksanpähkinä; Noisettes=hasselpähkinä; Cacahuètes=maapähkinä
+        Noix de cajou=cashewpähkinä; Pistaches=pistaasi; Graines de chia=chia-siemen; Sardines=sardiini/FISH; Curcuma=kurkuma; Herbes de Provence=yrttiseos
+        Épices=mauste; Sirop d'érable=vaahterasiirappi; Sirop=mehutiiviste; Eau=vesi; Lait en poudre=maitojauhe; Tisane=yrttitee; Infusion=yrttitee
+        Capsules de café=kahvikapseli; Dosettes de café=kahvikapseli; Filtres à café=suodatinpussi; Bière=olut; Bières=olut; Vin=viini
+        Vin rouge=punaviini; Vin blanc=valkoviini; Champagne=samppanja; Cidre=siideri; Limonade=limonadi; Coca=kola; Soda=virvoitusjuoma
+        Jus de pomme=omenamehu; Petits pots=vauvanruoka; Lait infantile=äidinmaidonkorvike""",
+    Aisle.FROZEN to "Petits pois=herne; Fruits rouges=marjasekoitus; Glace=jäätelö; Frites=ranskanperuna; Glaçons=jääpala; Pizza surgelée=pakastepizza; Épinards surgelés=pakastepinaatti; Légumes surgelés=pakastevihannes",
     Aisle.OTHER to """
         Papier toilette=wc-paperi; Essuie-tout=talouspaperi; Savon=saippua; Shampoing=shampoo; Dentifrice=hammastahna
-        Lessive=pyykinpesuaine; Liquide vaisselle=astianpesuaine; Couches=vaippa; Sacs poubelle=roskapussi""",
+        Lessive=pyykinpesuaine; Liquide vaisselle=astianpesuaine; Couches=vaippa; Sacs poubelle=roskapussi
+        PQ=wc-paperi; Mouchoirs=nenäliina; Serviettes en papier=lautasliina; Lingettes=puhdistuspyyhe; Gel douche=suihkugeeli; Déodorant=deodorantti
+        Après-shampoing=hoitoaine; Brosse à dents=hammasharja; Brosses à dents=hammasharja; Fil dentaire=hammaslanka; Rasoirs=partaterä
+        Mousse à raser=partavaahto; Crème solaire=aurinkorasva; Coton=vanulappu; Cotons-tiges=vanupuikko; Tampons=tamponi; Serviettes hygiéniques=terveysside
+        Pansements=laastari; Doliprane=parasetamoli; Paracétamol=parasetamoli; Assouplissant=huuhteluaine; Produit vaisselle=astianpesuaine
+        Pastilles lave-vaisselle=konetiskitabletti; Tablettes lave-vaisselle=konetiskitabletti; Sel régénérant=konetiskisuola; Éponges=pesusieni
+        Javel=kloriitti; Vinaigre blanc=väkiviinaetikka; Nettoyant=puhdistusaine; Papier cuisson=leivinpaperi; Papier aluminium=alumiinifolio
+        Film alimentaire=tuorekelmu; Sacs congélation=pakastuspussi; Allumettes=tulitikku; Bougies=kynttilä; Piles=paristo; Ampoules=lamppu; Scotch=teippi; Colle=liima; Enveloppes=kirjekuori; Timbres=postimerkki
+        Croquettes=kuivaruoka; Pâtée=märkäruoka; Litière=kissanhiekka""",
 ).flatMap { (aisle, foods) ->
     foods.split(';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.map { entry ->
         val (name, rest) = entry.split('=')
