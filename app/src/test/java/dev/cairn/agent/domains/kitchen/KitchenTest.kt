@@ -268,11 +268,11 @@ class KitchenTest {
     // Textes à partager et enregistrement
 
     @Test fun `la note et la demande Prisma ne contiennent que ce qui reste a prendre`() {
-        kitchen.addExtras("6 œufs, 1 l lait, bougies")
+        kitchen.addExtras("6 œufs, 1 l lait, aimants")
         kitchen.check(line("Lait").key, true)
-        assertEquals("Œufs, 6\nBougies", shoppingNote(state))
+        assertEquals("Œufs, 6\nAimants", shoppingNote(state))
         val request = prismaRequest(state)
-        assertTrue(request.endsWith("- kananmuna = Œufs, 6\n- (à traduire) = Bougies"))
+        assertTrue(request.endsWith("- kananmuna = Œufs, 6\n- (à traduire) = Aimants"))
         assertTrue("Arrête-toi avant le paiement" in request)
         assertEquals("https://www.s-kaupat.fi/hakutulokset?queryString=kes%C3%A4kurpitsa", prismaSearch("kesäkurpitsa"))
     }
