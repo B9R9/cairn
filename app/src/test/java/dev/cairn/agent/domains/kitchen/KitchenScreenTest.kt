@@ -1,6 +1,8 @@
 package dev.cairn.agent.domains.kitchen
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -11,10 +13,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
+import dev.cairn.agent.app.CairnApp
 import dev.cairn.agent.app.MainActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
@@ -62,6 +67,25 @@ class KitchenScreenTest {
         compose.onNodeWithContentDescription("Quiche : 5 étoiles").performClick()
         compose.onNodeWithText("Quiche : 5 sur 5.").assertIsDisplayed()
         compose.onNodeWithText("Repas déjà mangés · 1").assertIsDisplayed()
+    }
+
+    @Test fun `un ticket lu se corrige avant d'entrer au placard`() {
+        tap("Coursy")
+        tap("Placard")
+        compose.onNodeWithText("Photographier le ticket").assertIsDisplayed()
+        val app = ApplicationProvider.getApplicationContext<CairnApp>()
+        compose.runOnUiThread { app.kitchen.readReceipt(listOf("KEVYTMAITO 1L 1,05", "OUTO TUOTE 2,00")) }
+        compose.onNodeWithText("OUTO TUOTE · pas reconnu").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Nom : OUTO TUOTE").performTextReplacement("Bougies")
+        tap("Mettre au placard")
+        compose.onNodeWithText("Bougies").assertIsDisplayed()
+        compose.onNodeWithText("1 l").assertIsDisplayed()
+    }
+
+    /** Aucun accès à Internet : c'est ce qui garantit que tickets et photos ne partent pas. */
+    @Test fun `l'app ne demande pas Internet`() {
+        val info = compose.activity.packageManager.getPackageInfo(compose.activity.packageName, PackageManager.GET_PERMISSIONS)
+        assertFalse(Manifest.permission.INTERNET in info.requestedPermissions.orEmpty())
     }
 
     @Test fun `des idees cochees deviennent des repas`() {

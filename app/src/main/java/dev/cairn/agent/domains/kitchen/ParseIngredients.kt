@@ -67,7 +67,11 @@ private fun ingredient(chunk: String, known: List<Ingredient>): Ingredient? {
     }
     val raw = leading?.groupValues?.get(3) ?: trailing?.groupValues?.get(1) ?: text
     val name = ARTICLE.replace(raw.trim(), "").trim().take(60)
-    if (name.none { it.isLetter() }) return null
+    return if (name.none { it.isLetter() }) null else named(name, quantity, unit, known)
+}
+
+/** Reprend le nom et le rayon d'un aliment déjà connu : « pomme » et « Pommes » s'additionnent. */
+internal fun named(name: String, quantity: Double?, unit: MeasureUnit, known: List<Ingredient>): Ingredient {
     val food = foodKey(name)
     val book = FOODS[food]
     val before = known.find { it.food == food }

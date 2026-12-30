@@ -174,20 +174,60 @@ class ManageKitchen(private val store: KitchenStore, private val now: () -> Long
         val s = _state.value
         val bought = shoppingList(s).toBuy.filter { it.key in s.cart }
         if (bought.isEmpty()) return
-        val stock = LinkedHashMap(s.stock.associateBy { it.key })
-        bought.forEach { line ->
-            val before = stock[line.key]
-            stock[line.key] = when {
-                before == null -> line.item.copy(quantity = line.quantity)
-                line.quantity == null || before.quantity == null -> before
-                else -> before.copy(quantity = (before.quantity + line.quantity).tidy())
-            }
-        }
         val keys = bought.map { it.key }.toSet()
         change(
-            s.copy(stock = stock.values.toList(), extras = s.extras.filter { it.key !in keys }, cart = emptySet()),
+            s.copy(stock = store(s.stock, bought.map { it.item.copy(quantity = it.quantity) }), extras = s.extras.filter { it.key !in keys }, cart = emptySet()),
             if (bought.size == 1) "1 article rangé au placard." else "${bought.size} articles rangés au placard.",
         )
+    }
+
+    // Ticket
+
+    private val _receipt = MutableStateFlow<List<ReceiptLine>?>(null)
+    /** Articles lus sur le ticket, à relire. Null : pas de ticket en cours. */
+    val receipt: StateFlow<List<ReceiptLine>?> = _receipt.asStateFlow()
+
+    /** [rows] null : la photo n'a pas pu être lue. */
+    fun readReceipt(rows: List<String>?) {
+        val lines = rows?.let { parseReceipt(it, _state.value) }.orEmpty()
+        if (lines.isEmpty()) return say("Je ne lis aucun article sur cette photo. Reprends-la bien à plat, avec de la lumière.")
+        _message.value = null
+        _receipt.value = lines
+    }
+
+    fun editReceipt(line: ReceiptLine) { _receipt.value = _receipt.value?.map { if (it.id == line.id) line else it } }
+    fun removeReceiptLine(id: Int) { _receipt.value = _receipt.value?.filter { it.id != id } }
+    fun dropReceipt() { _receipt.value = null }
+
+    /** Les achats s'ajoutent au placard ; ce qui manque encore reste sur la liste. */
+    fun storeReceipt() {
+        val s = _state.value
+        val bought = _receipt.value.orEmpty().mapNotNull { it.toIngredient(known(s)) }
+        if (bought.isEmpty()) return
+        _receipt.value = null
+        val foods = bought.map { it.food }.toSet()
+        val missing = shoppingList(s).toBuy.associateBy { it.key }
+        val extras = s.extras.filter { extra ->
+            val same = bought.filter { it.key == extra.key && it.quantity != null }
+            extra.food !in foods || (same.isNotEmpty() && (missing[extra.key]?.quantity ?: 0.0) > same.sumOf { it.quantity!! })
+        }
+        change(
+            s.copy(stock = store(s.stock, bought), extras = extras, cart = s.cart.filter { it.substringBefore('/') !in foods }.toSet()),
+            if (bought.size == 1) "1 article au placard." else "${bought.size} articles au placard. La liste garde ce qui manque.",
+        )
+    }
+
+    private fun store(stock: List<Ingredient>, bought: List<Ingredient>): List<Ingredient> {
+        val next = LinkedHashMap(stock.associateBy { it.key })
+        bought.forEach { item ->
+            val before = next[item.key]
+            next[item.key] = when {
+                before == null -> item
+                item.quantity == null || before.quantity == null -> before
+                else -> before.copy(quantity = (before.quantity + item.quantity).tidy())
+            }
+        }
+        return next.values.toList()
     }
 
     // Placard

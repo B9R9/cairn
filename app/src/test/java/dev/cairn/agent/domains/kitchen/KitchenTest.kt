@@ -152,6 +152,7 @@ class KitchenTest {
         val mixed = used.filter { it.quantity != null }.groupBy { it.food }.filter { (_, l) -> l.map { it.unit }.distinct().size > 1 }
         assertEquals(emptySet<String>(), mixed.keys)
         assertEquals(RECIPE_BOOK.size, RECIPE_BOOK.map { foodKey(it.name) }.distinct().size)
+        assertEquals(emptySet<String>(), RECEIPT_WORDS.keys - FOODS.values.map { it.name }.toSet())
     }
 
     @Test fun `quatorze diners differents, et les produits frais servent plusieurs fois`() {
@@ -193,14 +194,85 @@ class KitchenTest {
         assertEquals(13, state.ideas.size)
     }
 
+    // Ticket
+
+    private val ticket = listOf(
+        "PRISMA", "p. 010 123 4567", "30.12.2026 14:35", "K1 M12345/8",
+        "KEVYTMAITO 1L 2,10", "2 KPL 1,05 €/KPL", "BANAANI 0,87", "0,585 KG 1,49 €/KG", "KANANMUNA M10 2,59",
+        "RYPSIPORSAS 4,20", "NAUDAN JAUHELIHA 400G 4,95", "OMENAMEHU 1L 1,79", "TOMAATIT 1,20", "PERUNALASTU 2,00",
+        "PANTTI 0,40", "S-ETUKORTTI ALENNUS -0,50", "YHTEENSÄ 19,60", "KORTTI 19,60", "ALV 14,00 % 2,40",
+    )
+
+    private fun read() = kitchen.receipt.value.orEmpty().map { "${it.name} ${it.amount} ${it.unit.label}" }
+
+    @Test fun `un ticket finlandais devient des articles en francais`() {
+        kitchen.readReceipt(ticket)
+        assertEquals(
+            listOf(
+                "Lait 2000 ml", "Bananes 3 pièce", "Œufs 10 pièce", "Rypsiporsas 1 pièce", "Bœuf haché 400 g", "Jus 1000 ml",
+                "Tomates 1 pièce", "Chips 1 pièce",
+            ),
+            read(),
+        )
+        assertEquals(listOf("BANAANI"), kitchen.receipt.value!!.filter { it.estimated }.map { it.ticket })
+        assertEquals(listOf("RYPSIPORSAS"), kitchen.receipt.value!!.filter { it.unknown }.map { it.ticket })
+        assertTrue(state.stock.isEmpty())
+    }
+
+    @Test fun `les mots composes finnois se lisent par la fin`() {
+        fun name(text: String) = recognizeFood(text)?.name
+        assertEquals("Lait de coco", name("KOOKOSMAITO 400ML"))
+        assertEquals("Chocolat", name("FAZER MAITOSUKLAA"))
+        assertEquals("Ail", name("VALKOSIPULI"))
+        assertEquals("Fromage blanc", name("MAITORAHKA 250G"))
+        assertEquals("Pain de seigle", name("RUISLEIPÄ"))
+        assertEquals("Beurre", name("VALIO VOI 500G"))
+        assertEquals("Pommes", name("POMMES GOLDEN"))
+        assertNull(name("KURKKUPASTILLI"))
+    }
+
+    @Test fun `le nom et le prix lus separement se retrouvent sur une ligne`() {
+        val rows = receiptRows(
+            listOf(
+                TextBox("1,05", 400f, 103f, 20f), TextBox("LEIPÄ", 10f, 130f, 20f), TextBox("MAITO", 10f, 99f, 20f),
+                TextBox("2,30", 400f, 127f, 20f),
+            )
+        )
+        assertEquals(listOf("MAITO 1,05", "LEIPÄ 2,30"), rows)
+    }
+
+    @Test fun `un ticket relu remplit le placard, et la liste garde ce qui manque`() {
+        kitchen.addRecipe("Crêpes : 1 l lait, 12 œufs", Moment.BREAKFAST)
+        kitchen.addExtras("bananes, savon")
+        kitchen.check(line("Lait").key, true)
+        kitchen.readReceipt(ticket)
+        val lines = kitchen.receipt.value!!
+        lines.filter { it.name !in listOf("Lait", "Œufs", "Bananes") }.forEach { kitchen.removeReceiptLine(it.id) }
+        kitchen.editReceipt(lines.first { it.name == "Bananes" }.copy(amount = "4"))
+        kitchen.storeReceipt()
+
+        assertEquals(listOf("Lait 2 l", "Bananes 4", "Œufs 10"), items(state.stock))
+        assertEquals(listOf("Œufs 2", "Savon"), toBuy())
+        assertTrue(state.cart.isEmpty())
+        assertNull(kitchen.receipt.value)
+        kitchen.undo()
+        assertTrue(state.stock.isEmpty())
+    }
+
+    @Test fun `une photo sans article le dit`() {
+        kitchen.readReceipt(listOf("Bonjour"))
+        assertNull(kitchen.receipt.value)
+        assertTrue(kitchen.message.value!!.text.startsWith("Je ne lis aucun article"))
+    }
+
     // Textes à partager et enregistrement
 
     @Test fun `la note et la demande Prisma ne contiennent que ce qui reste a prendre`() {
-        kitchen.addExtras("6 œufs, 1 l lait, savon")
+        kitchen.addExtras("6 œufs, 1 l lait, bougies")
         kitchen.check(line("Lait").key, true)
-        assertEquals("Œufs, 6\nSavon", shoppingNote(state))
+        assertEquals("Œufs, 6\nBougies", shoppingNote(state))
         val request = prismaRequest(state)
-        assertTrue(request.endsWith("- kananmuna = Œufs, 6\n- (à traduire) = Savon"))
+        assertTrue(request.endsWith("- kananmuna = Œufs, 6\n- (à traduire) = Bougies"))
         assertTrue("Arrête-toi avant le paiement" in request)
         assertEquals("https://www.s-kaupat.fi/hakutulokset?queryString=kes%C3%A4kurpitsa", prismaSearch("kesäkurpitsa"))
     }

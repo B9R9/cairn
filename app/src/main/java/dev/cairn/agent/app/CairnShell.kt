@@ -311,7 +311,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
             tabStates.SaveableStateProvider(tab.name) {
                 when {
                     tab == Tab.KITCHEN -> KitchenScreen(
-                        app.kitchen, microphoneBusy = { app.brainstorm.state.value.isActive }, toast = ::toast,
+                        app.kitchen, app.receipts, microphoneBusy = { app.brainstorm.state.value.isActive }, toast = ::toast,
                     )
                     tab != Tab.SETTINGS && items == null -> Unit
                     tab == Tab.TODAY -> TodayScreen(

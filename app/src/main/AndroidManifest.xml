@@ -17,6 +17,11 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- ML Kit la demande pour ses statistiques : la lecture des tickets s'en passe, et rien ne doit partir. -->
+    <uses-permission
+        android:name="android.permission.INTERNET"
+        tools:node="remove" />
+
     <queries>
         <!-- Noms des apps dans le digest et le temps d'écran. -->
         <intent>
@@ -51,6 +56,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+
+        <!-- Photo du ticket, prise par l'appareil photo du téléphone. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Envoi des statistiques de ML Kit : coupé à la source, sans quoi il échouerait faute d'accès à Internet. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
 
         <receiver
             android:name=".AlarmTestReceiver"

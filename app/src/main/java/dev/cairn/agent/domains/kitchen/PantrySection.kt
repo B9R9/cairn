@@ -21,10 +21,11 @@ import androidx.compose.ui.unit.dp
 import dev.cairn.agent.domains.items.SectionTitle
 
 @Composable
-internal fun PantrySection(state: KitchenState, kitchen: ManageKitchen) {
+internal fun PantrySection(state: KitchenState, kitchen: ManageKitchen, photos: ReceiptPhotos) {
     val (uncounted, counted) = state.stock.sortedBy { it.food }.partition { it.quantity == null }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Quiet("Inventaire rapide : écris ou dicte en bas ce qu'il reste, et ce qui est fini. La liste s'ajuste.") }
+        item { ReceiptButtons(photos) }
         counted.groupBy { it.aisle }.toSortedMap().forEach { (aisle, items) ->
             item(key = aisle.name) { SectionTitle(aisle.label) }
             items(items, key = { it.key }) { item ->

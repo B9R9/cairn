@@ -5,7 +5,25 @@ data class Recipe(val name: String, val moment: Moment, val ingredients: List<In
 
 internal enum class Protein { EGG, LEGUME, FISH, POULTRY, MEAT, TOFU }
 
-internal class Food(val name: String, val aisle: Aisle, val finnish: String, val perishable: Boolean, val protein: Protein?)
+internal class Food(val name: String, val aisle: Aisle, val finnish: String, val perishable: Boolean, val protein: Protein?, val aliases: List<String>)
+
+/** Autres mots finnois lus sur les tickets, abrégés ou au radical quand la fin change (« tomaatit »). */
+internal val RECEIPT_WORDS: Map<String, List<String>> = mapOf(
+    "Œufs" to "muna, munia", "Lait" to "maitojuoma", "Crème" to "kerma, vispikerma, kuohukerma", "Beurre" to "voita, oivariini",
+    "Poulet" to "broileri, kana, kanan, fileesuikale", "Dinde" to "kalkkuna", "Bœuf haché" to "jauheliha", "Saumon" to "lohi, kirjolohi",
+    "Colin" to "seiti", "Jambon" to "kinkku, kinkkuleikkele", "Saucisses" to "makkara, nakkeja", "Tomates" to "tomaat",
+    "Pommes de terre" to "perunoita", "Champignons" to "sieni, herkkusien", "Salade" to "jaavuorisalaatti, rucola",
+    "Pain" to "patonki, sampyla, paahtoleipa", "Pain complet" to "taysjyvapaahto, kauraleipa", "Pain de seigle" to "ruis, ruispala",
+    "Fromage" to "edam, gouda, emmental, juustoviipale, juustosiivu", "Fromage râpé" to "raaste, pizzajuusto", "Fromage blanc" to "rahka",
+    "Yaourt nature" to "jogurtti, jugurtti, turkkilainen", "Pâtes" to "makaroni, penne, fusilli, tagliatelle", "Farine" to "jauho",
+    "Flocons d'avoine" to "kaurahiutal", "Muesli" to "mysli, granola", "Pois chiches" to "kikhern", "Petits pois" to "hernet, herneet",
+    "Lentilles vertes" to "linssi, linssit", "Haricots blancs" to "papu, pavut", "Tomates concassées" to "murska",
+    "Riz" to "basmati, jasmiini", "Tortillas" to "tortillalei, vehnatortilla", "Jus" to "tuoremehu", "Oranges" to "appelsiin",
+    "Bonbons" to "makeis", "Eau gazeuse" to "vichy, kivennaisve", "Papier toilette" to "wc paperi, vessapaperi",
+    "Lait de coco" to "kookosmait", "Chips" to "perunalast, sipsi", "Glace" to "jaatel", "Frites" to "ranskanperun",
+    "Biscuits" to "keksej", "Brocoli" to "parsakaal", "Chou" to "keraakaali", "Avocats" to "avocado", "Couches" to "vaipat",
+    "Moutarde" to "sinapp", "Poivre" to "mustapippur", "Riz rond" to "puuroriis", "Sacs poubelle" to "jatesakki",
+).mapValues { (_, words) -> words.split(", ") }
 
 /** Aliments connus : leur rayon, leur nom en finnois pour Prisma, et s'il faut les finir vite (« ! »). */
 internal val FOODS: Map<String, Food> = mapOf(
@@ -14,14 +32,16 @@ internal val FOODS: Map<String, Food> = mapOf(
         Poireaux=purjo!; Épinards=pinaatti!; Brocoli=parsakaali!; Courgettes=kesäkurpitsa!; Tomates=tomaatti!
         Poivrons=paprika!; Champignons=herkkusieni!; Chou=valkokaali!; Courge=myskikurpitsa!; Concombre=kurkku!
         Salade=salaatti!; Citrons=sitruuna; Pommes=omena; Bananes=banaani!; Avocats=avokado!; Gingembre=inkivääri
-        Persil=persilja!; Poires=päärynä!; Oranges=appelsiini""",
+        Persil=persilja!; Poires=päärynä!; Oranges=appelsiini; Mandarines=mandariini; Fraises=mansikka!; Myrtilles=mustikka!
+        Raisin=viinirypäle!; Betteraves=punajuuri""",
     Aisle.MEAT to """
         Poulet=broilerin fileesuikale!/POULTRY; Dinde=kalkkunan filee!/POULTRY; Bœuf haché=naudan jauheliha!/MEAT
-        Saumon=lohifilee!/FISH; Colin=seitifilee!/FISH; Jambon=keittokinkku!/MEAT""",
+        Saumon=lohifilee!/FISH; Colin=seitifilee!/FISH; Jambon=keittokinkku!/MEAT; Saucisses=nakki!/MEAT; Bacon=pekoni!/MEAT""",
     Aisle.FRESH to """
         Œufs=kananmuna/EGG; Lait=maito; Crème=ruokakerma!; Beurre=voi; Fromage râpé=juustoraaste!; Feta=feta!
         Mozzarella=mozzarella!; Yaourt nature=maustamaton jogurtti!; Fromage blanc=maitorahka!; Tofu=tofu!/TOFU
-        Fromage frais=tuorejuusto!; Parmesan=parmesaani; Pâte brisée=piirakkataikina!; Fromage=juusto""",
+        Fromage frais=tuorejuusto!; Parmesan=parmesaani; Pâte brisée=piirakkataikina!; Fromage=juusto
+        Yaourt aux fruits=hedelmäjogurtti!""",
     Aisle.GROCERY to """
         Riz=riisi; Pâtes=pasta; Spaghettis=spagetti; Nouilles=nuudeli; Couscous=couscous; Quinoa=kvinoa; Farine=vehnäjauho
         Lentilles corail=punaiset linssit/LEGUME; Lentilles vertes=vihreät linssit/LEGUME; Pois chiches=kikherne/LEGUME
@@ -30,14 +50,19 @@ internal val FOODS: Map<String, Food> = mapOf(
         Huile d'olive=oliiviöljy; Moutarde=sinappi; Curry=curry; Cumin=juustokumina; Paprika=paprikajauhe; Cannelle=kaneli
         Sel=suola; Poivre=mustapippuri; Sucre=sokeri; Levure=leivinjauhe; Pain complet=täysjyväleipä; Pain=leipä
         Tortillas=tortilla; Pains pita=pitaleipä; Flocons d'avoine=kaurahiutale; Muesli=mysli; Miel=hunaja; Confiture=hillo
-        Raisins secs=rusina; Beurre de cacahuète=maapähkinävoi; Café=kahvi; Thé=tee; Riz rond=puuroriisi""",
-    Aisle.FROZEN to "Petits pois=herne; Fruits rouges=marjasekoitus",
+        Raisins secs=rusina; Beurre de cacahuète=maapähkinävoi; Café=kahvi; Thé=tee; Riz rond=puuroriisi
+        Chocolat=suklaa; Biscuits=keksi; Chips=perunalastu; Jus d'orange=appelsiinimehu; Jus=mehu; Pain de seigle=ruisleipä
+        Ketchup=ketsuppi; Mayonnaise=majoneesi; Huile de colza=rypsiöljy; Amandes=manteli; Bonbons=karkki; Eau gazeuse=kivennäisvesi""",
+    Aisle.FROZEN to "Petits pois=herne; Fruits rouges=marjasekoitus; Glace=jäätelö; Frites=ranskanperuna",
+    Aisle.OTHER to """
+        Papier toilette=wc-paperi; Essuie-tout=talouspaperi; Savon=saippua; Shampoing=shampoo; Dentifrice=hammastahna
+        Lessive=pyykinpesuaine; Liquide vaisselle=astianpesuaine; Couches=vaippa; Sacs poubelle=roskapussi""",
 ).flatMap { (aisle, foods) ->
     foods.split(';', '\n').map { it.trim() }.filter { it.isNotEmpty() }.map { entry ->
         val (name, rest) = entry.split('=')
         val protein = rest.substringAfter('/', "").ifEmpty { null }?.let(Protein::valueOf)
         val finnish = rest.substringBefore('/')
-        Food(name, aisle, finnish.removeSuffix("!"), finnish.endsWith("!"), protein)
+        Food(name, aisle, finnish.removeSuffix("!"), finnish.endsWith("!"), protein, RECEIPT_WORDS[name].orEmpty())
     }
 }.associateBy { foodKey(it.name) }
 

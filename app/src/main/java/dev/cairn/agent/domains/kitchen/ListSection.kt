@@ -47,7 +47,7 @@ import dev.cairn.agent.domains.items.open
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ListSection(state: KitchenState, kitchen: ManageKitchen, toast: (String) -> Unit) {
+internal fun ListSection(state: KitchenState, kitchen: ManageKitchen, photos: ReceiptPhotos, toast: (String) -> Unit) {
     val context = LocalContext.current
     val list = remember(state) { shoppingList(state) }
     var online by rememberSaveable { mutableStateOf(false) }
@@ -93,6 +93,7 @@ internal fun ListSection(state: KitchenState, kitchen: ManageKitchen, toast: (St
                 }
             }
         }
+        if (list.toBuy.isNotEmpty()) item { ReceiptButtons(photos) }
         if (list.atHome.isNotEmpty()) {
             item { SectionTitle("Déjà à la maison", list.atHome.size) }
             item { Quiet(list.atHome.joinToString { it.item.name }) }
