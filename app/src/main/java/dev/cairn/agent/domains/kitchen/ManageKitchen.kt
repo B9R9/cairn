@@ -337,7 +337,8 @@ class ManageKitchen(
     /** Les achats s'ajoutent au placard ; ce qui manque encore reste sur la liste. */
     fun storeReceipt() {
         val s = _state.value
-        val bought = _receipt.value.orEmpty().mapNotNull { it.toIngredient(s.known()) }
+        val lines = _receipt.value.orEmpty()
+        val bought = lines.mapNotNull { it.toIngredient(s.known()) }
         if (bought.isEmpty()) return
         _receipt.value = null
         val foods = bought.map { it.food }.toSet()
@@ -347,7 +348,7 @@ class ManageKitchen(
             extra.food !in foods || (same.isNotEmpty() && (missing[extra.key]?.quantity ?: 0.0) > same.sumOf { it.quantity!! })
         }
         change(
-            s.copy(stock = store(s.stock, bought), extras = extras, cart = s.cart.filter { it.substringBefore('/') !in foods }.toSet()),
+            s.copy(stock = store(s.stock, bought), extras = extras, cart = s.cart.filter { it.substringBefore('/') !in foods }.toSet(), learned = s.learned + learnedFrom(lines)),
             (if (bought.size == 1) "1 article au placard." else "${bought.size} articles au placard. La liste garde ce qui manque.") + warning(s, bought),
         )
     }
@@ -403,6 +404,25 @@ class ManageKitchen(
         val item = s.stock.find { it.key == key } ?: return
         change(s.copy(stock = s.stock - item), "${item.name} : fini.")
     }
+
+    // Sauvegarde
+
+    fun backup(): String = KitchenStore.encode(_state.value)
+
+    /** Remplace tout. Les allergies déjà réglées restent : une vieille sauvegarde ne doit pas en faire oublier une. */
+    fun restore(text: String?) {
+        val saved = text?.let { runCatching { KitchenStore.decode(it) }.getOrNull() }
+            ?: return say("Ce fichier n'est pas une sauvegarde de Coursy.")
+        val now = _state.value.rules
+        val rules = saved.rules.copy(
+            allergies = saved.rules.allergies + now.allergies, otherAllergies = (saved.rules.otherAllergies + now.otherAllergies).distinct(),
+        )
+        val next = saved.copy(rules = rules)
+        val filter = RecipeFilter(next)
+        change(next.copy(ideas = next.ideas.filter { filter.accepts(it.recipe) }), "Sauvegarde restaurée : ${saved.planned.size} repas prévus.")
+    }
+
+    fun backedUp(done: Boolean) = say(if (done) "Sauvegarde enregistrée." else "La sauvegarde a échoué. Choisis un autre dossier.")
 
     private companion object {
         val PEOPLE = 1..20

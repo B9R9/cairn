@@ -83,6 +83,8 @@ data class KitchenState(
     val avoided: List<String> = emptyList(),
     val ideas: List<Idea> = emptyList(),
     val rules: FoodRules = FoodRules(),
+    /** Noms corrigés sur les tickets, par [ticketKey]. */
+    val learned: Map<String, String> = emptyMap(),
 ) {
     /** Les repas datés d'abord, dans l'ordre des jours. */
     val planned get() = meals.filter { it.eatenAt == null }.sortedWith(compareBy(nullsLast()) { it.day })

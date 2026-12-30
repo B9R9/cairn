@@ -34,11 +34,24 @@ internal data class Slot(val day: LocalDate, val moment: Moment)
 /** Le livre à parcourir. [search] : ce qui est écrit en bas. [slot] : le repas que l'on cherche, s'il est décidé. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RecipesSection(state: KitchenState, kitchen: ManageKitchen, search: String, slot: Slot?, onForget: () -> Unit, onPlanned: () -> Unit) {
+internal fun RecipesSection(
+    state: KitchenState,
+    kitchen: ManageKitchen,
+    search: String,
+    slot: Slot?,
+    /** Seulement ce que le placard permet. */
+    fromStock: Boolean,
+    onFromStock: (Boolean) -> Unit,
+    onForget: () -> Unit,
+    onPlanned: () -> Unit,
+) {
     var moment by rememberSaveable(slot) { mutableStateOf(slot?.moment) }
-    var found by remember { mutableStateOf<List<BookRecipe>?>(null) }
-    LaunchedEffect(search, moment, state.rules, state.avoided, state.ratings) {
-        found = withContext(Dispatchers.Default) { searchBook(state, search, moment) }
+    var found by remember { mutableStateOf<List<Feasible>?>(null) }
+    LaunchedEffect(search, moment, fromStock, state.rules, state.avoided, state.ratings, state.stock) {
+        found = withContext(Dispatchers.Default) {
+            val matching = searchBook(state, search, moment)
+            if (fromStock) withStock(state, matching) else matching.map { Feasible(it, emptyList()) }
+        }
     }
     // Hors de la liste : on garde sous les yeux le repas que l'on cherche.
     if (slot != null) Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -50,15 +63,22 @@ internal fun RecipesSection(state: KitchenState, kitchen: ManageKitchen, search:
         item { SectionTitle("Recettes pour vous", recipes.size) }
         item {
             FlowRow(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+                FilterChip(fromStock, { onFromStock(!fromStock) }, { Text("Avec ce qu'on a") })
                 FilterChip(moment == null, { moment = null }, { Text("Tout") })
                 Moment.entries.forEach { FilterChip(moment == it, { moment = it }, { Text(it.plural) }) }
             }
         }
-        if (recipes.isEmpty()) item { Quiet("Rien ne correspond. Essaie un seul aliment, ou change les réglages du foyer dans « Semaine ».") }
-        items(recipes, key = { it.key }) { book ->
+        if (recipes.isEmpty()) item {
+            Quiet(
+                if (fromStock) "Pas assez d'aliments au placard pour une recette. Photographie un ticket, ou écris ce qu'il reste dans « Placard »."
+                else "Rien ne correspond. Essaie un seul aliment, ou change les réglages du foyer dans « Semaine »."
+            )
+        }
+        items(recipes, key = { it.book.key }) { (book, missing) ->
             val recipe = moment?.let { book.recipe.copy(moment = it) } ?: book.recipe
             val stars = state.stars(recipe.name)
-            val note = listOfNotNull(recipe.minutes?.let(::minutes), "$stars/5".takeIf { stars > 0 }, "combinaison".takeIf { book.combined })
+            val note = listOfNotNull(recipe.minutes?.let(::minutes), "$stars/5".takeIf { stars > 0 }, "combinaison".takeIf { book.combined },
+                (if (missing.isEmpty()) "tout est à la maison" else "manque : ${missing.joinToString()}").takeIf { fromStock })
             Expandable(recipe.name, note.joinToString(" · ")) {
                 Ingredients(scale(recipe.ingredients, recipe.people, state.people), state.rules)
                 Steps(scaleSteps(recipe.steps, recipe.people, state.people))
