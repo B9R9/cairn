@@ -6,17 +6,19 @@ import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import dev.cairn.agent.app.CairnApp
@@ -56,7 +58,7 @@ class KitchenScreenTest {
     @Test fun `du repas a la liste, au placard, puis au vote`() {
         openCoursy()
         send("Quiche : 4 œufs, 20 cl de crème")
-        compose.onNodeWithText("Quiche est au menu, la liste est à jour.").assertIsDisplayed()
+        compose.onNodeWithText("Quiche est au menu", substring = true).assertIsDisplayed()
 
         tap("Liste")
         compose.onNodeWithText("20 cl").assertIsDisplayed()
@@ -69,12 +71,13 @@ class KitchenScreenTest {
         tap("Placard")
         compose.onNodeWithText("Œufs").assertIsDisplayed()
 
-        tap("Repas")
-        tap("Quiche")
+        tap("Semaine")
+        compose.onNodeWithText("Quiche").performClick()
+        compose.onNodeWithText("Étapes").assertIsDisplayed()
         tap("On l'a mangé")
         compose.onNodeWithContentDescription("Quiche : 5 étoiles").performClick()
         compose.onNodeWithText("Quiche : 5 sur 5.").assertIsDisplayed()
-        compose.onNodeWithText("Repas déjà mangés · 1").assertIsDisplayed()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Repas déjà mangés · 1"))
     }
 
     @Test fun `un ticket lu se corrige avant d'entrer au placard`() {
@@ -113,8 +116,9 @@ class KitchenScreenTest {
         tap("Enregistrer")
         waitForText("Apps")
         openCoursy()
-        compose.onNodeWithText("Demain · Dîner · 4 personnes · ingrédients à compléter").assertIsDisplayed()
-        tap("Lasagnes")
+        compose.onNodeWithText("Dîner · ingrédients à compléter").assertIsDisplayed()
+        compose.onNodeWithText("Lasagnes").performClick()
+        compose.onNodeWithText("Demain").assertIsDisplayed()
         compose.onNode(hasSetTextAction() and hasText("Ingrédients")).performTextInput("500 g pâtes")
         tap("Ajouter à la liste")
         compose.onNodeWithText("500 g").assertIsDisplayed()
@@ -129,17 +133,37 @@ class KitchenScreenTest {
         assertFalse(Manifest.permission.INTERNET in info.requestedPermissions.orEmpty())
     }
 
-    @Test fun `des idees cochees deviennent des repas`() {
+    @Test fun `une carte glissee a droite va dans la semaine, a gauche non`() {
         openCoursy()
-        tap("Midis")
+        tap("Idées")
+        tap("Déjeuners")
         tap("Proposer des idées")
-        compose.onAllNodesWithContentDescription("Choisir : ", substring = true).onFirst().performClick()
-        compose.onNodeWithText("Ajouter 1 repas", substring = true).assertIsEnabled().performClick()
+        compose.onNodeWithText("Encore 10 idées").assertIsDisplayed()
+        tap("Non")
+        waitForText("Encore 9 idées")
+        compose.onNodeWithText("Voir la recette").performTouchInput { swipeRight() }
+        waitForText("1 plat choisi")
+        compose.onNodeWithText("Encore 8 idées").assertIsDisplayed()
+        compose.onNodeWithText("Mettre dans la semaine", substring = true).performClick()
         compose.onNodeWithText("Repas prévus · 1").assertIsDisplayed()
 
         tap("Liste")
         tap("Panier Prisma")
         compose.onNodeWithText("Ou article par article", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun `une place vide se remplit depuis le livre`() {
+        openCoursy()
+        compose.onNodeWithContentDescription("Choisir un plat, demain, dîner").performClick()
+        compose.onNodeWithText("Pour demain, dîner").assertIsDisplayed()
+        compose.onNode(hasSetTextAction()).performTextInput("minestrone")
+        waitForText("Recettes pour vous · 1")
+        tap("Minestrone")
+        tap("Choisir ce plat")
+        compose.onNodeWithText("Repas prévus · 1").assertIsDisplayed()
+        compose.onNodeWithText("Minestrone").performClick()
+        compose.onNodeWithText("Demain").assertIsDisplayed()
+        compose.onNodeWithText("Modifier les étapes").assertIsDisplayed()
     }
 
     @Test fun `une recette cherchee dans le livre arrive au menu avec ses etapes`() {
@@ -150,13 +174,15 @@ class KitchenScreenTest {
         tap("Minestrone")
         compose.onNodeWithText("Préparation").assertIsDisplayed()
         tap("Ajouter au menu")
-        tap("Repas")
+        tap("Semaine")
         compose.onNodeWithText("Repas prévus · 1").assertIsDisplayed()
     }
 
     @Test fun `une allergie est signalee dans la liste`() {
         openCoursy()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Le foyer"))
         tap("Le foyer")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Allergies"))
         tap("Lait")
         tap("Liste")
         send("beurre")

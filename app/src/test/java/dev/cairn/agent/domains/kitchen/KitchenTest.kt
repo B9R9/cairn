@@ -1,6 +1,8 @@
 package dev.cairn.agent.domains.kitchen
 
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -302,6 +304,75 @@ class KitchenTest {
         assertEquals(listOf(first[3]), state.planned.map { it.name })
         assertEquals(expected, toBuy().size)
         assertEquals(13, state.ideas.size)
+    }
+
+    @Test fun `une carte refusee ou acceptee laisse la place a la suivante, et peut revenir`() {
+        kitchen.suggest(Moment.DINNER)
+        val (first, second) = state.ideas.map { it.recipe.name }
+        fun open() = state.ideas.filter { !it.picked && !it.passed }.map { it.recipe.name }
+        kitchen.pick(first, false)
+        kitchen.pick(second, true)
+        assertEquals(12, open().size)
+        kitchen.reopenIdea(first)
+        assertEquals(first, open().first())
+        assertEquals(state, KitchenStore(file).load())
+
+        kitchen.pickForMe(Moment.DINNER)
+        assertEquals(7, state.ideas.count { it.picked })
+    }
+
+    @Test fun `le meme plat n'est pas propose a deux moments`() {
+        kitchen.suggest(Moment.DINNER)
+        kitchen.suggest(Moment.LUNCH)
+        assertEquals(24, state.ideas.map { foodKey(it.recipe.name) }.distinct().size)
+    }
+
+    // Semaine
+
+    private val today get() = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate()
+    private fun at(hour: Int) { now = today.atTime(hour, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+
+    @Test fun `les repas choisis prennent les jours libres`() {
+        at(10)
+        kitchen.addRecipe("Quiche : 4 œufs")
+        kitchen.suggest(Moment.DINNER)
+        state.ideas.take(2).forEach { kitchen.pick(it.recipe.name, true) }
+        kitchen.planPicked()
+        assertEquals(listOf(0L, 1L, 2L).map(today::plusDays), state.planned.map { it.day })
+        assertEquals(listOf(null), listOf(freeDay(state.meals, Moment.BREAKFAST, today.atTime(10, 0))))
+    }
+
+    @Test fun `trop tard pour un repas du jour, il passe au lendemain`() {
+        at(22)
+        kitchen.addRecipe("Quiche : 4 œufs")
+        assertEquals(today.plusDays(1), state.planned.single().day)
+    }
+
+    @Test fun `un repas change de jour, et ceux sans jour se repartissent`() {
+        at(10)
+        kitchen.addRecipe("Quiche : 4 œufs")
+        kitchen.addNote(KitchenTarget.MEAL, "Lasagnes")
+        kitchen.addNote(KitchenTarget.MEAL, "Raclette")
+        val quiche = state.planned.first { it.name == "Quiche" }
+        kitchen.moveMeal(quiche.id, today.plusDays(1), Moment.DINNER)
+        kitchen.spreadMeals()
+        assertEquals(
+            mapOf("Lasagnes" to today, "Quiche" to today.plusDays(1), "Raclette" to today.plusDays(2)),
+            state.planned.associate { it.name to it.day },
+        )
+    }
+
+    @Test fun `les etapes ecrites restent, et celles du livre peuvent revenir`() {
+        kitchen.addRecipe("Minestrone")
+        val id = state.planned.single().id
+        val book = state.planned.single().steps
+        kitchen.setMealPeople(id, 2)
+        kitchen.setSteps(id, "1. Couper 200 g de carottes\n\n2) Cuire")
+        assertEquals(listOf("Couper 200 g de carottes", "Cuire"), state.planned.single().steps)
+        kitchen.setMealPeople(id, 4)
+        assertEquals("Couper 400 g de carottes", state.planned.single().steps.first())
+        kitchen.setSteps(id, "")
+        assertEquals(book, state.planned.single().steps)
     }
 
     // Ticket
