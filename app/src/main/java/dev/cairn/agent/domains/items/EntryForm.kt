@@ -137,6 +137,13 @@ internal data class EntryForm(
         )
     }
 
+    /** Relu par [fromStrings]. */
+    fun toStrings() = listOf(
+        kind.name, title, details, importance.name, date?.toString().orEmpty(),
+        time?.toString().orEmpty(), "$durationMin", location, context.name, checklist, source.name,
+        "$shared", people.entries.joinToString(",") { (id, role) -> "$id:${role?.name.orEmpty()}" },
+    )
+
     companion object {
         /** Null pour un événement de l'agenda : il se modifie dans l'app d'agenda. */
         fun of(entry: FeedEntry, zone: ZoneId, known: List<PersonEntity>): EntryForm? {
@@ -165,25 +172,16 @@ internal data class EntryForm(
             }
         }
 
-        val Saver = listSaver<EntryForm, String>(
-            save = {
-                listOf(
-                    it.kind.name, it.title, it.details, it.importance.name, it.date?.toString().orEmpty(),
-                    it.time?.toString().orEmpty(), "${it.durationMin}", it.location, it.context.name, it.checklist, it.source.name,
-                    "${it.shared}", it.people.entries.joinToString(",") { (id, role) -> "$id:${role?.name.orEmpty()}" },
-                )
-            },
-            restore = {
-                EntryForm(
-                    EntryKind.valueOf(it[0]), it[1], it[2], Importance.valueOf(it[3]),
-                    it[4].ifEmpty { null }?.let(LocalDate::parse), it[5].ifEmpty { null }?.let(LocalTime::parse),
-                    it[6].toLong(), it[7], DepartureContext.valueOf(it[8]), it[9], ItemSource.valueOf(it[10]),
-                    it[11].toBoolean(),
-                    it[12].split(',').filter(String::isNotEmpty).associate { entry ->
-                        val (id, role) = entry.split(':')
-                        id.toLong() to role.ifEmpty { null }?.let(PersonRole::valueOf)
-                    },
-                )
+        val Saver = listSaver<EntryForm, String>(save = { it.toStrings() }, restore = ::fromStrings)
+
+        fun fromStrings(it: List<String>) = EntryForm(
+            EntryKind.valueOf(it[0]), it[1], it[2], Importance.valueOf(it[3]),
+            it[4].ifEmpty { null }?.let(LocalDate::parse), it[5].ifEmpty { null }?.let(LocalTime::parse),
+            it[6].toLong(), it[7], DepartureContext.valueOf(it[8]), it[9], ItemSource.valueOf(it[10]),
+            it[11].toBoolean(),
+            it[12].split(',').filter(String::isNotEmpty).associate { entry ->
+                val (id, role) = entry.split(':')
+                id.toLong() to role.ifEmpty { null }?.let(PersonRole::valueOf)
             },
         )
     }

@@ -81,7 +81,6 @@ internal fun EditorScreen(
     parser: ParseFrenchEvent,
     today: LocalDate,
     zone: ZoneId,
-    startWithVoice: Boolean,
     people: List<PersonEntity>,
     /** Sert à signaler ce que les personnes choisies ont déjà au même moment. */
     feed: List<FeedEntry>,
@@ -111,20 +110,12 @@ internal fun EditorScreen(
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) dictating = true
         else microphone.launch(Manifest.permission.RECORD_AUDIO)
     }
-    var voiceStarted by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (startWithVoice && !voiceStarted) {
-            voiceStarted = true
-            dictate()
-        }
-    }
 
     if (dictating) {
         VoiceScreen(
             onText = { form = form.withText(it, ItemSource.VOICE); status = null; dictating = false },
             onWrite = { dictating = false },
-            // Rien n'a été dit ni écrit : on revient d'où l'on vient.
-            onClose = { if (startWithVoice && form == start) onClose() else dictating = false },
+            onClose = { dictating = false },
         )
         return
     }

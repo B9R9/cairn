@@ -13,7 +13,7 @@ private const val BUY = "(?:r?acheter?|r?achète[rz]?|prendre|commander|ajouter?
 private val LIST_WORDS = "(?:à|a|sur|dans) (?:la |ma )?liste(?: de courses| des courses)?"
 
 /** « liste de courses : … » : tout ce qui suit est à acheter, connu ou non. */
-private val SHOPPING_HEAD = Regex("^(?:(?:la )?liste (?:de|des) courses|(?:les |faire les )?courses|coursy)\\s*[:,]\\s*", I)
+internal val SHOPPING_HEAD = Regex("^(?:(?:la )?liste (?:de|des) courses|(?:les |faire les )?courses|coursy)\\s*[:,]\\s*", I)
 private val BUY_HEAD = Regex("^(?:(?:$NEED)\\s+)?$BUY\\s+", I)
 private val MISSING_HEAD = Regex("^(?:il (?:nous |me )?)?manque\\s+", I)
 private val NEED_HEAD = Regex("^(?:$NEED)\\s+", I)

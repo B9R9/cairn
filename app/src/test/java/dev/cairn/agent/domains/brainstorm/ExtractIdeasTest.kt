@@ -88,6 +88,11 @@ class ExtractIdeasTest {
         }
     }
 
+    @Test fun `passer n'est pas une négation`() {
+        assertEquals("Passer chez Léa", one("je dois passer chez Léa").title)
+        assertEquals("Passer au garage", one("il faut passer au garage").title)
+    }
+
     @Test fun `une phrase ordinaire est gardée à part`() {
         val result = extract.extract("le film était vraiment très long. Il faut rendre le livre")
         assertEquals(listOf("Le film était vraiment très long"), result.others)
