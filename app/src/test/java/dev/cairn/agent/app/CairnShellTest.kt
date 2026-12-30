@@ -128,6 +128,22 @@ class CairnShellTest {
         }
     }
 
+    @Test fun `une phrase mal comprise se retrouve dans Reglages, et se supprime`() {
+        say("rdv dentiste demain")
+        waitForText("Mal compris")
+        compose.onNodeWithText("Mal compris").performClick()
+        waitForText("Phrase gardée")
+
+        tab("Réglages").performClick()
+        compose.onNodeWithText("Phrases mal comprises").performClick()
+        waitForText("« rdv dentiste demain »")
+        compose.onNodeWithContentDescription("Supprimer « rdv dentiste demain »").performClick()
+        waitForText("Aucune pour l'instant.")
+
+        tab("Cairn").performClick()
+        waitForText("Mal compris")
+    }
+
     @Test fun `une proposition se corrige avant d'etre ajoutee`() {
         say("appeler Paul")
         waitForText("Notes · Action")

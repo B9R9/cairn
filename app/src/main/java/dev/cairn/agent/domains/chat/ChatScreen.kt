@@ -73,13 +73,15 @@ internal class ChatActions(
     val drop: (message: Long, index: Int) -> Unit,
     val openApp: (MiniApp) -> Unit,
     val clear: () -> Unit,
+    val misread: (message: Long) -> Unit,
+    val undoMisread: (misreading: Long) -> Unit,
 )
 
 private val EXAMPLES = listOf("Il faut du lait et des œufs", "Appeler le garage demain", "Qu'est-ce que j'ai demain ?")
 
 @Composable
 internal fun ChatScreen(
-    messages: List<ChatMessage>, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
+    messages: List<ChatMessage>, misread: Set<Long>, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     var confirmClear by remember { mutableStateOf(false) }
@@ -90,7 +92,7 @@ internal fun ChatScreen(
             if (messages.isNotEmpty()) TextButton({ confirmClear = true }) { Text("Effacer") }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (messages.isEmpty()) Welcome(actions.send) else Conversation(messages, kitchen, today, zone, actions)
+            if (messages.isEmpty()) Welcome(actions.send) else Conversation(messages, misread, kitchen, today, zone, actions)
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -140,7 +142,7 @@ private fun Welcome(onExample: (String) -> Unit) {
 
 @Composable
 private fun Conversation(
-    messages: List<ChatMessage>, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
+    messages: List<ChatMessage>, misread: Set<Long>, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
 ) {
     val state = rememberLazyListState()
     // La liste est inversée : l'indice 0 est le dernier message.
@@ -150,7 +152,8 @@ private fun Conversation(
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
     ) {
         items(messages.asReversed(), key = { it.id }) { message ->
-            if (message.mine) Mine(message.text) else Reply(message, message === messages.last(), kitchen, today, zone, actions)
+            if (message.mine) Mine(message.text)
+            else Reply(message, message === messages.last(), message.misread?.takeIf { it in misread }, kitchen, today, zone, actions)
         }
     }
 }
@@ -166,7 +169,7 @@ private fun Mine(text: String) {
 
 @Composable
 private fun Reply(
-    message: ChatMessage, latest: Boolean, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
+    message: ChatMessage, latest: Boolean, misreading: Long?, kitchen: KitchenState, today: LocalDate, zone: ZoneId, actions: ChatActions,
 ) {
     Column(Modifier.fillMaxWidth().padding(end = 24.dp), Arrangement.spacedBy(8.dp)) {
         Text(message.text, if (latest) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier)
@@ -175,6 +178,12 @@ private fun Reply(
         }
         if (message.proposals.count { it.status == ProposalStatus.PENDING && !it.form.incomplete } > 1) {
             Button({ actions.addAll(message) }) { Text("Tout ajouter") }
+        }
+        if (misreading == null) {
+            TextButton({ actions.misread(message.id) }) { Text("Mal compris", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } else Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Phrase gardée", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton({ actions.undoMisread(misreading) }) { Text("Annuler") }
         }
     }
 }

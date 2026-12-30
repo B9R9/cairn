@@ -17,10 +17,14 @@ internal data class ChatMessage(
     val mine: Boolean,
     val text: String,
     val proposals: List<Proposal> = emptyList(),
+    /** Signalement « Mal compris » de cette réponse, s'il y en a un. */
+    val misread: Long? = null,
 )
 
 /** La conversation avec Cairn. Ne s'utilise que depuis le thread principal. */
-internal class ChatSession(private val understand: Understand, private val store: ChatStore) {
+internal class ChatSession(
+    private val understand: Understand, private val store: ChatStore, private val misreadings: Misreadings,
+) {
     private val _messages = MutableStateFlow(store.load())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
 
@@ -70,6 +74,18 @@ internal class ChatSession(private val understand: Understand, private val store
             })
         }
     )
+
+    /** Garde la phrase à laquelle [message] répond, avec ce qui en a été compris. Faux si rien n'a pu être enregistré. */
+    fun reportMisread(message: Long): Boolean {
+        val at = _messages.value.indexOfFirst { it.id == message }
+        val reply = _messages.value.getOrNull(at) ?: return false
+        val phrase = _messages.value.take(at).lastOrNull { it.mine } ?: return false
+        // Un double tap ne doit pas garder la phrase deux fois.
+        if (reply.misread != null && misreadings.all.value.any { it.id == reply.misread }) return true
+        val id = misreadings.add(phrase.text, understoodText(reply)) ?: return false
+        change(_messages.value.map { if (it.id == message) it.copy(misread = id) else it })
+        return true
+    }
 
     /** Efface la conversation. Ce qui a été ajouté reste dans les apps. */
     fun clear() = change(emptyList())

@@ -1,6 +1,7 @@
 package dev.cairn.agent.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
@@ -63,12 +64,14 @@ import dev.cairn.agent.domains.brainstorm.BrainstormScreen
 import dev.cairn.agent.domains.capture.ReadNoteScreen
 import dev.cairn.agent.domains.chat.ChatActions
 import dev.cairn.agent.domains.chat.ChatScreen
+import dev.cairn.agent.domains.chat.MisreadScreen
 import dev.cairn.agent.domains.chat.ProposalStatus
 import dev.cairn.agent.domains.chat.Question
 import dev.cairn.agent.domains.chat.ReplyVoice
 import dev.cairn.agent.domains.chat.agendaText
 import dev.cairn.agent.domains.chat.incomplete
 import dev.cairn.agent.domains.chat.mealsText
+import dev.cairn.agent.domains.chat.shareText
 import dev.cairn.agent.domains.chat.shoppingText
 import dev.cairn.agent.domains.chat.spokenReply
 import dev.cairn.agent.domains.focus.FocusDashboardCard
@@ -145,6 +148,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     var openApp by rememberSaveable { mutableStateOf<MiniApp?>(null) }
     var showDiagnostic by rememberSaveable { mutableStateOf(false) }
     var showPeople by rememberSaveable { mutableStateOf(false) }
+    var showMisread by rememberSaveable { mutableStateOf(false) }
     var openPerson by rememberSaveable { mutableStateOf<Long?>(null) }
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -276,6 +280,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     }
 
     val chat by app.chat.messages.collectAsState()
+    val misreadings by app.misreadings.all.collectAsState()
     val kitchen by app.kitchen.state.collectAsState()
     fun send(text: String, source: ItemSource) {
         voice.stop()
@@ -408,7 +413,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
                         selected = tab == entry,
-                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; openPerson = null },
+                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; showMisread = false; openPerson = null },
                         icon = { Icon(entry.icon, contentDescription = null) },
                         label = { Text(entry.label) },
                     )
@@ -426,7 +431,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
             tabStates.SaveableStateProvider(tab.name + openApp?.name.orEmpty()) {
                 when {
                     tab == Tab.CHAT -> ChatScreen(
-                        chat, kitchen, today, zone,
+                        chat, misreadings.map { it.id }.toSet(), kitchen, today, zone,
                         ChatActions(
                             send = { send(it, ItemSource.MANUAL) },
                             speak = ::speak,
@@ -441,6 +446,8 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                             drop = { message, index -> app.chat.set(message, index, ProposalStatus.DROPPED) },
                             openApp = { tab = Tab.APPS; openApp = it },
                             clear = app.chat::clear,
+                            misread = { if (!app.chat.reportMisread(it)) toast("Phrase non enregistrée.") },
+                            undoMisread = { app.misreadings.remove(it) },
                         ),
                     )
                     tab == Tab.APPS && openApp == null -> AppsScreen { openApp = it }
@@ -502,7 +509,19 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         onOpen = { openPerson = it },
                         onBack = { showPeople = false },
                     )
-                    else -> SettingsTab(onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true })
+                    showMisread -> MisreadScreen(
+                        misreadings,
+                        onShare = {
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText(misreadings))
+                            ctx.open(Intent.createChooser(send, null))
+                        },
+                        onRemove = { app.misreadings.remove(it) },
+                        onBack = { showMisread = false },
+                    )
+                    else -> SettingsTab(
+                        misreadings.size, onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true },
+                        onMisread = { showMisread = true },
+                    )
                 }
             }
         }
@@ -523,7 +542,7 @@ private fun AddButton(onSpeak: () -> Unit, onWrite: () -> Unit, onBrainstorm: ()
 }
 
 @Composable
-private fun SettingsTab(onDiagnostic: () -> Unit, onPeople: () -> Unit) {
+private fun SettingsTab(misread: Int, onDiagnostic: () -> Unit, onPeople: () -> Unit, onMisread: () -> Unit) {
     val app = LocalContext.current.applicationContext as CairnApp
     Column(
         Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
@@ -534,6 +553,11 @@ private fun SettingsTab(onDiagnostic: () -> Unit, onPeople: () -> Unit) {
             headlineContent = { Text("Personnes et partage") },
             supportingContent = { Text("Qui est concerné, qui doit répondre, connexion simulée") },
             modifier = Modifier.clickable(onClick = onPeople),
+        )
+        ListItem(
+            headlineContent = { Text("Phrases mal comprises") },
+            supportingContent = { Text(if (misread == 0) "Celles que tu signales dans le chat" else "$misread à relire ou à partager") },
+            modifier = Modifier.clickable(onClick = onMisread),
         )
         ListItem(
             headlineContent = { Text("Diagnostic système") },

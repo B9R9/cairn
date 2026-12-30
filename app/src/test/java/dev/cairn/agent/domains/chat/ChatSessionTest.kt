@@ -22,7 +22,8 @@ import org.robolectric.RobolectricTestRunner
 class ChatSessionTest {
     @get:Rule val folder = TemporaryFolder()
     private val file by lazy { File(folder.root, "chat.json") }
-    private fun session() = ChatSession(Understand(), ChatStore(file))
+    private fun misreadings() = Misreadings(File(folder.root, "misread.json"))
+    private fun session(kept: Misreadings = misreadings()) = ChatSession(Understand(), ChatStore(file), kept)
     private suspend fun ChatSession.say(text: String) = send(text, ItemSource.MANUAL, KitchenState()) { "réponse" }
 
     @Test fun `une proposition ne s'ajoute qu'une fois`() = runTest {
@@ -56,6 +57,26 @@ class ChatSessionTest {
         assertEquals(ProposalStatus.PENDING, second.status)
         assertEquals(first.form.date, second.form.date)
         assertTrue(!second.form.incomplete)
+    }
+
+    @Test fun `une phrase mal comprise est gardee une fois, meme apres avoir efface la conversation`() = runTest {
+        val kept = misreadings()
+        val chat = session(kept)
+        chat.say("rappeler Paul demain à 14h")
+        val reply = chat.messages.value.last()
+        assertTrue(chat.reportMisread(reply.id))
+        assertTrue(chat.reportMisread(reply.id))
+
+        val misreading = kept.all.value.single()
+        assertEquals("rappeler Paul demain à 14h", misreading.phrase)
+        assertTrue(misreading.understood, misreading.understood.startsWith("Action : Rappeler Paul, "))
+        assertTrue("« rappeler Paul demain à 14h »" in shareText(kept.all.value))
+        assertEquals(misreading.id, session().messages.value.last().misread)
+
+        chat.clear()
+        assertEquals(listOf(misreading), misreadings().all.value)
+        kept.remove(misreading.id)
+        assertTrue(misreadings().all.value.isEmpty())
     }
 
     @Test fun `la reponse dite finit par la question`() {
