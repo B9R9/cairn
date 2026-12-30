@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.shared.ui.LocalLook
 import dev.cairn.agent.shared.ui.LocalNow
+import dev.cairn.agent.shared.ui.LocalSky
 import dev.cairn.agent.shared.ui.Look
 import dev.cairn.agent.shared.ui.LookHeader
 import dev.cairn.agent.shared.ui.PEBBLE_COLORS
@@ -79,6 +80,11 @@ internal fun TodayScreen(
 private fun Next(entry: FeedEntry, zone: ZoneId, actions: FeedActions) {
     val context = LocalContext.current
     val pebbles = LocalLook.current == Look.PEBBLES
+    val ground = when {
+        pebbles -> MaterialTheme.colorScheme.primary
+        LocalSky.current.night -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     val place = when (entry) {
         is FeedEntry.Departure -> entry.plan.label
         is FeedEntry.Event -> entry.event.location
@@ -86,7 +92,7 @@ private fun Next(entry: FeedEntry, zone: ZoneId, actions: FeedActions) {
     }
     Surface(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        if (pebbles) PebbleShape(2) else MaterialTheme.shapes.large, NEXT_COLOR.getValue(pebbles), Color.White,
+        if (pebbles) PebbleShape(2) else MaterialTheme.shapes.large, ground, Color.White,
     ) {
         Column(
             Modifier.clickable { actions.open(entry) }.padding(horizontal = if (pebbles) 28.dp else 20.dp, vertical = 18.dp),
@@ -98,13 +104,11 @@ private fun Next(entry: FeedEntry, zone: ZoneId, actions: FeedActions) {
             )
             if (place != null) Button(
                 { context.open(directions(place)) }, Modifier.padding(top = 10.dp),
-                colors = ButtonDefaults.buttonColors(if (pebbles) PEBBLE_COLORS[2] else Color(0xFFFFC3A6), NEXT_COLOR.getValue(pebbles)),
+                colors = ButtonDefaults.buttonColors(if (pebbles) PEBBLE_COLORS[2] else Color(0xFFFFC3A6), if (pebbles) ground else Color(0xFF3A1B45)),
             ) { Text("Itinéraire") }
         }
     }
 }
-
-private val NEXT_COLOR = mapOf(true to Color(0xFF12372A), false to Color(0xFF3A1B45))
 
 @Composable
 internal fun CalendarAccess(onAllow: () -> Unit) {

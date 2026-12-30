@@ -59,6 +59,23 @@ class FeedTest {
         )
     }
 
+    @Test fun `ce qui vient ensuite est sorti de la liste, et une journee entiere n'a pas d'heure`() {
+        val sections = todaySections(
+            listOf(
+                event("congé", at(24, 0), at(25, 0), allDay = true),
+                event("ce matin", at(24, 9), at(24, 10)),
+                event("dîner", at(24, 19), at(24, 21)),
+                event("réunion", at(24, 14), at(24, 15)),
+            ),
+            today, zone,
+        )
+        val next = nextOf(sections, at(24, 12))
+
+        assertEquals("réunion", next?.title)
+        assertFalse("réunion" in sections.without(next).titles().getValue("Au programme"))
+        assertEquals(null, nextOf(sections, at(24, 20)))
+    }
+
     @Test fun `tri par date puis par importance`() {
         val feed = listOf(
             item("plus tard", due = at(28)),

@@ -24,11 +24,11 @@ internal data class SkyColors(val top: Color, val bottom: Color, val ridges: Lis
 
 private fun colors(top: Long, bottom: Long, vararg ridges: Long) = SkyColors(Color(top), Color(bottom), ridges.map { Color(it) })
 
-private val DAY = colors(0xFFA5D4F2, 0xFFFDEBD2, 0xFFB9BFE0, 0xFF9C94C9, 0xFF7A6BAA)
+private val DAY = colors(0xFFA5D4F2, 0xFFFFEDE4, 0xFFB9BFE0, 0xFF9C94C9, 0xFF7A6BAA)
 private val GOLD = colors(0xFFFFC3A6, 0xFFFFE3C2, 0xFFF6A596, 0xFFDB7F8F, 0xFFA95C86)
 private val ROSE = colors(0xFFD9A3C4, 0xFFFFB9A3, 0xFFD98799, 0xFFA9608C, 0xFF74427A)
 private val DUSK = colors(0xFF3B2460, 0xFFA8557F, 0xFF7A3F74, 0xFF552E66, 0xFF38204F)
-private val NIGHT = colors(0xFF120F2E, 0xFF332866, 0xFF2F2660, 0xFF251E4E, 0xFF1D183E)
+private val NIGHT = colors(0xFF120F2E, 0xFF3A2E72, 0xFF4A3D88, 0xFF372D6B, 0xFF272050)
 
 /**
  * Couleurs selon la hauteur du soleil. Elles changent d'un coup quand l'app passe en couleurs de nuit :
@@ -112,13 +112,17 @@ private fun DrawScope.moon(center: Offset, radius: Float) {
     drawPath(crescent, Color(0xFFFFF1D0))
 }
 
-/** Un coin de paysage, aux couleurs propres à une app. [colors] : ciel, astre, puis trois reliefs. */
+/** La même couleur sous la lune : plus sombre, et tirée vers le bleu-violet. */
+internal fun Color.byNight() = Color(red * 0.34f, green * 0.26f, blue * 0.48f)
+
+/** Un coin de paysage, aux couleurs propres à une app. [colors] : ciel, soleil, puis trois reliefs, déjà assombris si [night]. */
 @Composable
-internal fun RidgeTile(colors: List<Color>, seed: Float, modifier: Modifier = Modifier) {
+internal fun RidgeTile(colors: List<Color>, seed: Float, night: Boolean, modifier: Modifier = Modifier) {
     val path = remember { Path() }
     Canvas(modifier) {
         drawRect(colors[0])
-        drawCircle(colors[1], 28.dp.toPx(), Offset(size.width * (0.72f + 0.05f * seed), size.height * 0.34f))
+        val orb = Offset(size.width * (0.72f + 0.05f * seed), size.height * 0.34f)
+        if (night) moon(orb, 20.dp.toPx()) else drawCircle(colors[1], 28.dp.toPx(), orb)
         clipRect {
             for (i in 0..2) ridge(path, size.height * (0.55f + 0.11f * i), (15 - 4 * i).dp, i * 1.7f + seed * 2.1f, colors[2 + i])
         }

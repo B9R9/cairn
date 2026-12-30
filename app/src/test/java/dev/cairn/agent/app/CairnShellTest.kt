@@ -83,7 +83,8 @@ class CairnShellTest {
 
     private fun openApp(label: String) {
         tab("Apps").performClick()
-        compose.onNode(hasText(label) and hasClickAction()).performClick()
+        // Sur le petit écran des tests, la dernière app est sous le bas de l'écran.
+        compose.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
     }
 
     @Test fun `chaque app s'ouvre seule et Retour revient a la liste`() {

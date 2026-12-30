@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,6 +37,7 @@ import dev.cairn.agent.shared.ui.Look
 import dev.cairn.agent.shared.ui.PEBBLE_COLORS
 import dev.cairn.agent.shared.ui.PebbleShape
 import dev.cairn.agent.shared.ui.RidgeTile
+import dev.cairn.agent.shared.ui.byNight
 
 /** Les apps de Cairn. Le chat leur confie les demandes, et chacune s'utilise aussi seule. */
 internal enum class MiniApp(
@@ -96,12 +96,11 @@ private fun PebbleApp(app: MiniApp, line: String, onOpen: () -> Unit) {
 @Composable
 private fun SceneApp(app: MiniApp, line: String, onOpen: () -> Unit) {
     val night = LocalSky.current.night
-    // La nuit, le même paysage s'assombrit. Le premier plan est déjà foncé.
-    val colors = if (night) app.scene.map { lerp(it, Color(0xFF16122F), 0.62f) } else app.scene
+    val colors = if (night) app.scene.map { it.byNight() } else app.scene
     Box(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).clickable(onClick = onOpen).heightIn(min = 168.dp),
     ) {
-        RidgeTile(colors, app.pebble.toFloat(), Modifier.matchParentSize())
+        RidgeTile(colors, app.pebble.toFloat(), night, Modifier.matchParentSize())
         Row(Modifier.padding(20.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Icon(app.icon, null, Modifier.size(28.dp))
             Text(app.label, style = MaterialTheme.typography.headlineSmall)
