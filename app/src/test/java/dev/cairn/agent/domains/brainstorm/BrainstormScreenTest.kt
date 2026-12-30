@@ -35,14 +35,13 @@ class BrainstormScreenTest {
     private val session get() = (compose.activity.application as CairnApp).brainstorm
 
     private fun open() {
-        compose.onNodeWithContentDescription("Ajouter").performClick()
         compose.onNodeWithText("Brainstorming").performClick()
     }
 
     private fun waitForText(text: String) =
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
-    @Test fun `une séance donne des items visibles dans Tout`() {
+    @Test fun `une séance donne des items visibles dans Notes`() {
         open()
         compose.onNodeWithText("Commencer l'écoute").assertIsDisplayed()
 
@@ -66,7 +65,7 @@ class BrainstormScreenTest {
         waitForText("1 item ajouté.")
 
         compose.onNodeWithText("Fermer").performClick()
-        compose.onNode(hasText("Tout") and hasClickAction()).performClick()
+        for (label in listOf("Apps", "Notes")) compose.onNode(hasText(label) and hasClickAction()).performClick()
         waitForText("Appeler Marie")
         compose.onNodeWithText("Partir en Corse").assertDoesNotExist()
     }
@@ -94,8 +93,7 @@ class BrainstormScreenTest {
             session.begin()
             session.onListening()
         }
-        compose.onNodeWithContentDescription("Ajouter").performClick()
-        compose.onNodeWithText("Parler").performClick()
+        compose.onNodeWithContentDescription("Parler").performClick()
         compose.onNodeWithText("Micro ouvert, même écran éteint").assertIsDisplayed()
         compose.runOnUiThread { session.onStopped() }
     }

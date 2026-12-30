@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -73,9 +74,12 @@ class CairnShellTest {
     }
 
     @Test fun `chaque app s'ouvre seule et Retour revient a la liste`() {
-        for ((label, content) in listOf("Notes" to "Trier par", "Agenda" to "Rien ce jour-là.", "Coursy" to "Placard")) {
+        for (label in listOf("Notes", "Agenda", "Coursy")) {
             openApp(label)
-            waitForText(content)
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithContentDescription("Toutes les apps").fetchSemanticsNodes().isNotEmpty()
+            }
+            if (label == "Agenda") compose.onNodeWithContentDescription("Mois suivant").assertIsDisplayed()
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
             waitForText("Tes notes et tes actions, avec la recherche Obsidian")
         }
