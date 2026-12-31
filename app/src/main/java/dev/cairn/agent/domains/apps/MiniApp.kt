@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -70,6 +71,7 @@ internal enum class MiniApp(
     AGENDA("Agenda", "Tes rendez-vous, tes départs et tes échéances", Icons.Filled.DateRange, 1, scene(0xFFFFC9CF, 0xFFFFF0E2, 0xFFEE9DB4, 0xFFC06A9A, 0xFF5E2F70)),
     KITCHEN("Coursy", "Les repas, la liste de courses et le placard", Icons.Filled.ShoppingCart, 2, scene(0xFFD9D3F7, 0xFFFFF6DF, 0xFFB3A5E8, 0xFF8272C4, 0xFF3F3482)),
     HOME("Maison", "Les lumières, les volets et le chauffage, en démonstration", BULB_ICON, 3, scene(0xFFC9E6E4, 0xFFFFF6DC, 0xFF9CCBC4, 0xFF5F9C9A, 0xFF1F4E5A)),
+    NOTIFICATIONS("Notifications", "Les rappels à venir et reçus, lesquels accepter, et tes heures calmes", Icons.Filled.Notifications, 0, hues(215f)),
 
     // Le catalogue : chacune s'active à part, et le chat ne lui confie rien avant.
     PEOPLE("Carnet", "Les proches, leurs anniversaires, leurs numéros, les adresses et les poubelles", Icons.Filled.Person, 0, hues(28f)),
@@ -93,7 +95,7 @@ internal enum class MiniApp(
     val color: Color get() = PEBBLE_COLORS.getOrElse(pebble) { Color(0xFFA9DDB0) }
 
     /** Toujours là, sans rien activer. */
-    val core get() = ordinal <= HOME.ordinal
+    val core get() = ordinal <= NOTIFICATIONS.ordinal
 
     companion object { val CATALOGUE = entries.filter { !it.core } }
 }

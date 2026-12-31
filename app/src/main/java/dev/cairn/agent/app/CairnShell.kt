@@ -567,6 +567,12 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         BackHandler { openApp = null }
                         OpenApp(MiniApp.HOME, { openApp = null }) { HomeScreen(app.home) }
                     }
+                    tab == Tab.APPS && openApp == MiniApp.NOTIFICATIONS -> {
+                        BackHandler { openApp = null }
+                        OpenApp(MiniApp.NOTIFICATIONS, { openApp = null }) {
+                            NoticesTab(app, moduleState, LocalDateTime.now(zone), refresh) { target, card -> openApp = target; openCard = card }
+                        }
+                    }
                     tab != Tab.SETTINGS && items == null -> Unit
                     tab == Tab.TODAY -> TodayScreen(
                         feed, today, zone, rememberLazyListState(), calendarAllowed,

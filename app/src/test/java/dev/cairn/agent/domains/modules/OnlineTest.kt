@@ -5,6 +5,8 @@ import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.ItemSource
 import dev.cairn.agent.domains.items.Repeat
 import dev.cairn.agent.domains.items.RepeatUnit
+import dev.cairn.agent.domains.notifications.NotificationRules
+import dev.cairn.agent.domains.notifications.Received
 import dev.cairn.agent.domains.weather.City
 import java.io.IOException
 import java.time.LocalDate
@@ -41,6 +43,11 @@ class OnlineTest {
         val form = EntryForm.of(card, ItemSource.VOICE)
         assertEquals(form, EntryForm.fromStrings(form.toStrings()))
         assertEquals(MiniApp.PAPERS, form.app)
+    }
+
+    @Test fun `les reglages de notifications survivent a l'enregistrement`() {
+        val rules = NotificationRules(setOf(MiniApp.SPORT), true, received = listOf(Received(today.atTime(9, 0), MiniApp.PAPERS, "Passeport", "", 4)))
+        assertEquals(rules, NotificationRules.fromJson(rules.toJson()))
     }
 
     @Test fun `un agenda en ligne devient des idees de sortie`() {

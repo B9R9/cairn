@@ -36,6 +36,7 @@ import dev.cairn.agent.domains.modules.ManageModules
 import dev.cairn.agent.domains.modules.ModuleAlarms
 import dev.cairn.agent.domains.modules.ModuleStore
 import dev.cairn.agent.domains.modules.SearchOnline
+import dev.cairn.agent.domains.notifications.ManageNotifications
 import dev.cairn.agent.domains.sharing.ManageSharing
 import dev.cairn.agent.domains.weather.ReadWeather
 import dev.cairn.agent.shared.db.CairnDatabase
@@ -98,7 +99,10 @@ class CairnApp : Application() {
     internal val online by lazy { SearchOnline() }
     internal val cardPhotos by lazy { CardPhotos(this) }
 
-    internal fun scheduleModules() = ModuleAlarms.schedule(this, modules.state.value.active)
+    internal fun scheduleModules() = ModuleAlarms.schedule(this, modules.state.value.active, notices.rules.value)
+
+    /** Le centre de notifications : quelles apps préviennent, et quand. */
+    internal val notices by lazy { ManageNotifications(File(noBackupFilesDir, "notifications.json"), onChange = ::scheduleModules) }
 
     val calendarEvents by lazy { CalendarEvents(this) }
     val calendarWriter by lazy { AndroidCalendarWriter(this) }

@@ -22,6 +22,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.testing.WorkManagerTestInitHelper
 import dev.cairn.agent.domains.apps.MiniApp
+import java.time.LocalDate
+import dev.cairn.agent.domains.modules.Card
 import dev.cairn.agent.domains.capture.ACTION_CAPTURE
 import dev.cairn.agent.domains.departure.VoiceReminderReceiver
 import dev.cairn.agent.domains.modules.module
@@ -99,7 +101,7 @@ class CairnShellTest {
     }
 
     @Test fun `chaque app s'ouvre seule et Retour revient a la liste`() {
-        for (label in listOf("Notes", "Agenda", "Coursy", "Maison")) {
+        for (label in listOf("Notes", "Agenda", "Coursy", "Maison", "Notifications")) {
             openApp(label)
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithContentDescription("Toutes les apps").fetchSemanticsNodes().isNotEmpty()
@@ -197,6 +199,19 @@ class CairnShellTest {
             openApp(entry.label)
             waitForText("Rien ici pour l'instant. Écris en bas ou dis-le au chat, par exemple « ${entry.module!!.hint} ».")
         }
+    }
+
+    @Test fun `le centre de notifications montre un rappel et coupe une app`() {
+        val app = ApplicationProvider.getApplicationContext<CairnApp>()
+        compose.runOnUiThread {
+            app.modules.enable(MiniApp.PAPERS, true)
+            app.modules.add(Card("papiers.document", "Passeport", due = LocalDate.now().plusDays(60)))
+        }
+        openApp("Notifications")
+        waitForText("Passeport")
+        compose.onNodeWithText("Papiers et entretien").performScrollTo().performClick()
+        assertTrue(MiniApp.PAPERS in app.notices.rules.value.muted)
+        waitForText("Aucun rappel prévu. Une fiche avec une date en crée un.")
     }
 
     @Test fun `le chat demande l'heure qui manque, et une question ne cree rien`() {
