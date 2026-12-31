@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.R
+import dev.cairn.agent.domains.apps.AppBanner
 import dev.cairn.agent.domains.items.SectionTitle
 import dev.cairn.agent.domains.items.open
 import dev.cairn.agent.shared.ui.RoundCheck
@@ -139,6 +140,7 @@ private fun CardList(module: Module, view: ModuleView, modifier: Modifier, does:
     var unfolded by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val highlights = remember(module, view) { module.highlights(view) }
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        item(key = "picture") { AppBanner(module.app) }
         val empty = module.types.none { type -> view.of(type).isNotEmpty() }
         if (empty) item {
             Text(
@@ -178,6 +180,7 @@ private fun CardRow(card: Card, view: ModuleView, onCheck: (Card) -> Unit, onOpe
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (checkable) Box(Modifier.size(52.dp), Alignment.Center) { RoundCheck(card.done, { onCheck(card) }, "Fait : ${card.title}") }
+        CardDrawing(card, 48.dp, Modifier.padding(end = 12.dp))
         Column(Modifier.weight(1f)) {
             Text(card.title, style = MaterialTheme.typography.titleMedium, textDecoration = if (card.done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val line = card.line(view.today)

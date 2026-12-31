@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
@@ -127,6 +128,7 @@ private fun IdeaCard(recipe: Recipe, state: KitchenState, onRefuse: () -> Unit, 
             ),
     ) {
         Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
+            DishArt(recipe.name, recipe.ingredients, 148.dp, Modifier.align(Alignment.CenterHorizontally))
             Text(recipe.name, style = MaterialTheme.typography.headlineSmall)
             recipe.minutes?.let { Text(minutes(it), style = MaterialTheme.typography.bodyMedium) }
             Text(

@@ -79,7 +79,7 @@ internal fun RecipesSection(
             val stars = state.stars(recipe.name)
             val note = listOfNotNull(recipe.minutes?.let(::minutes), "$stars/5".takeIf { stars > 0 }, "combinaison".takeIf { book.combined },
                 (if (missing.isEmpty()) "tout est à la maison" else "manque : ${missing.joinToString()}").takeIf { fromStock })
-            Expandable(recipe.name, note.joinToString(" · ")) {
+            Expandable(recipe.name, note.joinToString(" · "), leading = { DishArt(recipe.name, recipe.ingredients, 52.dp, Modifier.padding(end = 12.dp)) }) {
                 Ingredients(scale(recipe.ingredients, recipe.people, state.people), state.rules)
                 Steps(scaleSteps(recipe.steps, recipe.people, state.people))
                 Stars(recipe.name, stars, kitchen::rate)

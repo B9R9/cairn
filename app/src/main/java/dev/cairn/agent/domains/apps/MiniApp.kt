@@ -165,7 +165,7 @@ private fun SmallApp(app: MiniApp, line: String, modifier: Modifier, onOpen: () 
         Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     ) {
         val ink = if (pebbles) MaterialTheme.colorScheme.onSurface else if (night) Color.White else colors.last()
-        Icon(app.icon, null, Modifier.size(26.dp), tint = ink)
+        AppArt(app, Modifier.size(76.dp))
         Text(app.label, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 2)
         Text(line, style = MaterialTheme.typography.bodySmall, color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
@@ -187,7 +187,7 @@ internal fun CatalogueScreen(added: Set<MiniApp>, onChange: (MiniApp, Boolean) -
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).toggleable(on, role = Role.Switch) { onChange(app, it) }.padding(vertical = 10.dp),
                 Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
             ) {
-                Icon(app.icon, null, tint = MaterialTheme.colorScheme.primary)
+                AppArt(app, Modifier.clip(MaterialTheme.shapes.medium).background(if (LocalLook.current == Look.PEBBLES) app.color else if (LocalSky.current.night) app.scene[0].byNight() else app.scene[0]).size(64.dp).padding(6.dp))
                 Column(Modifier.weight(1f)) {
                     Text(app.label, style = MaterialTheme.typography.titleMedium)
                     Text(app.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.cairn.agent.domains.apps.AppBanner
 import dev.cairn.agent.domains.apps.MiniApp
 import dev.cairn.agent.domains.items.SectionTitle
 import dev.cairn.agent.domains.items.capitalized
@@ -63,6 +64,7 @@ internal fun NotificationsScreen(manage: ManageNotifications, cards: List<Card>,
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { AppBanner(MiniApp.NOTIFICATIONS) }
         if (!allowed) item {
             Column(Modifier.padding(20.dp), Arrangement.spacedBy(8.dp)) {
                 Text("Android ne laisse pas Cairn t'envoyer de notifications.", style = MaterialTheme.typography.bodyLarge)

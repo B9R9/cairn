@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -50,6 +51,7 @@ internal fun HighlightCard(highlight: Highlight, does: (Does) -> Unit) {
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), Arrangement.spacedBy(4.dp)) {
             Text(highlight.title, style = MaterialTheme.typography.titleMedium)
+            highlight.drink?.let { DrinkArt(it, 104.dp, Modifier.align(Alignment.CenterHorizontally)) }
             highlight.lines.forEach { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (highlight.chart.size > 1) Curve(highlight.chart)
             if (revealed) highlight.hidden?.let { Text(it, style = MaterialTheme.typography.headlineSmall) }

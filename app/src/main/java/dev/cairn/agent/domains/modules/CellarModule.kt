@@ -107,7 +107,7 @@ internal object CellarModule : Module(MiniApp.CELLAR, listOf(BOTTLE, BAR, DRUNK,
         return listOfNotNull(
             dinner?.let { forDish(it.name, view) }?.let { Highlight("Avec le dîner", listOf(it)) },
             pick?.let { (drink, lacks) ->
-                Highlight(drink.name + if (drink.alcohol) "" else " (sans alcool)", listOfNotNull(drink.recipe, lacks.takeIf { it.isNotEmpty() }?.let { "Il manque : ${it.joinToString()}" }), listOf(HighlightAction("Un autre", Does.Next)).filter { possible.size > 1 })
+                Highlight(drink.name + if (drink.alcohol) "" else " (sans alcool)", listOfNotNull(drink.recipe, lacks.takeIf { it.isNotEmpty() }?.let { "Il manque : ${it.joinToString()}" }), listOf(HighlightAction("Un autre", Does.Next)).filter { possible.size > 1 }, drink = drinkLook(drink))
             } ?: Highlight("Cocktails", listOf("Dis ce que tu as, par exemple « au bar : gin, tonic, citron ». Je te dirai quoi faire, avec ou sans alcool.")),
             Highlight("À boire sans trop attendre", soon.map { listOf(it.title, it["annee"]).filter(String::isNotEmpty).joinToString(" ") }).takeIf { soon.isNotEmpty() },
         )

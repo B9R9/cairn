@@ -41,6 +41,8 @@ internal data class Highlight(
     val hidden: String? = null,
     /** Une courbe simple, du plus ancien au plus récent. */
     val chart: List<Double> = emptyList(),
+    /** La boisson à dessiner à côté. */
+    val drink: DrinkLook? = null,
 )
 
 internal class HighlightAction(val label: String, val does: Does, /** Visible seulement une fois la réponse montrée. */ val afterReveal: Boolean = false)

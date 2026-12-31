@@ -55,6 +55,7 @@ internal fun MealPage(meal: Meal, state: KitchenState, kitchen: ManageKitchen, t
 
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), Arrangement.spacedBy(6.dp)) {
         TextButton(onBack) { Text("‹ La semaine") }
+        DishArt(meal.name, meal.ingredients, 148.dp, Modifier.align(Alignment.CenterHorizontally))
         Text(meal.name, style = MaterialTheme.typography.headlineSmall)
         meal.minutes?.let { Text(minutes(it), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         AlertText(remember(meal, state.rules) { state.rules.alerts(meal.name, meal.ingredients) })

@@ -49,7 +49,7 @@ internal fun CardPage(
             Text(type.label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             SelectionContainer { Text(card.title, style = MaterialTheme.typography.headlineSmall) }
         }
-        card.photo?.let { CardPhoto(it, photos, Modifier.fillMaxWidth().heightIn(max = 320.dp)) }
+        card.photo?.let { CardPhoto(it, photos, Modifier.fillMaxWidth().heightIn(max = 320.dp)) } ?: CardDrawing(card, 140.dp)
         facts(card, type, today).forEach { (label, value) ->
             Column {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
