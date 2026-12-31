@@ -21,7 +21,10 @@ Le bouton « Copier le rapport » met tous les résultats dans le presse-papiers
 Onglet **Apps → Ajouter des apps** : 17 apps (Carnet, Papiers et entretien, École, Foyer…) qui s'activent une par une.
 Chacune est un `Module` dans `domains/modules` : ses sortes de fiches, les phrases du chat qu'elle comprend et ce qu'elle
 en déduit. L'enregistrement, les rappels, les photos et les écrans sont communs. Pour apprendre une tournure, ajouter une
-ligne à `app/src/test/resources/modules/phrases.txt`.
+ligne à `app/src/main/resources/modules/tournures.txt`, et son exemple à `app/src/test/resources/modules/phrases.txt`.
+Certaines apps cherchent en ligne, seulement après un tap : les sites acceptés sont dans `network_security_config.xml`.
+
+**Notifications** (`domains/notifications`) : rappels à venir et reçus, réglage par app et heures calmes.
 
 ## Installer sur le téléphone
 

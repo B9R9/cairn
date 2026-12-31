@@ -9,6 +9,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -209,9 +211,12 @@ class CairnShellTest {
         }
         openApp("Notifications")
         waitForText("Passeport")
-        compose.onNodeWithText("Papiers et entretien").performScrollTo().performClick()
+        // Plus bas que l'écran : la liste ne construit la ligne qu'en y arrivant.
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("Papiers et entretien") and hasClickAction())
+        compose.onNode(hasText("Papiers et entretien") and hasClickAction()).performClick()
         assertTrue(MiniApp.PAPERS in app.notices.rules.value.muted)
-        waitForText("Aucun rappel prévu. Une fiche avec une date en crée un.")
+        list.performScrollToNode(hasText("Aucun rappel prévu. Une fiche avec une date en crée un."))
     }
 
     @Test fun `le chat demande l'heure qui manque, et une question ne cree rien`() {

@@ -36,14 +36,14 @@ internal object OutingsModule : Module(MiniApp.OUTINGS, listOf(OUTING), "Sortie 
     internal fun shelter(text: String) = if (INDOORS.containsMatchIn(text)) INSIDE else if (OUTDOORS.containsMatchIn(text)) OUTSIDE else null
 
     /** Ce qui finit bientôt d'abord ; dehors seulement s'il ne pleut pas. */
-    internal fun pick(company: String, view: ModuleView): Card? {
+    internal fun pick(company: String, view: ModuleView, taken: List<Long> = emptyList()): Card? {
         val wet = view.weather?.let { it.mood in setOf(SkyMood.RAIN, SkyMood.STORM) || (it.rainChance ?: 0) >= 60 } == true
-        val all = view.open(OUTING).filter { (it.due == null || it.due >= view.today) && (it["pour"].isEmpty() || it["pour"] == company) }
+        val all = view.open(OUTING).filter { it.id !in taken && (it.due == null || it.due >= view.today) && (it["pour"].isEmpty() || it["pour"] == company) }
         val good = all.filter { !wet || it["abri"] != OUTSIDE }.sortedWith(compareBy<Card, java.time.LocalDate?>(nullsLast()) { it.due }.thenByDescending { it["pour"] == company }.thenBy { it.id })
         return if (good.isEmpty()) null else good[view.turn.mod(good.size)]
     }
 
-    private fun choices(view: ModuleView) = listOf(ALONE, TWO, FAMILY).mapNotNull { company -> pick(company, view)?.let { company to it } }.distinctBy { it.second.id }
+    private fun choices(view: ModuleView) = listOf(ALONE, TWO, FAMILY).fold(emptyList<Pair<String, Card>>()) { picked, company -> pick(company, view, picked.map { it.second.id })?.let { picked + (company to it) } ?: picked }
 
     override fun highlights(view: ModuleView): List<Highlight> {
         val picks = choices(view)
@@ -57,9 +57,9 @@ internal object OutingsModule : Module(MiniApp.OUTINGS, listOf(OUTING), "Sortie 
 
     private fun around(view: ModuleView): Highlight {
         val city = view.city ?: return Highlight("Près de chez toi", listOf("Choisis ta ville dans Réglages > Météo pour chercher les concerts, les expos et les films."))
-        if (!covered(city)) return Highlight("Autour de ${city.name}", listOf("L'agenda en ligne ne couvre que la région d'Helsinki pour l'instant."), listOf(webSearch("Chercher sur le web", "que faire à ${city.name} cette semaine")))
+        if (!covered(city)) return Highlight("${city.name} et alentours", listOf("L'agenda en ligne ne couvre que la région d'Helsinki pour l'instant."), listOf(webSearch("Chercher sur le web", "que faire à ${city.name} cette semaine")))
         return Highlight(
-            "Autour de ${city.name}", listOf("Deux semaines de programme, d'après l'agenda ouvert d'Helsinki (Linked Events, CC BY 4.0). Les séances des grands cinémas n'y sont pas."),
+            "${city.name} et alentours", listOf("Deux semaines de programme, d'après l'agenda ouvert d'Helsinki (Linked Events, CC BY 4.0). Les séances des grands cinémas n'y sont pas."),
             Theme.entries.map { HighlightAction(it.label, Does.Search(eventsAsk(it, city, view.today))) } + webSearch("Séances de cinéma", "séances cinéma ${city.name} aujourd'hui"),
         )
     }

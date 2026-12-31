@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +57,7 @@ private const val VISIBLE = 4
 internal fun NotificationsScreen(manage: ManageNotifications, cards: List<Card>, apps: Set<MiniApp>, now: LocalDateTime, allowed: Boolean, onAllow: () -> Unit, onOpen: (MiniApp, Long) -> Unit) {
     val rules by manage.rules.collectAsState()
     val context = LocalContext.current
-    val next = upcoming(cards, now, rules, 12)
+    val next = remember(cards, rules, now.withSecond(0).withNano(0)) { upcoming(cards, now, rules) }
     var unfolded by rememberSaveable { mutableStateOf(emptyList<String>()) }
     /** L'heure en cours de réglage : « de » ou « à ». */
     var picking by rememberSaveable { mutableStateOf<String?>(null) }

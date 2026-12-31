@@ -38,17 +38,10 @@ internal fun nextAlarm(cards: List<Card>, after: LocalDateTime, rules: Notificat
     return null
 }
 
-/** Les [count] prochains rappels, un par fiche et par heure. */
-internal fun upcoming(cards: List<Card>, now: LocalDateTime, rules: NotificationRules, count: Int): List<Pair<LocalDateTime, Card>> {
-    val found = mutableListOf<Pair<LocalDateTime, Card>>()
-    var after = now
-    while (found.size < count) {
-        val (at, due) = nextAlarm(cards, after, rules) ?: break
-        found += due.map { at to it }
-        after = at
-    }
-    return found.take(count)
-}
+/** Le prochain rappel de chaque fiche : un médicament quotidien ne cache pas les autres. */
+internal fun upcoming(cards: List<Card>, now: LocalDateTime, rules: NotificationRules): List<Pair<LocalDateTime, Card>> =
+    cards.filter { !it.done && (it.due != null || it["heures"].isNotEmpty() || it["heure"].isNotEmpty()) }
+        .mapNotNull { card -> nextAlarm(listOf(card), now, rules)?.let { it.first to card } }.sortedBy { it.first }
 
 /** Une seule alarme à la fois : la prochaine. Elle programme la suivante en sonnant. */
 internal object ModuleAlarms {

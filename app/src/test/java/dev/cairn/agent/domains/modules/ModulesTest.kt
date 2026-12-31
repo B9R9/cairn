@@ -159,7 +159,7 @@ class ModulesTest {
         val pill = Card("sante.medicament", "Doliprane", mapOf("heures" to "20:00"), id = 2)
         val evening = NotificationRules(quiet = true, from = LocalTime.of(18, 0), until = LocalTime.of(7, 0))
         assertEquals(today.atTime(18, 30), nextAlarm(listOf(bins), now)!!.first)
-        assertEquals(listOf(today.atTime(20, 0) to pill, today.plusDays(1).atTime(7, 0) to bins), upcoming(listOf(bins, pill), now, evening, 2))
+        assertEquals(listOf(today.atTime(20, 0) to pill, today.plusDays(1).atTime(7, 0) to bins), upcoming(listOf(bins, pill), now, evening))
         // Reprogrammé en pleine nuit : le rappel de la veille au soir est toujours attendu.
         assertEquals(today.plusDays(1).atTime(7, 0), nextAlarm(listOf(bins), today.plusDays(1).atTime(1, 0), evening)!!.first)
         assertNull(nextAlarm(listOf(bins), now, NotificationRules(muted = setOf(MiniApp.PEOPLE))))
