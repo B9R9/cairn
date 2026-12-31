@@ -74,6 +74,7 @@ import dev.cairn.agent.domains.capture.ReadNoteScreen
 import dev.cairn.agent.domains.chat.ChatActions
 import dev.cairn.agent.domains.chat.ChatScreen
 import dev.cairn.agent.domains.chat.MisreadScreen
+import dev.cairn.agent.domains.chat.ModelTrialScreen
 import dev.cairn.agent.domains.chat.ProposalStatus
 import dev.cairn.agent.domains.chat.Question
 import dev.cairn.agent.domains.chat.ReplyVoice
@@ -165,6 +166,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     var showDiagnostic by rememberSaveable { mutableStateOf(false) }
     var showPeople by rememberSaveable { mutableStateOf(false) }
     var showMisread by rememberSaveable { mutableStateOf(false) }
+    var showModel by rememberSaveable { mutableStateOf(false) }
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     var showWeather by rememberSaveable { mutableStateOf(false) }
     val weather by app.weather.state.collectAsState()
@@ -315,6 +317,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     }
 
     val chat by app.chat.messages.collectAsState()
+    val rereading by app.secondReading.reading.collectAsState()
     val misreadings by app.misreadings.all.collectAsState()
     val kitchen by app.kitchen.state.collectAsState()
     val devices by app.home.devices.collectAsState()
@@ -338,8 +341,10 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                 }
             }
             // À qui parle, Cairn répond à voix haute ; à qui écrit, en silence.
-            if (source == ItemSource.VOICE) app.chat.messages.value.lastOrNull()?.takeIf { !it.mine }
-                ?.let { voice.say(spokenReply(it, kitchen, today)) }
+            app.chat.messages.value.lastOrNull()?.takeIf { !it.mine }?.let {
+                if (source == ItemSource.VOICE) voice.say(spokenReply(it, kitchen, today))
+                app.secondReading.consider(it.id)
+            }
         }
     }
     suspend fun addFromChat(message: Long, index: Int) {
@@ -449,7 +454,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                 Tab.entries.forEach { entry ->
                     NavigationBarItem(
                         selected = tab == entry,
-                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; showMisread = false; showAppearance = false; showWeather = false; openPerson = null },
+                        onClick = { tab = entry; openApp = null; showDiagnostic = false; showPeople = false; showMisread = false; showModel = false; showAppearance = false; showWeather = false; openPerson = null },
                         colors = tabColors(),
                         icon = { Icon(entry.icon, contentDescription = null) },
                         label = { Text(entry.label) },
@@ -470,7 +475,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
             tabStates.SaveableStateProvider(tab.name + openApp?.name.orEmpty()) {
                 when {
                     tab == Tab.CHAT -> ChatScreen(
-                        chat, misreadings.map { it.id }.toSet(), kitchen, today, zone,
+                        chat, rereading, misreadings.map { it.id }.toSet(), kitchen, today, zone,
                         ChatActions(
                             send = { send(it, ItemSource.MANUAL) },
                             speak = ::speak,
@@ -555,11 +560,19 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         onRemove = { app.misreadings.remove(it) },
                         onBack = { showMisread = false },
                     )
+                    showModel -> ModelTrialScreen(
+                        app.modelTrial, app.secondReading, misreadings.map { it.phrase },
+                        onShare = { text ->
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                            ctx.open(Intent.createChooser(send, null))
+                        },
+                        onBack = { showModel = false },
+                    )
                     showWeather -> WeatherScreen(app.weather, onBack = { showWeather = false })
                     showAppearance -> AppearanceScreen(look, app.looks::choose, onBack = { showAppearance = false })
                     else -> SettingsTab(
                         look, onAppearance = { showAppearance = true }, misreadings.size, onDiagnostic = { showDiagnostic = true }, onPeople = { showPeople = true },
-                        onMisread = { showMisread = true }, city = weather.city?.name, onWeather = { showWeather = true },
+                        onMisread = { showMisread = true }, onModel = { showModel = true }, city = weather.city?.name, onWeather = { showWeather = true },
                     )
                 }
             }
@@ -604,6 +617,7 @@ private fun AddButton(onSpeak: () -> Unit, onWrite: () -> Unit, onBrainstorm: ()
 @Composable
 private fun SettingsTab(
     look: Look, onAppearance: () -> Unit, misread: Int, onDiagnostic: () -> Unit, onPeople: () -> Unit, onMisread: () -> Unit,
+    onModel: () -> Unit,
     city: String?, onWeather: () -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as CairnApp
@@ -621,6 +635,11 @@ private fun SettingsTab(
             headlineContent = { Text("Phrases mal comprises") },
             supportingContent = { Text(if (misread == 0) "Celles que tu signales dans le chat" else "$misread à relire ou à partager") },
             modifier = Modifier.clickable(onClick = onMisread),
+        )
+        ListItem(
+            headlineContent = { Text("Modèle local") },
+            supportingContent = { Text("Un LLM sur le téléphone, qui aide le chat") },
+            modifier = Modifier.clickable(onClick = onModel),
         )
         ListItem(
             headlineContent = { Text("Diagnostic système") },

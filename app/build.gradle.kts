@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -15,6 +17,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0-diag"
+        // Le moteur du LLM pèse lourd : seule l'architecture des téléphones actuels est incluse.
+        ndk { abiFilters += "arm64-v8a" }
     }
 
     signingConfigs {
@@ -38,9 +42,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
     }
@@ -51,6 +52,10 @@ android {
             it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
     }
+}
+
+kotlin {
+    compilerOptions { jvmTarget = JvmTarget.JVM_17 }
 }
 
 // Schémas versionnés : nécessaires pour écrire et tester les migrations.
@@ -69,17 +74,20 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.documentfile:documentfile:1.0.1")
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
+    implementation("androidx.room:room-runtime:2.7.2")
+    implementation("androidx.room:room-ktx:2.7.2")
+    ksp("androidx.room:room-compiler:2.7.2")
     // Modèle latin inclus dans l'app : la lecture des tickets marche hors ligne.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
+    // Fait tourner le LLM sur le téléphone. Demande Kotlin 2.3 ou plus récent.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
-    testImplementation("androidx.room:room-testing:2.6.1")
+    testImplementation("androidx.room:room-testing:2.7.2")
     testImplementation("androidx.work:work-testing:2.10.0")
     testImplementation("androidx.test:core-ktx:1.6.1")
     testImplementation(composeBom)
