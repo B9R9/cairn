@@ -1,5 +1,6 @@
 package dev.cairn.agent.domains.chat
 
+import dev.cairn.agent.domains.home.ManageHome
 import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.ItemSource
 import dev.cairn.agent.domains.kitchen.KitchenState
@@ -24,6 +25,7 @@ internal data class ChatMessage(
 /** La conversation avec Cairn. Ne s'utilise que depuis le thread principal. */
 internal class ChatSession(
     private val understand: Understand, private val store: ChatStore, private val misreadings: Misreadings,
+    private val home: ManageHome,
 ) {
     private val _messages = MutableStateFlow(store.load())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
@@ -45,15 +47,15 @@ internal class ChatSession(
         val awaiting = if (index < 0) null else last!!.proposals[index].form
 
         say(true, text.trim())
-        val found = understand.understand(text, source, kitchen, awaiting)
+        val found = understand.understand(text, source, kitchen, awaiting, home.devices.value)
         if (last != null && (found.completes || found.cancels)) set(last.id, index, ProposalStatus.DROPPED)
         if (found.cancels) return say(false, "D'accord, je laisse tomber.")
 
-        val answers = found.questions.map { answer(it) }
+        val answers = found.home.map(home::answer) + found.questions.map { answer(it) }
         val intro = when {
             found.forms.isEmpty() && answers.isEmpty() -> "Dis-moi ce que tu as à faire, à noter ou à acheter."
             found.forms.isEmpty() -> null
-            else -> proposalText(found.forms, text)
+            else -> proposalText(found.forms, text, found.homeLater)
         }
         say(false, (answers + listOfNotNull(intro)).joinToString("\n\n"), found.forms.map(::Proposal))
     }
@@ -99,12 +101,13 @@ internal class ChatSession(
 
 private val REMIND = Regex("rappelle[rz]?[- ]moi|me rappeler", RegexOption.IGNORE_CASE)
 
-private fun proposalText(forms: List<EntryForm>, request: String): String {
+private fun proposalText(forms: List<EntryForm>, request: String, homeLater: Boolean): String {
     val open = forms.firstOrNull { it.incomplete }
     val intro = if (forms.size == 1) "Voilà ce que j'ai compris." else "J'ai compris ${forms.size} choses."
     val more = when {
         open != null && open.date == null -> "Quel jour et à quelle heure ?"
         open != null -> "À quelle heure ?"
+        homeLater -> "Je ne sais pas encore programmer la maison : c'est une action à faire toi-même."
         // Le dire maintenant, plutôt que de laisser attendre une alarme qui ne viendra pas.
         REMIND.containsMatchIn(request) && forms.any { it.time != null } ->
             "Je ne sonne pas encore pour une action : tu la retrouveras dans Aujourd'hui."

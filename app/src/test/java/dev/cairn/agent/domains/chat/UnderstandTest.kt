@@ -1,5 +1,6 @@
 package dev.cairn.agent.domains.chat
 
+import dev.cairn.agent.domains.home.DEMO_HOME
 import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.EntryKind.ACTION
@@ -31,7 +32,7 @@ class UnderstandTest {
     private val understand = Understand(Clock.fixed(now.atZone(zone).toInstant(), zone))
 
     private fun read(text: String, awaiting: EntryForm? = null) =
-        understand.understand(text, ItemSource.MANUAL, KitchenState(), awaiting)
+        understand.understand(text, ItemSource.MANUAL, KitchenState(), awaiting, DEMO_HOME)
     private fun one(text: String) = read(text).forms.single()
     private fun kinds(text: String): List<Pair<EntryKind, String>> = read(text).forms.map { it.kind to it.title }
 

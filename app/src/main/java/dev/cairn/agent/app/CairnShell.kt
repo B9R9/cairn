@@ -86,6 +86,8 @@ import dev.cairn.agent.domains.chat.spokenReply
 import dev.cairn.agent.domains.focus.FocusSchedule
 import dev.cairn.agent.domains.focus.FocusSettingsScreen
 import dev.cairn.agent.domains.focus.RetiredDigest
+import dev.cairn.agent.domains.home.HomeScreen
+import dev.cairn.agent.domains.home.homeNews
 import dev.cairn.agent.domains.items.AgendaScreen
 import dev.cairn.agent.domains.items.CalendarView
 import dev.cairn.agent.domains.items.DetailActions
@@ -315,6 +317,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     val chat by app.chat.messages.collectAsState()
     val misreadings by app.misreadings.all.collectAsState()
     val kitchen by app.kitchen.state.collectAsState()
+    val devices by app.home.devices.collectAsState()
     fun send(text: String, source: ItemSource) {
         voice.stop()
         scope.launch {
@@ -331,7 +334,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                     Question.Meals -> mealsText(kitchen, today)
                     Question.Shopping -> shoppingText(kitchen)
                     Question.What -> "Dis-moi quoi, par exemple « note que le code est 4512 » ou « acheter du pain »."
-                    Question.Unknown -> "Je ne sais pas encore répondre à ça. Je sais te donner ton programme, tes repas et tes courses."
+                    Question.Unknown -> "Je ne sais pas encore répondre à ça. Je sais te donner ton programme, tes repas, tes courses et l'état de la maison."
                 }
             }
             // À qui parle, Cairn répond à voix haute ; à qui écrit, en silence.
@@ -486,7 +489,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                             undoMisread = { app.misreadings.remove(it) },
                         ),
                     )
-                    tab == Tab.APPS && openApp == null -> AppsScreen(appNews(feed, kitchen, LocalNow.current.toEpochMilli(), today, zone)) { openApp = it }
+                    tab == Tab.APPS && openApp == null -> AppsScreen(appNews(feed, kitchen, LocalNow.current.toEpochMilli(), today, zone) + (MiniApp.HOME to homeNews(devices))) { openApp = it }
                     tab == Tab.APPS && openApp == MiniApp.KITCHEN -> {
                         BackHandler { openApp = null }
                         OpenApp(MiniApp.KITCHEN, { openApp = null }) {
@@ -494,6 +497,10 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                                 app.kitchen, app.receipts, microphoneBusy = { app.brainstorm.state.value.isActive }, toast = ::toast,
                             )
                         }
+                    }
+                    tab == Tab.APPS && openApp == MiniApp.HOME -> {
+                        BackHandler { openApp = null }
+                        OpenApp(MiniApp.HOME, { openApp = null }) { HomeScreen(app.home) }
                     }
                     tab != Tab.SETTINGS && items == null -> Unit
                     tab == Tab.TODAY -> TodayScreen(
