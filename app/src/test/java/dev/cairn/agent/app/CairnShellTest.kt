@@ -71,6 +71,16 @@ class CairnShellTest {
         compose.onNodeWithText("Diagnostic système").assertIsDisplayed()
     }
 
+    @Test fun `l'essai du modele s'ouvre depuis Reglages et propose de l'importer`() {
+        tab("Réglages").performClick()
+        compose.onNodeWithText("Modèle local").performScrollTo().performClick()
+        compose.onNodeWithText("Choisir le fichier").performScrollTo().assertIsDisplayed()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+        compose.onNodeWithText("Diagnostic système").assertIsDisplayed()
+    }
+
     @Test fun `le theme se change dans Reglages et reste choisi`() {
         val app = ApplicationProvider.getApplicationContext<CairnApp>()
         assertEquals(Look.DAWN, app.looks.look.value)

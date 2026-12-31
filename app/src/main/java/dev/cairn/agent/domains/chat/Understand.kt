@@ -138,7 +138,9 @@ internal class Understand(
             val lead = Vocabulary.FILLER.replace(sentence.substring(maxOf(cuts.last(), end), cue.range.first).trim(' ', ',') + " ", "").trim()
             val attached = lead.isEmpty() || INTRODUCES.containsMatchIn(lead) || Vocabulary.CONDITION.containsMatchIn(lead) || Vocabulary.ORDER_NOTE.find(lead)?.value?.length == lead.length ||
                 readTiming(lead, now).rest.isEmpty()
-            if (!attached) cuts += cue.range.first
+            // « des maths à faire pour lundi » : une app qui comprend toute la phrase la garde entière.
+            val inside = cue.value.trim().startsWith("à faire", true) && modules.read(sentence) != null
+            if (!attached && !inside) cuts += cue.range.first
             end = cue.range.last + 1
         }
         return (cuts + sentence.length).zipWithNext { from, to -> sentence.substring(from, to).trim(' ', ',') }

@@ -100,6 +100,7 @@ class PhrasesTest {
         val BETTER = setOf(
             "hier j'ai couru 10 km", "on a fait 12 km de vélo aujourd'hui", "Marc préfère le thé vert", "Léa chausse du 28", "Tom adore les dinosaures",
             "tous les lundis sortir la poubelle", "sortir la poubelle jaune un jeudi sur deux", "il faut appeler Paul lundi et sortir les poubelles tous les jeudis",
+            "la taille de Tom c'est du 32", "prendre mes vitamines tous les matins à 8h", "prendre mes vitamines tous les soirs à 8h",
         )
     }
 }

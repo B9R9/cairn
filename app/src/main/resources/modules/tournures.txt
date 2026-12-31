@@ -56,7 +56,7 @@
 (?:leur (père|mère)) (?:a|garde|récupère|prend) les enfants (cette semaine|la semaine prochaine) => Les enfants sont chez leur $1 $2
 
 [HEALTH]
-(?!.*(?:pharmacie|achet|rendez|rdv|demain))(?:prendre |prends |donner )?{art}({remede}) (?=.*(?:matin|midi|soir|coucher|par jour|\d ?h|pendant))(.+) => Médicament : $1 $2
+(?!.*(?:pharmacie|achet|rendez|rdv|demain|toutes les))(?:prendre |prends |donner )?{art}({remede}) (?=.*(?:matin|midi|soir|coucher|par jour|\d ?h|pendant))(.+) => Médicament : $1 $2
 (?!.*(?:pharmacie|achet|demain)){qui} (?:doit prendre|prend) (?:son |sa |ses |du |de la |de l'|un |une |le |la |des )?({remede}) (.+) => Médicament : $2 $3 pour $1
 (?:refaire |faire )?(?:le |mon |un |son )?(?:rappel|vaccin)(?: de vaccin)? (?:contre |de |du |d')?(?:le |la |l')?(tétanos|dtp|grippe|covid|rougeole|coqueluche|hépatite [abc]|méningite|ror|fièvre jaune|rage|zona) (.+) => Rappel de $1 $2
 (rappel de .+) en (20\d\d) => $1 en janvier $2

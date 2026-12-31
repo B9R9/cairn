@@ -37,8 +37,10 @@ internal object HealthModule : Module(MiniApp.HEALTH, listOf(MEDICINE, VACCINE, 
         }
         val takes = TAKES.groups(text) ?: return null
         val dictated = PER_DAY.fold(takes[0].ifEmpty { takes[1] }) { said, (often, times) -> often.replace(said, times) }
-        val hours = HOURS.findAll(dictated).mapNotNull { m -> runCatching { LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toIntOrNull() ?: 0).toString() }.getOrNull() }.toList() +
-            TIMES.filterKeys { word(it).containsMatchIn(dictated) }.values
+        val evening = word("soir").containsMatchIn(dictated) && !word("matin").containsMatchIn(dictated)
+        val exact = HOURS.findAll(dictated).mapNotNull { m -> runCatching { LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toIntOrNull() ?: 0) }.getOrNull() }.toList()
+        // « le soir à 8h » : une seule prise, à 20h.
+        val hours = exact.map { if (evening && it.hour in 5..11) it.plusHours(12) else it }.map { it.toString() }.ifEmpty { TIMES.filterKeys { word(it).containsMatchIn(dictated) }.values }
         // Sans heure, « deux cuillères de sirop » peut être une recette.
         if (hours.isEmpty() && takes[0].isEmpty()) return null
         val length = DURING.groups(dictated)

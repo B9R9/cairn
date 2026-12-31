@@ -58,9 +58,9 @@ private val DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 /** Ce que Cairn avait compris, pour le comparer à la phrase. */
 internal fun understoodText(reply: ChatMessage): String =
     if (reply.proposals.isEmpty()) reply.text
-    else reply.proposals.joinToString("\n") { "${it.form.kind.label} : ${line(it.form)}" }
+    else reply.proposals.joinToString("\n") { "${it.form.kind.label} : ${formLine(it.form)}" }
 
-private fun line(form: EntryForm) =
+internal fun formLine(form: EntryForm) =
     listOfNotNull(form.text.replace('\n', ' '), form.date?.format(DAY), form.time?.toString(), form.repeat?.label()).joinToString(", ")
 
 internal fun shareText(all: List<Misreading>) = "Phrases que Cairn a mal comprises :\n\n" +

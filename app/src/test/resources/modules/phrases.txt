@@ -276,3 +276,5 @@ On a rendez-vous au bar => -
 Je viens de finir le ménage => -
 Léa est chez Paul => -
 Paul a un rendez-vous lundi => -
+prendre mes vitamines tous les soirs à 8h => sante.medicament:Vitamines ; heures=20:00
+prendre le sirop toutes les 6 heures => -
