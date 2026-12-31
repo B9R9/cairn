@@ -2,6 +2,10 @@ package dev.cairn.agent.domains.chat
 
 import dev.cairn.agent.domains.agenda.ParseFrenchEvent
 import dev.cairn.agent.domains.departure.ParseDeparture
+import dev.cairn.agent.domains.home.Device
+import dev.cairn.agent.domains.home.HomeRequest
+import dev.cairn.agent.domains.home.readHome
+import dev.cairn.agent.domains.home.readHomeQuestion
 import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.Importance
@@ -39,6 +43,10 @@ internal data class Understood(
     val completes: Boolean = false,
     /** La personne renonce à la proposition en attente. */
     val cancels: Boolean = false,
+    /** Ordres et questions pour la maison. Ils se défont aussi vite, donc rien à valider. */
+    val home: List<HomeRequest> = emptyList(),
+    /** Un ordre pour la maison était donné pour plus tard : c'est devenu une action. */
+    val homeLater: Boolean = false,
 )
 
 /** Il manque le jour ou l'heure pour l'enregistrer. */
@@ -57,7 +65,7 @@ internal class Understand(
     private val now get() = LocalDateTime.now(clock)
 
     /** [awaiting] : proposition à laquelle il manque une date ou une heure, que ce message peut donner. */
-    fun understand(message: String, source: ItemSource, kitchen: KitchenState, awaiting: EntryForm? = null): Understood {
+    fun understand(message: String, source: ItemSource, kitchen: KitchenState, awaiting: EntryForm? = null, devices: List<Device> = emptyList()): Understood {
         val text = message.trim().replace('’', '\'').replace('\u00a0', ' ')
         if (awaiting != null) {
             if (Vocabulary.CANCEL.containsMatchIn(text)) return Understood(cancels = true)
@@ -68,20 +76,29 @@ internal class Understand(
         val result = Reading(source, kitchen)
         for (raw in text.split(SENTENCES)) {
             if (raw.isBlank() || Vocabulary.SMALL_TALK.matches(raw.trim())) continue
-            val sentence = tidy(raw)
+            var sentence = tidy(raw)
             if (sentence.isEmpty() || Vocabulary.SMALL_TALK.matches(sentence)) continue
+            val asked = readHomeQuestion(sentence, devices)
+            if (asked != null) { result.home += asked; continue }
+            val orders = readHome(sentence, devices, now)
+            result.home += orders.requests
+            orders.later?.let { result.forms += action(it, source); result.homeLater = true }
+            sentence = orders.rest
+            if (sentence.isBlank()) continue
             val question = question(sentence)
             if (question != null) result.questions += question else split(sentence).forEach { read(it, result) }
         }
         // Une seule note par message : le reste n'a pas à se multiplier dans les listes.
         if (result.notes.isNotEmpty()) result.forms += EntryForm().withText(result.notes.joinToString("\n"), source)
-        return Understood(result.forms, result.questions.distinct())
+        return Understood(result.forms, result.questions.distinct(), home = result.home, homeLater = result.homeLater)
     }
 
     private class Reading(val source: ItemSource, val kitchen: KitchenState) {
         val forms = mutableListOf<EntryForm>()
         val questions = mutableListOf<Question>()
         val notes = mutableListOf<String>()
+        val home = mutableListOf<HomeRequest>()
+        var homeLater = false
     }
 
     /** Une liste ou une recette sur plusieurs lignes reste d'un seul tenant. */

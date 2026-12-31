@@ -65,7 +65,6 @@ import dev.cairn.agent.domains.kitchen.kitchenPreview
 import dev.cairn.agent.shared.ui.LocalLook
 import dev.cairn.agent.shared.ui.Look
 import dev.cairn.agent.shared.ui.LookHeader
-import dev.cairn.agent.shared.ui.PEBBLE_COLORS
 import dev.cairn.agent.shared.ui.PebbleShape
 import java.time.LocalDate
 import java.time.ZoneId
@@ -225,7 +224,7 @@ private fun ProposalCard(
     val quiet = if (pebbles) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         Modifier.fillMaxWidth(), if (pebbles) PebbleShape(app.pebble) else MaterialTheme.shapes.large,
-        if (pebbles) PEBBLE_COLORS[app.pebble] else MaterialTheme.colorScheme.surfaceContainer,
+        if (pebbles) app.color else MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(Modifier.padding(start = if (pebbles) 26.dp else 18.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
