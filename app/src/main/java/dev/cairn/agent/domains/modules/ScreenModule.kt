@@ -15,7 +15,7 @@ private val TITLE = CardType(
     ), titleLabel = "Titre", checkable = true, unique = true,
 )
 
-/** Soirée écran : la liste « à voir » de la maison, et un choix pour ce soir. Les nouveautés demanderaient Internet : elles restent coupées. */
+/** Soirée écran : la liste « à voir » de la maison, et un choix pour ce soir. Les nouvelles séries se cherchent en ligne, d'un tap. */
 internal object ScreenModule : Module(MiniApp.SCREEN, listOf(TITLE), "Film à voir : Le Voyage de Chihiro, sur Netflix") {
     private val TO_SEE = rx("^(?:(film|série|documentaire|dessin animé)s? à (?:voir|regarder)|à (?:voir|regarder)) ?:? ?(.+)$|^(?:regarder|voir|j'aimerais voir|je veux voir|on veut voir|il faut voir|il faut qu'on regarde) (?:le |la |un |une )?(film|série|documentaire|dessin animé) (.+)$")
     private val SEEN = rx("^(?:j'ai|on a) (?:vu|regardé|fini) (?:le |la |l')?(?:(film|série|documentaire|dessin animé|saison \\d+ de) )?(.+)$")
@@ -52,17 +52,19 @@ internal object ScreenModule : Module(MiniApp.SCREEN, listOf(TITLE), "Film à vo
 
     override fun highlights(view: ModuleView): List<Highlight> {
         val list = tonight(view)
-        if (list.isEmpty()) return listOf(ONLINE_OFF)
+        if (list.isEmpty()) return news(view)
         val pick = list[view.turn.mod(list.size)]
         return listOf(
             Highlight("Ce soir : ${pick.title}", listOfNotNull(pick.line(view.today).ifEmpty { null }), listOfNotNull(HighlightAction("Vu", Does.Save(pick.copy(done = true))), HighlightAction("Autre chose", Does.Next).takeIf { list.size > 1 })),
-            ONLINE_OFF,
-        )
+        ) + news(view)
     }
+
+    private fun news(view: ModuleView) = listOf(
+        Highlight("Nouveautés", listOf("Les séries qui viennent de commencer en streaming, d'après TVmaze.com (CC BY-SA). Vérifie qu'elles sont disponibles chez toi."), listOf(HighlightAction("Voir les nouvelles séries", Does.Search(seriesAsk(view.today))))),
+    ) + view.found(MiniApp.SCREEN)
 
     override fun answer(question: String, view: ModuleView): String? {
         if (!Regex("(?:quoi|qu'est-ce qu|que).*(?:regarde|voir ce soir)|quel (?:film|serie)|(?:film|serie) .*ce soir").containsMatchIn(question)) return null
         return tonight(view).take(3).joinToString("\n") { "• ${it.title}" + it["service"].let { s -> if (s.isEmpty()) "" else " ($s)" } }.ifEmpty { "Ta liste est vide. Dis « film à voir : … » quand on t'en parle." }
     }
 }
-private val ONLINE_OFF = Highlight("Nouveautés", listOf("Les chercher demande Internet : c'est coupé pour l'instant. Cairn choisit dans ta liste."))

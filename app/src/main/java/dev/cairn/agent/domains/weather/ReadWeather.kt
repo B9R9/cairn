@@ -3,8 +3,7 @@ package dev.cairn.agent.domains.weather
 import android.content.Context
 import android.util.Log
 import androidx.core.content.edit
-import java.net.HttpURLConnection
-import java.net.URL
+import dev.cairn.agent.shared.net.download
 import java.net.URLEncoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +18,6 @@ data class WeatherState(val city: City? = null, val latest: Weather? = null)
 
 /**
  * La météo de la ville choisie, chez Open-Meteo. Sans ville, rien ne part.
- * C'est le seul accès à Internet de Cairn : `network_security_config.xml` refuse toute autre adresse.
  */
 class ReadWeather(context: Context, private val fetch: (String) -> String = ::download) {
     private val prefs = context.getSharedPreferences("meteo", Context.MODE_PRIVATE)
@@ -91,18 +89,4 @@ class ReadWeather(context: Context, private val fetch: (String) -> String = ::do
     }.getOrDefault(WeatherState())
 
     private companion object { const val MINUTE = 60_000L }
-}
-
-private fun download(url: String): String {
-    val connection = URL(url).openConnection() as HttpURLConnection
-    try {
-        connection.connectTimeout = 8_000
-        connection.readTimeout = 8_000
-        // Sans cela, Android enverrait le modèle du téléphone.
-        connection.setRequestProperty("User-Agent", "Cairn")
-        check(connection.responseCode == 200) { "Réponse ${connection.responseCode}" }
-        return connection.inputStream.bufferedReader().use { it.readText() }
-    } finally {
-        connection.disconnect()
-    }
 }

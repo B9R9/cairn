@@ -44,7 +44,7 @@ internal object PapersModule : Module(MiniApp.PAPERS, listOf(DOCUMENT, VEHICLE, 
     private val WORKER_IS = rx("^$ARTICLE($TRADE)(?: (?:c'est|est|s'appelle)|,|:| :)? (?:(?:le |au )?($PHONE)|(.+?)(?:,? (?:le |au )?($PHONE))?)$")
     private val WORKER_NUMBER = rx("^(?:le )?(?:numéro|téléphone) (?:du |de la |de l'|de mon |de ma )($TRADE),? ?(?:est|c'est|:)?(?: le)? ?($PHONE)$")
     private const val PET = "chat|chatte|chien|chienne|lapin|cheval|poney|hamster|cochon d'inde|poules?|perroquet|furet|chaton|chiot"
-    private val PET_CARE = rx("^$ARTICLE(vaccins?|rappel de vaccin|vermifuge|antipuces?|anti-puces|antiparasitaire|toilettage|croquettes|stérilisation|litière) (?:de la |du |de l'|des |de mon |de ma |pour le |pour la |de |d')($PET|\\p{L}+)(?: (?:est|c'est|à faire))?(?: (?:en|le|pour|avant))?$")
+    private val PET_CARE = rx("^$ARTICLE(vaccins?|rappel de vaccin|vermifuge|antipuces?|anti-puces|antiparasitaire|toilettage|croquettes|stérilisation|litière) (?:de la |du |de l'|des |de mon |de ma |pour le |pour la |de |d')($PET|(?!grippe|tétanos|covid|rougeole|coqueluche|hépatite|méningite|zona|rage|dtp|ror)\\p{L}+)(?: (?:est|c'est|à faire))?(?: (?:en|le|pour|avant))?$")
     private val GARDEN_WORK = rx("^(?:il faut )?((?:tondre|tailler|arroser|semer|planter|désherber|ramasser|traiter|rentrer|ratisser) (?:.*)(?:haies?|pelouse|gazon|rosiers?|jardin|potager|tomates|arbres?|feuilles|fruitiers|géraniums|oliviers?|massifs?))$")
 
     override fun read(said: Said): Card? {

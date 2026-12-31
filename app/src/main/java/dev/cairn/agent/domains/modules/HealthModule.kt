@@ -24,6 +24,7 @@ internal object HealthModule : Module(MiniApp.HEALTH, listOf(MEDICINE, VACCINE, 
     private val DURING = rx("(?:pendant|durant) (\\d{1,3}) ?(jours?|semaines?|mois)")
     private val FOR = rx(" (?:pour|à) ((?:mon |ma )?\\p{L}+)$")
     private val TIMES = mapOf("matin" to "08:00", "midi" to "12:00", "soir" to "20:00", "coucher" to "22:00")
+    private val PER_DAY = listOf(rx("(?:3|trois) fois par jour") to "matin, midi et soir", rx("(?:2|deux) fois par jour") to "matin et soir", rx("(?:1|une) fois par jour") to "matin", rx("tous les (matin|midi|soir)s") to "$1")
     private val VACCINATED = rx("^(?:(?:le )?vaccin (?:de |d'|du )?|(\\p{L}+) (?:a eu|a fait|est vacciné(?:e)? contre) (?:son |le |la |l')?(?:vaccin|rappel)? ?(?:de |du |contre )?(?:le |la |l')?)(.+)$")
     private val VACCINE_DUE = rx("^(?:le )?rappel (?:du |de |de la |d')(?:vaccin (?:de |du |contre )?(?:le |la |l')?)?(tétanos|dtp|grippe|covid|rougeole|coqueluche|hépatite [abc]|méningite|ror|fièvre jaune|rage|zona)(?: (?:de |d'|pour )(\\p{L}+))?(?: (?:est|c'est))?(?: (?:en|le|pour))?$")
     private val ASK_DOCTOR = rx("^(?:question(?:s)? pour le (?:médecin|docteur|pédiatre|dentiste) ?:? ?|demander (?:au |à la |à mon )(?:médecin|docteur|pédiatre|dentiste|sage-femme) (?:si |pourquoi |comment |pour )?)(.+)$")
@@ -35,7 +36,7 @@ internal object HealthModule : Module(MiniApp.HEALTH, listOf(MEDICINE, VACCINE, 
             return Card(VACCINE.id, title(what), due = said.date).with("personne" to who)
         }
         val takes = TAKES.groups(text) ?: return null
-        val dictated = takes[0].ifEmpty { takes[1] }
+        val dictated = PER_DAY.fold(takes[0].ifEmpty { takes[1] }) { said, (often, times) -> often.replace(said, times) }
         val hours = HOURS.findAll(dictated).mapNotNull { m -> runCatching { LocalTime.of(m.groupValues[1].toInt(), m.groupValues[2].toIntOrNull() ?: 0).toString() }.getOrNull() }.toList() +
             TIMES.filterKeys { word(it).containsMatchIn(dictated) }.values
         // Sans heure, « deux cuillères de sirop » peut être une recette.

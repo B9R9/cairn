@@ -1,6 +1,7 @@
 package dev.cairn.agent.domains.modules
 
 import dev.cairn.agent.domains.apps.MiniApp
+import dev.cairn.agent.domains.items.longDayLabel
 import dev.cairn.agent.domains.chat.readTiming
 import dev.cairn.agent.domains.items.capitalized
 import dev.cairn.agent.domains.modules.FieldKind.DATE
@@ -20,7 +21,7 @@ private val PROJECT = CardType(
     titleLabel = "Projet", due = "Objectif", remindDays = 7, checkable = true, unique = true,
 )
 
-/** Voyages et projets : la valise, les étapes, une chose à la fois. Chercher des billets demanderait Internet : c'est coupé. */
+/** Voyages et projets : la valise, les étapes, une chose à la fois. Les billets et le logement se cherchent dans le navigateur. */
 internal object ProjectsModule : Module(MiniApp.PROJECTS, listOf(TRIP, PROJECT), "Voyage à Rome du 12 au 16 mai, ou Projet cabane : plan, bois, murs") {
     private val GOING = rx("^(?:(?:un )?voyage|(?:nos |mes |les )?vacances|(?:un )?séjour|(?:un )?week-end|(?:on|je) (?:part|pars) en (?:voyage|vacances)) (?:à |en |au |aux |dans (?:le |la |les |l')|chez )(.+?)(?: (?:du|à partir du|le|en|pour|à|au|de))*$")
     private val FROM_TO = rx("du (\\d{1,2}(?:er)?)(?: (\\p{L}+))? au (\\d{1,2}(?:er)?) (\\p{L}+)")
@@ -79,7 +80,10 @@ internal object ProjectsModule : Module(MiniApp.PROJECTS, listOf(TRIP, PROJECT),
             val step = card.list("etapes").first()
             val rest = card.with("etapes" to lines(card.list("etapes").drop(1)), "faites" to lines(card.list("faites") + step))
             Highlight(card.title, listOf("Prochaine étape : $step"), listOf(HighlightAction("C'est fait", Does.Save(if (rest.list("etapes").isEmpty()) rest.copy(done = true) else rest))))
-        } + Highlight("Recherche en ligne", listOf("Trouver des billets ou un logement demande Internet : c'est coupé pour l'instant."))
+        } + listOfNotNull(trip?.let { card ->
+            val dates = listOfNotNull(card.due, card.date("retour")).joinToString(" au ") { longDayLabel(it) }
+            Highlight("Préparer ${card.title}", listOf("La recherche s'ouvre dans ton navigateur, avec le lieu et les dates."), listOf(webSearch("Trajet", "billets ${card.title} $dates"), webSearch("Logement", "logement ${card.title} $dates"), webSearch("À voir", "que voir ${card.title}")))
+        })
     }
 
     override fun answer(question: String, view: ModuleView): String? = when {

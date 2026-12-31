@@ -19,7 +19,7 @@ private val BOOK = CardType(
 )
 internal class KnownBook(val title: String, val author: String, val genre: String)
 
-/** Bibliothèque : ce qu'on a lu, ce qu'on a prêté, et des idées tirées des livres aimés, sans Internet. */
+/** Bibliothèque : ce qu'on a lu, ce qu'on a prêté, et des idées tirées des livres aimés. Les autres livres d'un auteur se cherchent en ligne, d'un tap. */
 internal object LibraryModule : Module(MiniApp.LIBRARY, listOf(BOOK), "J'ai fini le dernier Fred Vargas, 4 sur 5") {
     private val FINISHED = rx("^(?:j'ai|on a|(\\p{L}+) a) (?:fini|terminé|lu|dévoré) (?:de lire )?(.+)$")
     private val STARTED = rx("^(?:j'ai commencé|je commence|je lis|je suis en train de lire) (?:à lire |le livre )?(.+)$")
@@ -48,7 +48,7 @@ internal object LibraryModule : Module(MiniApp.LIBRARY, listOf(BOOK), "J'ai fini
     }
     /** Un mot du livre, un auteur, une note ou un titre connu : sinon « j'ai fini le rapport » deviendrait un livre. */
     private fun sure(card: Card, said: String, view: ModuleView) = !NOT_BOOKS.containsMatchIn(said) &&
-        (BOOKISH.containsMatchIn(said) || card["auteur"].isNotEmpty() || card["note"].isNotEmpty() || view.of(BOOK).any { sameName(it.title, card.title) } || rx("(?<!\\p{L})lu |lire ").containsMatchIn(said))
+        (BOOKISH.containsMatchIn(said) || card["auteur"].isNotEmpty() || card["note"].isNotEmpty() || view.of(BOOK).any { sameName(it.title, card.title) } || known.any { sameName(it.title, card.title) } || rx("(?<!\\p{L})lu |lire ").containsMatchIn(said))
 
     override fun read(said: Said): Card? {
         val text = said.clause.trimEnd('.', '!')
@@ -87,9 +87,18 @@ internal object LibraryModule : Module(MiniApp.LIBRARY, listOf(BOOK), "J'ai fini
             all.takeIf { it.isNotEmpty() }?.let { it[view.turn.mod(it.size)] }?.let { (title, why) -> Highlight("Et pourquoi pas « $title » ?", listOf(why.replaceFirstChar { it.uppercase() }), listOf(
                 HighlightAction("Je le garde", Does.Save(book(title)!!.with("etat" to WANTED)), false), HighlightAction("Une autre idée", Does.Next),
             ).filter { action -> action.does != Does.Next || all.size > 1 }.filter { action -> action.does == Does.Next || books.none { sameName(it.title, title) } }) },
+            online(view),
+            *view.found(MiniApp.LIBRARY).toTypedArray(),
             Highlight("Prêtés", lent.map { "${it.title}, à ${it["prete"]}" }).takeIf { lent.isNotEmpty() },
             Highlight("Cette année", listOf("$year livre${if (year > 1) "s" else ""} lu${if (year > 1) "s" else ""}")).takeIf { year > 0 },
         )
+    }
+
+    /** Les auteurs notés 4 ou 5 d'abord, puis les derniers ajoutés. */
+    private fun online(view: ModuleView): Highlight? {
+        val authors = view.of(BOOK).filter { it["auteur"].isNotEmpty() }.sortedWith(compareByDescending<Card> { (it.number("note") ?: 0.0) >= 4 }.thenByDescending { it.id }).map { it["auteur"] }.distinct().take(3)
+        if (authors.isEmpty()) return null
+        return Highlight("Du même auteur", listOf("Cherche dans OpenLibrary.org. Seul le nom de l'auteur part."), authors.map { HighlightAction(it, Does.Search(booksAsk(it))) })
     }
 
     override fun answer(question: String, view: ModuleView): String? = when {

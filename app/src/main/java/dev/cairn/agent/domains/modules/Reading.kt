@@ -86,11 +86,17 @@ private val YESTERDAY = word("hier(?: soir| matin)?")
 internal class ModuleReader(private val modules: List<Module>, val view: ModuleView) {
     fun read(clause: String): Card? {
         if (modules.isEmpty()) return null
+        val plain = Phrasebook.durations(clause)
+        val said = said(plain)
+        return modules.firstNotNullOfOrNull { it.read(said) }
+            ?: Phrasebook.others(plain, modules).firstNotNullOfOrNull { (module, text) -> module.read(said(text)) }
+    }
+
+    private fun said(clause: String): Said {
         val yesterday = YESTERDAY.containsMatchIn(clause)
         val timing = readTiming(YESTERDAY.replace(clause, " ").replace("  ", " ").trim(), view.now)
         val rest = Vocabulary.FILLER.replace(timing.rest, "").trim()
-        val said = Said(clause, rest, if (yesterday) view.today.minusDays(1) else timing.date, timing.time, timing.repeat, Vocabulary.STARTS_WITH_CUE.containsMatchIn(rest), view)
-        return modules.firstNotNullOfOrNull { it.read(said) }
+        return Said(clause, rest, if (yesterday) view.today.minusDays(1) else timing.date, timing.time, timing.repeat, Vocabulary.STARTS_WITH_CUE.containsMatchIn(rest), view)
     }
 
     fun readWhole(text: String): List<Card>? = modules.firstNotNullOfOrNull { it.readWhole(text, view.now)?.takeIf(List<Card>::isNotEmpty) }

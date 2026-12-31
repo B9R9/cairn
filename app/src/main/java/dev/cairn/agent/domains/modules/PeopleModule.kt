@@ -95,7 +95,7 @@ private val PERSON_TYPE = CardType(
     "carnet.personne", "Proche", "Proches",
     listOf(
         Field("naissance", "Année de naissance", NUMBER), Field("gouts", "Ce qu'il ou elle aime", LONG), Field("tailles", "Tailles"),
-        Field("allergies", "Allergies"), Field("phone", "Téléphone", FieldKind.PHONE), Field("adresse", "Adresse"),
+        Field("allergies", "Allergies et régime"), Field("phone", "Téléphone", FieldKind.PHONE), Field("adresse", "Adresse"),
     ),
     due = "Anniversaire", remindDays = 7, repeats = true, renews = true, unique = true,
 )

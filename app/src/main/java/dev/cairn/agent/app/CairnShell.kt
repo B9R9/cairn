@@ -336,10 +336,11 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
     val kitchen by app.kitchen.state.collectAsState()
     val devices by app.home.devices.collectAsState()
     val kitchenNow = kitchen
-    val moduleView = remember(moduleState, turn, kitchen, weather, feed, today) {
+    val online by app.online.state.collectAsState()
+    val moduleView = remember(moduleState, turn, kitchen, weather, feed, today, online) {
         ModuleView(
             moduleState.active, LocalDateTime.now(zone), turn, kitchenNow, weather.latest?.takeIf { it.isFresh(System.currentTimeMillis()) },
-            busyEvenings(feed, zone),
+            busyEvenings(feed, zone), weather.city, online,
         )
     }
     fun play(order: Card) { playMusic(ctx, order)?.let(::toast) }
@@ -546,7 +547,7 @@ internal fun CairnShell(refresh: Int, captureRequest: Int, brainstormRequest: In
                         val back = { openApp = null; openCard = null; app.modules.dismiss() }
                         BackHandler(onBack = back)
                         OpenApp(openApp!!, back) {
-                            ModuleTab(app, openApp!!, moduleView, openCard, { openCard = it }, { turn++ }, ModuleActions(::speak, voice::say, ::play))
+                            ModuleTab(app, openApp!!, moduleView, openCard, { openCard = it }, { turn++ }, ModuleActions(::speak, voice::say, ::play, { ask -> scope.launch { app.online.search(ask) } }, app.online::more))
                         }
                     }
                     tab == Tab.APPS && openApp == MiniApp.KITCHEN -> {

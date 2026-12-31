@@ -24,7 +24,7 @@ private val GOAL = CardType("sport.objectif", "Objectif", "Objectifs", listOf(Fi
 /** Sport et bien-être : les séances dictées après l'effort. Ces données ne quittent jamais le téléphone. */
 internal object SportModule : Module(MiniApp.SPORT, listOf(WORKOUT, WEIGHT, FOOD, GOAL), "5 km en 28 minutes") {
     private val KINDS = listOf(
-        "Vélo" to word("vélo|gravel|vtt|roulé|cyclisme|home trainer"), "Marche" to word("marche|marché|rando|randonnée|balade|promenade"),
+        "Vélo" to word("vélo|gravel|vtt|roulé|cyclisme|home trainer"), "Marche" to word("à pied|marche|marché|rando|randonnée|balade|promenade"),
         "Natation" to word("natation|nagé|nage|piscine|crawl"), "Musculation" to word("muscu|musculation|gainage|renforcement|pompes|squats|haltères|salle de sport"),
         "Yoga" to word("yoga|pilates|étirements|stretching"), "Autre" to word("tennis|foot|football|basket|judo|danse|ski|escalade|badminton|padel|boxe|hand|volley|rameur|aviron|hockey|patin|squash|escrime|surf|kayak"),
         "Course" to word("course|couru|footing|jogging|running|courir|fractionné"),

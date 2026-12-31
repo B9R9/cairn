@@ -6,6 +6,7 @@ import dev.cairn.agent.domains.items.Repeat
 import dev.cairn.agent.domains.items.RepeatUnit
 import dev.cairn.agent.domains.items.dayLabel
 import dev.cairn.agent.domains.kitchen.KitchenState
+import dev.cairn.agent.domains.weather.City
 import dev.cairn.agent.domains.weather.Weather
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -21,9 +22,12 @@ internal class ModuleView(
     val weather: Weather? = null,
     /** Soirs où l'agenda a déjà quelque chose. */
     val busyEvenings: Set<LocalDate> = emptySet(),
+    /** La ville choisie pour la météo. */
+    val city: City? = null,
+    val online: Map<MiniApp, Online> = emptyMap(),
 ) {
     val today: LocalDate get() = now.toLocalDate()
-    fun at(moment: LocalDateTime) = ModuleView(cards, moment, turn, kitchen, weather, busyEvenings)
+    fun at(moment: LocalDateTime) = ModuleView(cards, moment, turn, kitchen, weather, busyEvenings, city, online)
     fun of(type: CardType) = cards.filter { it.type == type.id }
     fun open(type: CardType) = of(type).filter { !it.done }
 }
@@ -46,6 +50,9 @@ internal sealed interface Does {
     class Save(val cards: List<Card>) : Does { constructor(card: Card) : this(listOf(card)) }
     data object Next : Does
     class Open(val link: QuickLink) : Does
+    class Search(val ask: OnlineAsk) : Does
+    /** La suite des résultats en ligne. */
+    class More(val app: MiniApp) : Does
     class Say(val text: String) : Does
     class Play(val order: Card) : Does
     /** L'écran à gros boutons pour un proche âgé. */

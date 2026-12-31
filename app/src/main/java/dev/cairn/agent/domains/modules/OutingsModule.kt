@@ -16,7 +16,7 @@ private val OUTING = CardType(
     ), titleLabel = "Sortie", due = "Jusqu'au", remindDays = 7, checkable = true, photo = true, unique = true,
 )
 
-/** Sorties : trois idées pour la semaine, selon la météo et les soirs libres. Les événements en ligne restent coupés. */
+/** Sorties : trois idées pour la semaine, selon la météo et les soirs libres. Le programme de la région se cherche en ligne, d'un tap. */
 internal object OutingsModule : Module(MiniApp.OUTINGS, listOf(OUTING), "Sortie en famille : le musée des sciences") {
     private val IDEA = rx("^(?:(?:une )?(?:idée de )?sorties?|à faire un jour)(?: (en famille|avec les enfants|à deux|en amoureux|pour moi|tout seul|toute seule|en solo))? ?: ?(.+)$|^(?:aller voir|on devrait aller|il faudrait aller|j'aimerais aller) (?:à |au |aux |voir )?(?:l'|la |le |les )?((?:expo|exposition|musée|parc|zoo|festival|marché|château|aquarium|spectacle|concert|fête).+)$")
     private val INDOORS = rx("musée|expo|ciné|théâtre|concert|spectacle|aquarium|piscine|bowling|escape|bibliothèque|médiathèque|resto|restaurant|opéra|sauna|patinoire|atelier")
@@ -33,7 +33,7 @@ internal object OutingsModule : Module(MiniApp.OUTINGS, listOf(OUTING), "Sortie 
         }
         return Card(OUTING.id, title(name.replace(rx(",? (?:jusqu'(?:au|à|en))$"), "").replace(rx(MONEY), "")), due = said.date).with("pour" to company, "abri" to shelter(name), "prix" to money(name))
     }
-    private fun shelter(text: String) = if (INDOORS.containsMatchIn(text)) INSIDE else if (OUTDOORS.containsMatchIn(text)) OUTSIDE else null
+    internal fun shelter(text: String) = if (INDOORS.containsMatchIn(text)) INSIDE else if (OUTDOORS.containsMatchIn(text)) OUTSIDE else null
 
     /** Ce qui finit bientôt d'abord ; dehors seulement s'il ne pleut pas. */
     internal fun pick(company: String, view: ModuleView): Card? {
@@ -51,7 +51,16 @@ internal object OutingsModule : Module(MiniApp.OUTINGS, listOf(OUTING), "Sortie 
         return listOfNotNull(
             Highlight("Cette semaine", picks.map { (company, card) -> "$company : ${card.title}" + (card.due?.let { ", jusqu'à ${shortDay(it, view.today)}" } ?: "") } + listOfNotNull(free.takeIf { it.size < 7 && it.isNotEmpty() }?.let { "Soirs libres : ${it.take(3).joinToString { day -> shortDay(day, view.today) }}" }),
                 listOf(HighlightAction("D'autres idées", Does.Next)).filter { view.open(OUTING).size > picks.size }).takeIf { picks.isNotEmpty() },
-            Highlight("Près de chez toi", listOf("Chercher les événements demande Internet : c'est coupé pour l'instant. Cairn choisit parmi tes idées.")),
+            around(view),
+        ) + view.found(MiniApp.OUTINGS)
+    }
+
+    private fun around(view: ModuleView): Highlight {
+        val city = view.city ?: return Highlight("Près de chez toi", listOf("Choisis ta ville dans Réglages > Météo pour chercher les concerts, les expos et les films."))
+        if (!covered(city)) return Highlight("Autour de ${city.name}", listOf("L'agenda en ligne ne couvre que la région d'Helsinki pour l'instant."), listOf(webSearch("Chercher sur le web", "que faire à ${city.name} cette semaine")))
+        return Highlight(
+            "Autour de ${city.name}", listOf("Deux semaines de programme, d'après l'agenda ouvert d'Helsinki (Linked Events, CC BY 4.0). Les séances des grands cinémas n'y sont pas."),
+            Theme.entries.map { HighlightAction(it.label, Does.Search(eventsAsk(it, city, view.today))) } + webSearch("Séances de cinéma", "séances cinéma ${city.name} aujourd'hui"),
         )
     }
 

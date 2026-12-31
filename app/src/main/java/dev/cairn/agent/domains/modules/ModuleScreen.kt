@@ -59,6 +59,9 @@ internal class ModuleActions(
     val speak: () -> Unit,
     val say: (String) -> Unit,
     val play: (Card) -> Unit,
+    val search: (OnlineAsk) -> Unit,
+    /** Montre la suite des résultats en ligne. */
+    val more: (dev.cairn.agent.domains.apps.MiniApp) -> Unit,
 )
 
 /** Au-delà, une liste est repliée : elle ne doit pas peser. */
@@ -93,6 +96,8 @@ internal fun ModuleScreen(
         is Does.Save -> { manage.save(what.cards); onNext() }
         Does.Next -> onNext()
         is Does.Open -> context.open(what.link)
+        is Does.Search -> actions.search(what.ask)
+        is Does.More -> actions.more(what.app)
         is Does.Say -> actions.say(what.text)
         is Does.Play -> actions.play(what.order)
         Does.Simple -> simple = true
@@ -134,7 +139,6 @@ private fun CardList(module: Module, view: ModuleView, modifier: Modifier, does:
     var unfolded by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val highlights = remember(module, view) { module.highlights(view) }
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        items(highlights) { HighlightCard(it, does) }
         val empty = module.types.none { type -> view.of(type).isNotEmpty() }
         if (empty) item {
             Text(
@@ -142,6 +146,7 @@ private fun CardList(module: Module, view: ModuleView, modifier: Modifier, does:
                 Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        items(highlights) { HighlightCard(it, does) }
         module.types.filter { !it.command }.forEach { type ->
             val cards = view.open(type).sortedWith(compareBy<Card, java.time.LocalDate?>(nullsLast()) { it.nextDue(view.today) }.thenByDescending { it.createdAt }.thenByDescending { it.id })
             val done = view.of(type).filter { it.done }.sortedByDescending { it.id }

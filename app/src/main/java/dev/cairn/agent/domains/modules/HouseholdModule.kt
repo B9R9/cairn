@@ -30,7 +30,7 @@ private const val ME = "Moi"
 internal object HouseholdModule : Module(MiniApp.HOUSEHOLD, listOf(CHORE, EXPENSE, BUDGET, ROUTINE), "42 € de courses, ou Vaisselle à tour de rôle : Paul, Léa, moi") {
     private val PAID = rx("^(?:(j'ai|on a|\\p{L}+ a) (?:payé|dépensé|réglé|avancé|mis) )?$MONEY (?:de |d'|pour |en |chez |au |à )(?:la |le |les |l')?(.+)$")
     private val PAID_FOR = rx("^(j'ai|on a|\\p{L}+ a) (?:payé|réglé|avancé) (?:la |le |les |l')?(.+?),? (?:à |pour )?$MONEY$")
-    private val COLON = rx("^(\\p{L}[\\p{L} ]{1,30}?) ?: ?$MONEY$")
+    private val COLON = rx("^(\\p{L}[\\p{L}' -]{1,30}?) ?: ?$MONEY$")
     private val SHARED = rx(",? (?:à partager|partagée?|pour|à diviser|divisée?) (?:avec|entre|en) (.+)$")
     private val TURNS = rx("^(?:(?:tour de rôle|à tour de rôle|chacun son tour)(?: pour| :)? (?:la |le |les |l')?(.+?) ?: ?(.+)|(?:la |le |les |l')?(.+?) (?:à tour de rôle|chacun son tour) ?(?::|entre)? ?(.+))$")
     private val LIMIT = rx("^(?:le )?budget (?:de |d'|des |du |pour (?:les |la |le )?)?(.+?) ?(?::|est de|de|à)? ?$MONEY(?: par mois)?$")

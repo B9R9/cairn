@@ -1,6 +1,8 @@
 package dev.cairn.agent.domains.modules
 
 import dev.cairn.agent.domains.apps.MiniApp
+import dev.cairn.agent.domains.items.QuickLink
+import dev.cairn.agent.shared.net.urlText
 import dev.cairn.agent.domains.modules.FieldKind.CHOICE
 import dev.cairn.agent.domains.modules.FieldKind.DATE
 import dev.cairn.agent.domains.modules.FieldKind.LONG
@@ -17,7 +19,7 @@ private val FLASHCARD = CardType(
     ), titleLabel = "Question", unique = true,
 )
 
-/** Devoirs : ce qu'il y a à faire, et des cartes pour réviser, lues à voix haute. Les longues explications demanderaient le serveur : elles sont coupées. */
+/** Devoirs : ce qu'il y a à faire, et des cartes pour réviser, lues à voix haute. Les explications se lisent sur Vikidia, l'encyclopédie des 8-13 ans, dans le navigateur. */
 internal object HomeworkModule : Module(MiniApp.HOMEWORK, listOf(HOMEWORK, FLASHCARD), "Devoir de maths pour lundi : exercice 4") {
     private const val SUBJECT = "maths?|mathématiques|français|histoire|géographie|géo|sciences|svt|physique|chimie|anglais|allemand|espagnol|finnois|suédois|musique|techno|philo"
     private val WORK = rx("^(?:$ARTICLE)?(?:devoirs?|exercices?|leçon|dm|contrôle|interro) (?:de |d'|en )($SUBJECT)(?: (?:de |d'|pour )(\\p{Lu}\\p{L}+))?(?: pour)? ?:? ?(.*)$")
@@ -29,8 +31,8 @@ internal object HomeworkModule : Module(MiniApp.HOMEWORK, listOf(HOMEWORK, FLASH
         CARD.groups(said.clause)?.let { (subject, question, answer) -> return Card(FLASHCARD.id, title(question)).with("reponse" to title(answer), "matiere" to subject(subject)) }
         if (said.time != null) return null
         val (subject, child, what) = WORK.groups(said.rest) ?: return null
-        val kind = rx("contrôle|interro").find(said.rest)?.value
-        return Card(HOMEWORK.id, title(what.ifEmpty { "${kind ?: "Devoir"} de $subject" }), due = said.date).with("matiere" to subject(subject), "enfant" to child)
+        val kind = rx("contrôle|interro|leçon").find(said.rest)?.value
+        return Card(HOMEWORK.id, title(what.ifEmpty { "${kind ?: "Devoir"} ${if (subject.first().lowercaseChar() in "aeiouhé") "d'" else "de "}$subject" }), due = said.date).with("matiere" to subject(subject), "enfant" to child)
     }
 
     /** Su : on y revient de plus en plus tard. Pas su : demain. */
@@ -52,7 +54,7 @@ internal object HomeworkModule : Module(MiniApp.HOMEWORK, listOf(HOMEWORK, FLASH
                 ), hidden = card["reponse"])
             },
             Highlight("$a × $b ?", listOf("Calcul mental"), listOf(HighlightAction("Lire", Does.Say("$a fois $b ?")), HighlightAction("Suivant", Does.Next)), hidden = "${a * b}"),
-            Highlight("Expliquer une leçon", listOf("Les explications longues demandent Internet : c'est coupé pour l'instant.")),
+            todo.firstOrNull()?.let { Highlight("Une leçon à comprendre ?", listOf("Vikidia, l'encyclopédie des 8-13 ans, s'ouvre dans ton navigateur."), listOf(HighlightAction("Chercher « ${it.title} »", Does.Open(QuickLink("Vikidia", "https://fr.vikidia.org/w/index.php?search=" + urlText(it.title)))))) },
         )
     }
 

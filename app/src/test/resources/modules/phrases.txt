@@ -33,7 +33,7 @@ Les enfants sont chez moi cette semaine => garde.rythme:Les enfants ; debut=2026
 Les enfants sont chez leur père la semaine prochaine => garde.rythme:Les enfants ; debut=2027-01-11
 Frais des enfants : 80 euros de lunettes => garde.depense:Lunettes ; montant=80
 # Santé
-Amoxicilline à 8h et 20h pendant 7 jours pour Tom => -
+Amoxicilline à 8h et 20h pendant 7 jours pour Tom => sante.medicament:Amoxicilline ; heures=08:00,20:00 ; fin=2027-01-05 ; personne=Tom
 Prendre 1 comprimé de doliprane à 8h et 20h pendant 5 jours => sante.medicament:Doliprane ; dose=1 comprimé ; heures=08:00,20:00 ; fin=2027-01-03
 Médicament : amoxicilline à 8h et 20h pendant 7 jours pour Tom => sante.medicament:Amoxicilline ; heures=08:00,20:00 ; fin=2027-01-05 ; personne=Tom
 Donner 5 ml de sirop matin et soir à Léa => sante.medicament:Sirop ; dose=5 ml ; heures=08:00,20:00 ; personne=Léa
@@ -101,3 +101,178 @@ Regarder les horaires de train => -
 Prendre un café avec Paul demain => -
 Lire le rapport de Paul => -
 Mettre la table => -
+# Carnet, autres tournures
+Léa est née le 12 mai 2015 => carnet.personne:Léa @2027-05-12 ; naissance=2015
+Paul fête son anniversaire le 3 janvier => carnet.personne:Paul @2027-01-03
+L'anniv de Tom c'est le 8 juin => carnet.personne:Tom @2027-06-08
+Anniversaire Mathilde 4 avril => carnet.personne:Mathilde @2027-04-04
+Léa ne mange pas de gluten => carnet.personne:Léa ; allergies=gluten
+Léa est intolérante au lactose => carnet.personne:Léa ; allergies=lactose
+Tom ne supporte pas les fraises => carnet.personne:Tom ; allergies=fraises
+La pointure de Léa est 38 => carnet.personne:Léa ; tailles=38 en chaussures
+Tom met du 10 ans => carnet.personne:Tom ; tailles=10 ans
+Léa aime bien les fleurs => carnet.personne:Léa ; gouts=les fleurs
+Léa est fan de Harry Potter => carnet.personne:Léa ; gouts=Harry Potter
+Le 06 de Paul c'est 06 12 34 56 78 => carnet.personne:Paul ; phone=06 12 34 56 78
+Paul : 06 12 34 56 78 => carnet.personne:Paul ; phone=06 12 34 56 78
+Paul a déménagé au 12 rue des Lilas => carnet.personne:Paul ; adresse=12 rue des Lilas
+Les poubelles passent le mardi => carnet.poubelle:Poubelles @2027-01-05
+Le camion poubelle passe tous les lundis => carnet.poubelle:Poubelles @2027-01-04
+# Papiers, autres tournures
+Le passeport de Tom expire en juin 2028 => papiers.document:Passeport de Tom @2028-06-01
+Renouveler mon passeport avant le 14 mars 2028 => papiers.document:Passeport @2028-03-14
+Mon permis est valable jusqu'au 3 mai 2030 => papiers.document:Permis @2030-05-03
+Contrôle technique le 15 mai => papiers.vehicule:Contrôle technique @2027-05-15
+CT de la voiture en mai => papiers.vehicule:Contrôle technique @2027-05-01
+Changer les pneus de la voiture en avril => papiers.vehicule:Pneus @2027-04-01
+La vidange de la voiture est à faire en juin => papiers.vehicule:Vidange @2027-06-01
+Le frigo est garanti 3 ans => papiers.objet:Frigo @2029-12-30
+J'ai acheté un aspirateur garanti 2 ans => papiers.objet:Aspirateur @2028-12-30
+Notre électricien s'appelle Ahmed, 06 12 34 56 78 => papiers.prestataire:Ahmed ; metier=électricien ; phone=06 12 34 56 78
+Mon garagiste c'est Karim => papiers.prestataire:Karim ; metier=garagiste
+Le chat doit être vacciné le 3 février => papiers.animal:Vaccin @2027-02-03 ; animal=chat
+Vermifuge du chien tous les 3 mois => papiers.animal:Vermifuge @2026-12-30 ; animal=chien
+Tondre la pelouse toutes les deux semaines => papiers.jardin:Tondre la pelouse @2026-12-30
+# École, autres tournures
+Message de la maîtresse : apporter des bottes lundi => ecole.afaire:Apporter des bottes @2027-01-04
+Mot de la crèche : fermeture vendredi 8 janvier => ecole.date:Fermeture @2027-01-08
+Bébé a bu 120 ml => ecole.bebe:Biberon ; ml=120
+Léo a pris un biberon de 150 ml => ecole.bebe:Biberon ; ml=150
+Tétée à gauche => ecole.bebe:Tétée à gauche
+Il a dormi 45 minutes => ecole.bebe:Sieste ; minutes=45
+Sieste d'une heure => ecole.bebe:Sieste ; minutes=60
+Couche changée => ecole.bebe:Couche
+J'ai changé la couche => ecole.bebe:Couche
+# Foyer, autres tournures
+J'ai dépensé 42 euros en courses => foyer.depense:Courses ; montant=42 ; categorie=Courses
+Paul a payé 30 euros d'essence => foyer.depense:Essence ; montant=30 ; payeur=Paul
+Courses : 42 € => foyer.depense:Courses ; montant=42
+42 balles de courses => foyer.depense:Courses ; montant=42
+Facture d'électricité de 85 euros => foyer.depense:Facture d'électricité ; montant=85
+On se fixe 600 euros de courses par mois => foyer.budget:Courses ; montant=600
+Aspirateur chacun son tour : Paul, Léa => foyer.tour:Aspirateur @2026-12-30
+Routine du matin : habillage, petit déjeuner, dents => foyer.routine:Matin @2026-12-30
+# À deux, autres tournures
+Offrir un livre à Léa => adeux.cadeau:Un livre ; pour=Léa
+Léa a flashé sur un sac rouge => adeux.cadeau:Un sac rouge ; pour=Léa
+Léa rêve d'un voyage au Japon => adeux.cadeau:Un voyage au Japon ; pour=Léa
+Cadeau pour Paul : une montre => adeux.cadeau:Une montre ; pour=Paul
+Idée cadeau Léa : des boucles d'oreilles => adeux.cadeau:Des boucles d'oreilles ; pour=Léa
+On s'est rencontrés le 4 avril 2015 => adeux.date:Anniversaire de rencontre @2027-04-04 ; depuis=2015
+On s'est mariés le 21 juin 2014 => adeux.date:Anniversaire de mariage @2027-06-21 ; depuis=2014
+# Garde, autres tournures
+J'ai les enfants cette semaine => garde.rythme:Les enfants ; debut=2026-12-28
+C'est ma semaine avec les enfants => garde.rythme:Les enfants ; debut=2026-12-28
+Je récupère les enfants la semaine prochaine => garde.rythme:Les enfants ; debut=2027-01-04
+J'ai payé 80 euros de lunettes pour les enfants => garde.depense:Lunettes ; montant=80
+# Santé, autres tournures
+Doliprane matin et soir pendant 3 jours => sante.medicament:Doliprane ; heures=08:00,20:00 ; fin=2027-01-01
+Tom doit prendre son antibiotique à 8h et 20h => sante.medicament:Antibiotique ; heures=08:00,20:00 ; personne=Tom
+Antibiotique 3 fois par jour pendant 7 jours => sante.medicament:Antibiotique ; heures=08:00,12:00,20:00 ; fin=2027-01-05
+Prendre ma vitamine D tous les matins => sante.medicament:Vitamine D ; heures=08:00
+Vaccin de la grippe le 12 octobre => sante.vaccin:Grippe @2027-10-12
+Refaire le vaccin du tétanos en 2029 => sante.vaccin:Tétanos @2029-01-01
+Demander au médecin si je peux reprendre le sport => sante.question:Je peux reprendre le sport
+Il faut que je demande au pédiatre pour les boutons de Léa => sante.question:Les boutons de Léa
+# Proches âgés, autres tournures
+J'ai téléphoné à Papi => aines.proche:Papi ; appel=2026-12-30
+On est passés voir Mamie hier => aines.proche:Mamie ; appel=2026-12-29
+J'ai eu Mamie au téléphone => aines.proche:Mamie ; appel=2026-12-30
+Le kiné vient chez Papi tous les jeudis => aines.aide:Le kiné vient @2026-12-31 ; proche=Papi
+# Sport, autres tournures
+J'ai fait 5 km à pied => sport.seance:Marche ; km=5
+Footing de 30 minutes ce matin => sport.seance:Course ; minutes=30
+J'ai fait une séance de yoga d'une heure => sport.seance:Yoga ; minutes=60
+Trois quarts d'heure de natation => sport.seance:Natation ; minutes=45
+J'ai marché une heure et demie => sport.seance:Marche ; minutes=90
+J'ai fait du vélo pendant 1h => sport.seance:Vélo ; minutes=60
+Couru une demi-heure => sport.seance:Course ; minutes=30
+72,5 kg ce matin => sport.poids:72,5 kg ; kg=72.5
+Je suis à 72 kilos => sport.poids:72 kg ; kg=72
+Ce midi j'ai mangé des pâtes => sport.repas:Des pâtes
+Je veux faire du sport 3 fois par semaine => sport.objectif:3 séances par semaine ; fois=3
+Objectif : courir 2 fois par semaine => sport.objectif:2 séances par semaine ; fois=2
+# Cave, autres tournures
+Ajoute 3 Chablis à la cave => cave.bouteille:Chablis ; nombre=3
+J'ai rentré une caisse de Bordeaux 2019 => cave.bouteille:Bordeaux ; nombre=6 ; annee=2019
+Un carton de Chinon à la cave => cave.bouteille:Chinon ; nombre=6
+On a ouvert une bouteille de Sancerre => cave.bu:Sancerre ; nombre=1
+On a descendu deux bouteilles de Sancerre => cave.bu:Sancerre ; nombre=2
+J'ai du gin et du tonic au bar => cave.stock:Au bar ; quoi=Gin,Tonic
+# Garde-robe, autres tournures
+Nouvelle chemise blanche => garderobe.vetement:Chemise blanche ; partie=Haut ; couleur=blanche
+Je me suis acheté des bottes noires => garderobe.vetement:Bottes noires ; partie=Chaussures
+On m'a offert une écharpe rouge => garderobe.vetement:Écharpe rouge ; partie=Accessoire
+# Bibliothèque, autres tournures
+Je viens de finir Dune => biblio.livre:Dune ; etat=Lu
+Terminé Dune, 5 étoiles => biblio.livre:Dune ; note=5 ; etat=Lu
+Je lis L'Étranger de Camus => biblio.livre:L'Étranger ; auteur=Camus ; etat=En cours
+Paul m'a conseillé le livre Sapiens => biblio.livre:Sapiens ; etat=À lire
+Ajoute Sapiens de Yuval Noah Harari à ma liste de lecture => biblio.livre:Sapiens ; auteur=Yuval Noah Harari ; etat=À lire
+Paul m'a emprunté Dune => biblio.livre:Dune ; prete=Paul
+Dune est chez Paul => biblio.livre:Dune ; prete=Paul
+# Écran, autres tournures
+Il faut qu'on voie le film Parasite => ecran.titre:Parasite ; genre=Film
+Paul m'a conseillé la série Dark => ecran.titre:Dark ; genre=Série
+On m'a parlé du film Anatomie d'une chute => ecran.titre:Anatomie d'une chute ; genre=Film
+Ajoute Dark à la liste des séries => ecran.titre:Dark ; genre=Série
+On a fini la série Dark, 4 sur 5 => ecran.titre:Dark ; genre=Série ; note=4
+Série à commencer : Dark => ecran.titre:Dark ; genre=Série
+# Musique, autres tournures
+Pause musique => musique.ordre:Mettre en pause ; ordre=pause
+Éteins la musique => musique.ordre:Mettre en pause ; ordre=pause
+Passe à la suivante => musique.ordre:Morceau suivant ; ordre=suivant
+Je veux écouter du jazz => musique.ordre:Lancer « jazz » ; cherche=musique jazz
+Mets un peu de musique douce => musique.ordre:Lancer « douce » ; cherche=musique douce
+Joue la playlist sport => musique.ordre:Lancer « sport » ; cherche=playlist sport
+# Voyages, autres tournures
+On part à Rome du 12 au 16 mai => projets.voyage:Rome @2027-05-12 ; retour=2027-05-16
+On va en Espagne du 3 au 10 août => projets.voyage:Espagne @2027-08-03 ; retour=2027-08-10
+Week-end à Tallinn du 5 au 7 mars => projets.voyage:Tallinn @2027-03-05 ; retour=2027-03-07
+J'ai un projet : refaire la salle de bain => projets.projet:Refaire la salle de bain
+# Sorties, autres tournures
+Idée de sortie : le zoo de Korkeasaari => sorties.idee:Le zoo de Korkeasaari ; abri=Dehors
+Ça serait bien d'aller au musée des sciences => sorties.idee:Musée des sciences ; abri=Dedans
+J'ai envie d'aller voir l'expo Monet => sorties.idee:Expo Monet ; abri=Dedans
+Il faudrait qu'on aille au parc Nuuksio => sorties.idee:Parc Nuuksio ; abri=Dehors
+L'expo Picasso finit le 15 mars => sorties.idee:Expo Picasso @2027-03-15 ; abri=Dedans
+On m'a parlé d'un concert de jazz au Musiikkitalo => sorties.idee:Concert de jazz au Musiikkitalo ; abri=Dedans
+# Devoirs, autres tournures
+Léa a un contrôle d'histoire lundi => devoirs.devoir:Contrôle d'histoire @2027-01-04 ; matiere=Histoire ; enfant=Léa
+Léa a des maths à faire pour lundi => devoirs.devoir:Devoir de maths @2027-01-04 ; matiere=Maths ; enfant=Léa
+Apprendre la leçon de géographie pour mardi => devoirs.devoir:Leçon de géographie @2027-01-05 ; matiere=Géographie
+Exercice 4 de maths pour lundi => devoirs.devoir:Exercice 4 @2027-01-04 ; matiere=Maths
+Dictée vendredi => devoirs.devoir:Dictée @2027-01-01 ; matiere=Français
+Poésie à apprendre pour jeudi => devoirs.devoir:Poésie @2026-12-31 ; matiere=Français
+# Toujours pas pour elles
+Offrir des fleurs demain => -
+J'ai vu Léa au cinéma hier => -
+Léa arrive à 18h => -
+Léa est malade => -
+Paul passe à 18h => -
+Réserver le restaurant pour samedi => -
+Appeler le plombier demain => -
+Acheter un cadeau pour Paul => -
+Je suis à 10 minutes => -
+On part à 8h => -
+On va au marché samedi => -
+Finir le dossier pour lundi => -
+Envoyer le rapport à Paul => -
+Rendez-vous chez le médecin lundi à 10h => -
+Penser à prendre les clés => -
+Il fait froid => -
+Le wifi est lent => -
+Aller voir Paul samedi => -
+Prendre le train de 8h pour Turku => -
+Cinéma vendredi à 20h => -
+Une heure de route => -
+Payer la facture lundi => -
+Yoga dans une heure => -
+Acheter 3 balles de tennis => -
+Rappeler 06 12 34 56 78 => -
+Doliprane à acheter demain matin => -
+J'ai reçu un carton de livres => -
+On a rendez-vous au bar => -
+Je viens de finir le ménage => -
+Léa est chez Paul => -
+Paul a un rendez-vous lundi => -

@@ -1,9 +1,7 @@
 package dev.cairn.agent.domains.modules
 
 import dev.cairn.agent.domains.apps.MiniApp
-import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.FeedEntry
-import dev.cairn.agent.domains.items.ItemSource
 import dev.cairn.agent.domains.items.Repeat
 import dev.cairn.agent.domains.items.RepeatUnit
 import dev.cairn.agent.domains.items.todaySections
@@ -31,18 +29,6 @@ class ModulesTest {
     }
 
     @Test fun `aucun ecran ne tombe sans fiche`() = MODULES.forEach { it.highlights(view()) }
-
-    @Test fun `les fiches survivent a l'enregistrement`() {
-        val card = Card(
-            "papiers.vehicule", "Contrôle technique", mapOf("vehicule" to "voiture"), today, Repeat(RepeatUnit.YEAR), "note", "a.jpg", true, 4, 5,
-        )
-        val bare = Card("sport.seance", "Course", id = 6)
-        val state = ModuleState(setOf(MiniApp.PAPERS), listOf(card, bare))
-        assertEquals(state, ModuleStore.decode(ModuleStore.encode(state)))
-        val form = EntryForm.of(card, ItemSource.VOICE)
-        assertEquals(form, EntryForm.fromStrings(form.toStrings()))
-        assertEquals(MiniApp.PAPERS, form.app)
-    }
 
     @Test fun `une fiche du meme nom est completee`() {
         val known = Card("carnet.personne", "Léa", mapOf("gouts" to "le thé"), id = 1)

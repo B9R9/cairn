@@ -31,6 +31,7 @@ import dev.cairn.agent.domains.modules.CardPhotos
 import dev.cairn.agent.domains.modules.ManageModules
 import dev.cairn.agent.domains.modules.ModuleAlarms
 import dev.cairn.agent.domains.modules.ModuleStore
+import dev.cairn.agent.domains.modules.SearchOnline
 import dev.cairn.agent.domains.sharing.ManageSharing
 import dev.cairn.agent.domains.weather.ReadWeather
 import dev.cairn.agent.shared.db.CairnDatabase
@@ -73,6 +74,7 @@ class CairnApp : Application() {
     internal val modules: ManageModules by lazy {
         ManageModules(ModuleStore(File(filesDir, "modules/cards.json").apply { parentFile?.mkdirs() }), onChange = ::scheduleModules)
     }
+    internal val online by lazy { SearchOnline() }
     internal val cardPhotos by lazy { CardPhotos(this) }
 
     internal fun scheduleModules() = ModuleAlarms.schedule(this, modules.state.value.active)

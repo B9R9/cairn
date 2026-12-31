@@ -25,11 +25,12 @@ private val BABY = CardType(
 
 /** École et enfants : le mot de l'école devient des dates et des choses à préparer ; les moments de bébé se dictent d'une main. */
 internal object SchoolModule : Module(MiniApp.SCHOOL, listOf(TODO, DATED, BABY), "Mot de l'école : sortie jeudi, apporter un pique-nique") {
-    private val NOTE_HEAD = rx("^(?:(?:le |un )?mot (?:de l'école|de la maîtresse|du maître|de la crèche|du collège|du cahier)|(?:message|info) de l'école|école)(?: (?:de|pour) (\\p{L}+))? ?[:,.]?\\s+")
+    private val NOTE_HEAD = rx("^(?:(?:le |un )?mot (?:de l'école|de la maîtresse|du maître|de la crèche|du collège|du cahier)|(?:message|info|mail) (?:de l'école|de la maîtresse|du maître|de la crèche|du collège)|école)(?: (?:de|pour) (\\p{L}+))? ?[:,.]?\\s+")
     private val PREPARE = rx("$START_OF(?:merci d['e] ?|veuillez |pensez à |penser à |prévoir |il faut |n'oubliez pas (?:de |d')?|à )*(apporter|rapporter|prévoir|rendre|signer|remettre|remplir|fournir|retourner|payer|régler|compléter|donner|acheter|mettre|préparer) (.+)$")
     private val BRING = rx("$START_OF(?:prévoir|n'oubliez pas) (.+)$")
     private val PIECES = Regex("(?<=[.!;])\\s+|\\n+|,\\s*(?=(?:merci|veuillez|prévoir|apporter|rapporter|rendre|signer|pensez|penser|il faut|remettre|remplir|payer|régler))|\\s+et (?=(?:apporter|rapporter|rendre|signer|remettre|remplir|payer|régler|prévoir) )", RegexOption.IGNORE_CASE)
     private val BOTTLE = rx("^(?:.*? )?(?:biberon|bib|tétée)(?: (?:de )?(\\d{2,3}) ?(?:ml|millilitres?)?)?$")
+    private val SIDE = rx("^(?:.*? )?tétée (?:à |du côté |au sein |sein )?(gauche|droite?)$")
     private val NAP = rx("^(?:.*? )?(?:sieste|dodo|a dormi|dort)(?: (?:pendant |de |durant )?(?:(\\d{1,2}) ?(?:h|heures?)(?: ?(\\d{2}))?|(\\d{1,3}) ?(?:min|minutes?)))?$")
     private val DIAPER = rx("^(?:.*? )?couche(?: (?:changée|sale|mouillée|pipi|caca))?$")
 
@@ -57,11 +58,15 @@ internal object SchoolModule : Module(MiniApp.SCHOOL, listOf(TODO, DATED, BABY),
     }
 
     override fun read(said: Said): Card? {
-        if (said.asked || said.repeat != null || said.date != null && said.date > said.today) return null
-        val time = said.time ?: said.view.now.toLocalTime()
+        if (said.asked || said.repeat != null) return null
+        // « sieste de 1h » : une durée, que la lecture des dates prend pour demain à 1h.
+        val lasted = said.time != null && !word("demain").containsMatchIn(said.clause) && NAP.matches(said.clause.trimEnd('.'))
+        if (!lasted && said.date != null && said.date > said.today) return null
+        val time = said.time?.takeUnless { lasted } ?: said.view.now.toLocalTime()
         fun moment(what: String, vararg values: Pair<String, Any?>) =
             Card(BABY.id, what).with("jour" to said.today, "heure" to clock(time), *values)
         // Le jour déduit d'une heure passée est demain ; un moment de bébé est toujours déjà arrivé.
+        SIDE.groups(said.rest)?.let { return moment("Tétée à ${it[0].lowercase().removeSuffix("e").let { side -> if (side == "gauch") "gauche" else "droite" }}") }
         BOTTLE.groups(said.rest)?.let { return moment("Biberon", "ml" to it[0]) }
         DIAPER.groups(said.rest)?.let { return moment("Couche") }
         val range = RANGE.groups(said.clause)

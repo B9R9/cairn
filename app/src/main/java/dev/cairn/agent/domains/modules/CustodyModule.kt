@@ -34,7 +34,7 @@ internal object CustodyModule : Module(MiniApp.CUSTODY, listOf(RHYTHM, SWAP, COS
     private val THIS_WEEK = rx("^(?:les enfants|les petits|\\p{L}+) (?:est|sont) (?:chez|avec) (moi|nous|lui|elle|leur (?:père|mère)|son père|sa mère|l'autre parent) (?:cette semaine|la semaine prochaine)$")
     private val EXCEPTION = rx("^(?:les enfants|les petits) (?:est|sont|seront|vont|restent) (?:chez|avec) (moi|nous|lui|elle|leur (?:père|mère)|l'autre parent)(?: pour .+)?$")
     private val IN_BAG = rx("^(?:mettre |mets |ajoute )?(.+?) (?:dans le sac|dans la valise) (?:des enfants|pour (?:chez )?(?:leur|son|sa) (?:père|mère))$")
-    private val COST_OF = rx("^(?:frais|dépense) (?:des |pour les )enfants ?:? ?(.+)$")
+    private val COST_OF = rx("^(?:frais|dépense) (?:des |pour les )enfants ?:? ?(.+)$|^(?:j'ai|on a) (?:payé|dépensé) (.+) pour les enfants$")
 
     override fun read(said: Said): Card? {
         THIS_WEEK.groups(said.clause.trimEnd('.'))?.let { (who) ->
@@ -42,7 +42,8 @@ internal object CustodyModule : Module(MiniApp.CUSTODY, listOf(RHYTHM, SWAP, COS
             val monday = said.today.with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)).plusWeeks(if (next) 1 else 0)
             return Card(RHYTHM.id, "Les enfants").with("rythme" to WEEKS, "debut" to if (mine(who)) monday else monday.plusWeeks(1))
         }
-        COST_OF.groups(said.rest)?.let { (what) ->
+        COST_OF.groups(said.rest)?.let { (listed, paid) ->
+            val what = listed.ifEmpty { paid }
             val amount = money(what) ?: return null
             return Card(COST.id, title(what.replace(rx(MONEY), "").replace(rx("^ ?(?:de|d'|pour) "), ""))).with("montant" to amount, "payeur" to "Moi", "part" to 50, "jour" to said.today)
         }
