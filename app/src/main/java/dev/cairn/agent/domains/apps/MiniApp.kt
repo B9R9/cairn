@@ -167,7 +167,7 @@ private fun SmallApp(app: MiniApp, line: String, modifier: Modifier, onOpen: () 
         val ink = if (pebbles) MaterialTheme.colorScheme.onSurface else if (night) Color.White else colors.last()
         AppArt(app, Modifier.size(76.dp))
         Text(app.label, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 2)
-        Text(line, style = MaterialTheme.typography.bodySmall, color = ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(line, style = MaterialTheme.typography.bodySmall, color = ink, maxLines = if (pebbles) 2 else 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
