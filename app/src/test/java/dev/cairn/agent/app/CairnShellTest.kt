@@ -9,6 +9,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -21,8 +23,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.testing.WorkManagerTestInitHelper
+import dev.cairn.agent.domains.apps.MiniApp
+import java.time.LocalDate
+import dev.cairn.agent.domains.modules.Card
 import dev.cairn.agent.domains.capture.ACTION_CAPTURE
 import dev.cairn.agent.domains.departure.VoiceReminderReceiver
+import dev.cairn.agent.domains.modules.module
 import dev.cairn.agent.shared.orchestrator.CairnResult
 import dev.cairn.agent.shared.orchestrator.UserInput
 import dev.cairn.agent.shared.ui.Look
@@ -97,7 +103,7 @@ class CairnShellTest {
     }
 
     @Test fun `chaque app s'ouvre seule et Retour revient a la liste`() {
-        for (label in listOf("Notes", "Agenda", "Coursy", "Maison")) {
+        for (label in listOf("Notes", "Agenda", "Coursy", "Maison", "Notifications")) {
             openApp(label)
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithContentDescription("Toutes les apps").fetchSemanticsNodes().isNotEmpty()
@@ -156,6 +162,61 @@ class CairnShellTest {
         assertTrue(on("salon-lecture"))
         compose.onNodeWithText("Tout éteindre").performClick()
         assertTrue(!on("salon-lecture"))
+    }
+
+    @Test fun `une app du catalogue s'active, recoit une phrase du chat et se modifie`() {
+        val app = ApplicationProvider.getApplicationContext<CairnApp>()
+        tab("Apps").performClick()
+        compose.onNodeWithText("Ajouter des apps").performScrollTo().performClick()
+        compose.onNodeWithText("Papiers et entretien").performClick()
+        assertTrue(MiniApp.PAPERS in app.modules.state.value.apps)
+
+        tab("Cairn").performClick()
+        say("La voiture passe au contrôle le 3 mai")
+        waitForText("Papiers et entretien · Entretien d'un véhicule")
+        assertTrue(app.modules.state.value.cards.isEmpty())
+        compose.onNodeWithText("Ajouter").performClick()
+        waitForText("Ouvrir Papiers et entretien")
+        compose.onNodeWithText("Ouvrir Papiers et entretien").performClick()
+
+        waitForText("Contrôle technique")
+        compose.onNodeWithText("Contrôle technique").performClick()
+        compose.onNodeWithText("Modifier").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Contrôle technique")).performTextReplacement("Vidange")
+        compose.onNodeWithText("Enregistrer").performScrollTo().performClick()
+        waitForText("Supprimer")
+        assertEquals(listOf("Vidange"), app.modules.state.value.cards.map { it.title })
+
+        compose.onNodeWithText("Supprimer").performScrollTo().performClick()
+        waitForText("Annuler")
+        assertTrue(app.modules.state.value.cards.isEmpty())
+        compose.onNodeWithText("Annuler").performClick()
+        assertEquals(1, app.modules.state.value.cards.size)
+    }
+
+    @Test fun `chaque app du catalogue s'ouvre, vide, avec son exemple`() {
+        val app = ApplicationProvider.getApplicationContext<CairnApp>()
+        compose.runOnUiThread { MiniApp.CATALOGUE.forEach { app.modules.enable(it, true) } }
+        for (entry in MiniApp.CATALOGUE) {
+            openApp(entry.label)
+            waitForText("Rien ici pour l'instant. Écris en bas ou dis-le au chat, par exemple « ${entry.module!!.hint} ».")
+        }
+    }
+
+    @Test fun `le centre de notifications montre un rappel et coupe une app`() {
+        val app = ApplicationProvider.getApplicationContext<CairnApp>()
+        compose.runOnUiThread {
+            app.modules.enable(MiniApp.PAPERS, true)
+            app.modules.add(Card("papiers.document", "Passeport", due = LocalDate.now().plusDays(60)))
+        }
+        openApp("Notifications")
+        waitForText("Passeport")
+        // Plus bas que l'écran : la liste ne construit la ligne qu'en y arrivant.
+        val list = compose.onNode(hasScrollToNodeAction())
+        list.performScrollToNode(hasText("Papiers et entretien") and hasClickAction())
+        compose.onNode(hasText("Papiers et entretien") and hasClickAction()).performClick()
+        assertTrue(MiniApp.PAPERS in app.notices.rules.value.muted)
+        list.performScrollToNode(hasText("Aucun rappel prévu. Une fiche avec une date en crée un."))
     }
 
     @Test fun `le chat demande l'heure qui manque, et une question ne cree rien`() {

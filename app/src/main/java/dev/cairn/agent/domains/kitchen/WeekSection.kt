@@ -155,14 +155,20 @@ private fun DayChip(day: LocalDate, meals: Int, today: Boolean, onClick: () -> U
 private fun MealRow(meal: Meal, state: KitchenState, at: String, onOpen: (Meal) -> Unit) {
     val alerts = remember(meal, state.rules) { state.rules.alerts(meal.name, meal.ingredients) }
     val stars = state.stars(meal.name)
-    Column(Modifier.fillMaxWidth().clickable { onOpen(meal) }.heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Text(meal.name, style = MaterialTheme.typography.bodyLarge)
-        Text(
-            listOfNotNull(at, meal.minutes?.let(::minutes), "$stars/5".takeIf { stars > 0 }, "ingrédients à compléter".takeIf { meal.base.isEmpty() })
-                .joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        AlertText(alerts)
+    Row(
+        Modifier.fillMaxWidth().clickable { onOpen(meal) }.heightIn(min = 56.dp).padding(horizontal = 20.dp, vertical = 8.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        DishArt(meal.name, meal.ingredients, 52.dp)
+        Column(Modifier.weight(1f)) {
+            Text(meal.name, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                listOfNotNull(at, meal.minutes?.let(::minutes), "$stars/5".takeIf { stars > 0 }, "ingrédients à compléter".takeIf { meal.base.isEmpty() })
+                    .joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            AlertText(alerts)
+        }
     }
 }
 
@@ -190,7 +196,8 @@ internal fun minutes(count: Int) = "$count min"
 
 @Composable
 internal fun Expandable(
-    title: String, note: String?, modifier: Modifier = Modifier, start: Int = 16, alerts: List<Alert> = emptyList(), content: @Composable () -> Unit,
+    title: String, note: String?, modifier: Modifier = Modifier, start: Int = 16, alerts: List<Alert> = emptyList(),
+    leading: @Composable () -> Unit = {}, content: @Composable () -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier) {
@@ -198,6 +205,7 @@ internal fun Expandable(
             Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 60.dp).padding(start = start.dp, end = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            leading()
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge)
                 if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

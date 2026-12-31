@@ -17,6 +17,7 @@ import dev.cairn.agent.domains.kitchen.SHOPPING_HEAD
 import dev.cairn.agent.domains.kitchen.kitchenTarget
 import dev.cairn.agent.domains.kitchen.runsOut
 import dev.cairn.agent.domains.kitchen.unaccented
+import dev.cairn.agent.domains.modules.ModuleReader
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -29,6 +30,8 @@ internal sealed interface Question {
     data class Agenda(val from: LocalDate, val to: LocalDate) : Question
     data object Meals : Question
     data object Shopping : Question
+    /** Une app du catalogue a déjà la réponse. */
+    data class Answer(val text: String) : Question
     /** « Ajoute une note », sans dire laquelle. */
     data object What : Question
     /** Question hors de portée : le dire, plutôt que d'en faire une note. */
@@ -64,16 +67,20 @@ internal class Understand(
 ) {
     private val now get() = LocalDateTime.now(clock)
 
-    /** [awaiting] : proposition à laquelle il manque une date ou une heure, que ce message peut donner. */
-    fun understand(message: String, source: ItemSource, kitchen: KitchenState, awaiting: EntryForm? = null, devices: List<Device> = emptyList()): Understood {
+    /**
+     * [awaiting] : proposition à laquelle il manque une date ou une heure, que ce message peut donner.
+     * [modules] : les apps du catalogue activées ; sans elles, rien ne change.
+     */
+    fun understand(message: String, source: ItemSource, kitchen: KitchenState, awaiting: EntryForm? = null, devices: List<Device> = emptyList(), modules: ModuleReader = ModuleReader.NONE): Understood {
         val text = message.trim().replace('’', '\'').replace('\u00a0', ' ')
         if (awaiting != null) {
             if (Vocabulary.CANCEL.containsMatchIn(text)) return Understood(cancels = true)
             complete(awaiting, text)?.let { return Understood(listOf(it), completes = true) }
         }
+        modules.readWhole(text)?.let { cards -> return Understood(cards.map { EntryForm.of(it, source) }) }
         wholeKitchen(text, kitchen)?.let { return Understood(listOf(kitchenForm(it, text, null, source))) }
 
-        val result = Reading(source, kitchen)
+        val result = Reading(source, kitchen, modules)
         for (raw in text.split(SENTENCES)) {
             if (raw.isBlank() || Vocabulary.SMALL_TALK.matches(raw.trim())) continue
             var sentence = tidy(raw)
@@ -85,15 +92,15 @@ internal class Understand(
             orders.later?.let { result.forms += action(it, source); result.homeLater = true }
             sentence = orders.rest
             if (sentence.isBlank()) continue
-            val question = question(sentence)
-            if (question != null) result.questions += question else split(sentence).forEach { read(it, result) }
+            val question = question(sentence, modules)
+            if (question != null) result.questions += question else split(sentence, modules).forEach { read(it, result) }
         }
         // Une seule note par message : le reste n'a pas à se multiplier dans les listes.
         if (result.notes.isNotEmpty()) result.forms += EntryForm().withText(result.notes.joinToString("\n"), source)
         return Understood(result.forms, result.questions.distinct(), home = result.home, homeLater = result.homeLater)
     }
 
-    private class Reading(val source: ItemSource, val kitchen: KitchenState) {
+    private class Reading(val source: ItemSource, val kitchen: KitchenState, val modules: ModuleReader) {
         val forms = mutableListOf<EntryForm>()
         val questions = mutableListOf<Question>()
         val notes = mutableListOf<String>()
@@ -123,7 +130,7 @@ internal class Understand(
     // Découpage
 
     /** Une dictée n'a souvent aucune ponctuation : chaque obligation ouvre une nouvelle demande. */
-    private fun split(sentence: String): List<String> {
+    private fun split(sentence: String, modules: ModuleReader): List<String> {
         if (Vocabulary.IDEA.containsMatchIn(sentence)) return listOf(sentence)
         val cuts = mutableListOf(0)
         var end = 0
@@ -131,21 +138,25 @@ internal class Understand(
             val lead = Vocabulary.FILLER.replace(sentence.substring(maxOf(cuts.last(), end), cue.range.first).trim(' ', ',') + " ", "").trim()
             val attached = lead.isEmpty() || INTRODUCES.containsMatchIn(lead) || Vocabulary.CONDITION.containsMatchIn(lead) || Vocabulary.ORDER_NOTE.find(lead)?.value?.length == lead.length ||
                 readTiming(lead, now).rest.isEmpty()
-            if (!attached) cuts += cue.range.first
+            // « des maths à faire pour lundi » : une app qui comprend toute la phrase la garde entière.
+            val inside = cue.value.trim().startsWith("à faire", true) && modules.read(sentence) != null
+            if (!attached && !inside) cuts += cue.range.first
             end = cue.range.last + 1
         }
         return (cuts + sentence.length).zipWithNext { from, to -> sentence.substring(from, to).trim(' ', ',') }
-            .map { it.replace(LINKS_END, "") }.flatMap(::splitVerbs).filter { it.isNotBlank() }
+            .map { it.replace(LINKS_END, "") }.flatMap { splitVerbs(it, modules) }.filter { it.isNotBlank() }
     }
 
     /** « il faut acheter du pain et appeler Paul » : deux demandes, si la phrase en est déjà une. */
-    private fun splitVerbs(part: String): List<String> {
+    private fun splitVerbs(part: String, modules: ModuleReader): List<String> {
         if (Vocabulary.ORDER_NOTE.containsMatchIn(part)) return listOf(part)
         val start = readTiming(part, now).rest
         val asks = Vocabulary.STARTS_WITH_CUE.containsMatchIn(start) || Vocabulary.STARTS_WITH_VERB.containsMatchIn(start) || ORDERS.containsMatchIn(start)
         // « … et de rendre les livres » : ce « de » venait de « rappelle-moi ».
         val pieces = (if (asks) part.split(NEXT_VERB) else part.split(NEXT_REQUEST)).mapIndexed { i, piece -> if (i == 0) piece else piece.replace(LINKED, "") }
-        return joinDates(pieces).flatMap { it.split(NEXT_APPOINTMENT) }.flatMap(::splitMoments)
+        return joinDates(pieces).flatMap { it.split(NEXT_APPOINTMENT) }
+            // « à 8h et 20h » : une app qui comprend toute la demande la garde entière.
+            .flatMap { if (modules.read(it) != null) listOf(it) else splitMoments(it) }
             .flatMap { piece -> if (MUST_THAT.containsMatchIn(piece)) piece.split(NEXT_QUE).mapIndexed { i, p -> if (i == 0) p else "il faut $p" } else listOf(piece) }
     }
 
@@ -201,6 +212,7 @@ internal class Understand(
             out.forms += action(clause.drop(it.value.length), out.source)
             return
         }
+        out.modules.read(clause)?.let { out.forms += EntryForm.of(it, out.source); return }
         clause = clause.replace(Vocabulary.ORDER_EVENT, "").replace(Vocabulary.ORDER_DEPARTURE, "")
             .replace(Vocabulary.ORDER_SHOPPING, "Courses : ")
         if (Vocabulary.ORDER_SHOPPING_END.containsMatchIn(clause)) {
@@ -316,12 +328,13 @@ internal class Understand(
 
     // Questions
 
-    private fun question(sentence: String): Question? {
+    private fun question(sentence: String, modules: ModuleReader): Question? {
         val text = unaccented(sentence).lowercase()
         val asks = sentence.trimEnd().endsWith("?") || Vocabulary.ASKS.containsMatchIn(text)
         // « et si on partait à vélo ? » est une idée, « quand je rentre il faut appeler Paul » une demande.
         if (!asks || Vocabulary.IDEA.containsMatchIn(sentence)) return null
         if (!sentence.trimEnd().endsWith("?") && WHEN_CLAUSE.containsMatchIn(text) && Vocabulary.CUE.containsMatchIn(sentence)) return null
+        modules.answer(sentence)?.let { return Question.Answer(it) }
         return when {
             Vocabulary.UNANSWERABLE.containsMatchIn(text) -> Question.Unknown
             Vocabulary.ABOUT_MEALS.containsMatchIn(text) -> Question.Meals

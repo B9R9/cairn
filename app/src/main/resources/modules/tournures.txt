@@ -1,0 +1,122 @@
+# Le dictionnaire des tournures : « ce que la personne dit => la phrase que l'app comprend déjà ».
+# Lu seulement quand aucune app n'a compris la phrase telle quelle, de haut en bas, pour les apps activées.
+# À gauche, une expression régulière sur toute la phrase, sans tenir compte des majuscules (sauf \p{Lu}). À droite, $1, $2…
+# Raccourcis : {qui} une personne (compte pour un groupe), {tel} un numéro, {art} un article, {jour} un jour, {bete} un animal.
+# Pour chaque ligne ajoutée ici, ajoute un exemple dans src/test/resources/modules/phrases.txt.
+
+[PEOPLE]
+{qui} fête (?:son anniversaire|ses \d+ ans) (.+) => L'anniversaire de $1 est $2
+(?:l')?anniv(?:ersaire)? (?:de |d')?{qui}(?: est| c'est| tombe|,| ?:)? (?:le )?(\d.+) => L'anniversaire de $1 est le $2
+{qui} (?:ne mange pas|ne mange jamais|ne peut pas manger|n'a pas le droit) (?:de |d')(.+) => $1 est allergique à $2
+{qui} (?:ne supporte pas|ne digère pas|évite) (?:le |la |les |l')((?:lactose|gluten|lait|œufs?|noix|noisettes|arachides|cacahuètes|fraises|fruits|poisson|crustacés|soja|pollen|poils).*) => $1 est allergique à $2
+{qui} (?:est|fait une) (?:intolérante?|allergie) (?:au |aux |à la |à l'|à )(.+) => $1 est allergique à $2
+(?:la )?pointure de {qui}(?: est| c'est| ?:)?(?: du| le)? (\d{2}) => $1 fait du $2 en chaussures
+(?:la )?taille de {qui}(?: est| c'est| ?:)?(?: du| le)? (.+) => $1 fait du $2
+{qui} (?:met|s'habille en|prend|rentre dans)(?: du| en)? (\d{1,2} ans|3[2-9]|4[0-9]|xs|s|m|l|xl) => $1 fait du $2
+{qui} (?:est fan|raffole|est fou|est folle|est passionnée?) (?:de la |de l'|de |du |des |d')(.+) => $1 adore $2
+(?:le |la )?(?:06|07|numéro|téléphone|tél|portable|mobile) (?:de |d'|du ){qui}(?: est| c'est| ?:|,)?(?: le)? ({tel}) => Le numéro de $1 est $2
+(?!r?appel|téléphon|contact|joindre|code|sms|numéro){qui} ?[:,]? ({tel}) => Le numéro de $1 est $2
+{qui} a (?:déménagé|emménagé) (?:au |à )(\d.+) => $1 habite au $2
+(?:la )?nouvelle adresse (?:de |d'){qui} ?(?:est|c'est|:) ?(?:le |au )?(.+) => L'adresse de $1 est $2
+(?:les |la |le )?(poubelles?|encombrants|verre|recyclage|(?:poubelles?|bacs?) \p{L}+) (?:passent|passe|est ramassée?|sont ramassée?s|sortent) (?:le |les |tous les )?({jour})s? => Sortir les $1 tous les $2s
+(?:le )?camion[ -](?:des |à |de )?(?:poubelles?|ordures) passe (?:le |les |tous les )?({jour})s? => Sortir les poubelles tous les $1s
+
+[PAPERS]
+(?:il faut )?(?:faire )?renouveler (?:mon |ma |le |la |l'|mes )(.+?) (?:avant |pour |d'ici )(.+) => Mon $1 expire $2
+(?:le |mon )?ct(?: de (?:la|ma) voiture)? (.+) => Contrôle technique de la voiture $1
+(.+?)(?: est)? à (?:re)?faire (.+) => $1 $2
+(?:il faut )?(?:changer|remplacer|faire|refaire) (?:les |la |le |l')?(contrôle technique|vidange|révision|pneus|freins|batterie|courroie|plaquettes|climatisation) de (?:la |ma )(voiture|moto) (.+) => $1 de la $2 $3
+(?:il faut )?(?:changer|remplacer|faire|refaire) (?:les |la |le |l')?(contrôle technique|vidange|révision|pneus|freins|batterie|courroie|plaquettes) du (vélo|scooter|camping-car) (.+) => $1 du $2 $3
+(?:j'ai|on a) acheté (?:un |une |des |le |la |notre )(.+?),? (?:garantie?s?|sous garantie)(?: pour| pendant)? (\d{1,2} (?:ans?|mois)) => $1 est garanti $2
+{art}({bete}) (?:doit être vaccinée?|doit se faire vacciner|doit faire son vaccin|a son vaccin) (.+) => Vaccin du $1 $2
+{art}({bete}) (?:doit prendre|doit avoir|a besoin de) son (vermifuge|antipuces?|antiparasitaire|toilettage) (.+) => $2 du $1 $3
+
+[SCHOOL]
+(?:bébé|le bébé|la petite|le petit|{qui}) a (?:bu|pris) (\d{2,3}) ?(?:ml|millilitres?)(?: de lait)? => Biberon de $2 ml
+(?:j'ai|on a) (?:changé|refait) (?:la |sa |une )couche(?: de .+)? => Couche changée
+(?:bébé|le bébé|la petite|le petit|il|elle) a fait (?:une |la |sa )?sieste (.+) => Sieste $1
+
+[HOUSEHOLD]
+(.*?)(\d+) balles(?! de (?:tennis|ping|golf|foot|jonglage))(.*) => $1$2 euros$3
+((?:facture|plein|abonnement|loyer|ticket|amende|note)(?: .+?)?) (?:de |à |: ?)?(\d+(?:[.,]\d+)? ?(?:€|euros?)) => $1 : $2
+(?:on se fixe|on se donne|je me fixe|pas plus de|maximum|max) (\d+) ?(?:€|euros?)(?: max| maximum)? (?:de |d'|pour )(?:les |la |le )?(.+?) par mois => Budget $2 $1 euros par mois
+(\d+) ?(?:€|euros?) (?:de |pour )(?:les |la |le )?(.+?) par mois(?: maximum| max) => Budget $2 $1 euros par mois
+(?:ça m'a coûté|ça a coûté|j'en ai eu pour|on en a eu pour) (\d+(?:[.,]\d+)? ?(?:€|euros?)) (.+) => $1 $2
+
+[COUPLE]
+{qui} (?:a flashé sur|a craqué (?:sur|pour)|lorgne(?: sur)?|aimerait avoir|a très envie d[e'] ?|a adoré) ((?:un|une|des|les|le|la) .+) => $1 aimerait $2
+(?:idées? (?:de )?)?cadeaux? (?:pour |de |d')?{qui} ?[:,] ?(.+) => Idée de cadeau pour $1 : $2
+(?:on s'est|nous nous sommes) (?:rencontrés|connus|mis ensemble) (.+) => Notre anniversaire de rencontre est $1
+(?:on s'est|nous nous sommes) pacsés (.+) => Notre anniversaire de pacs est $1
+
+[CUSTODY]
+(?:j'ai|on a|j'aurai|je garde|je récupère|on récupère|je reprends) les enfants (cette semaine|la semaine prochaine) => Les enfants sont chez moi $1
+(?:c'est )?ma semaine(?: avec les enfants| de garde) => Les enfants sont chez moi cette semaine
+(?:c'est )?(?:la semaine de (leur père|leur mère))(?: cette semaine)? => Les enfants sont chez $1 cette semaine
+(?:leur (père|mère)) (?:a|garde|récupère|prend) les enfants (cette semaine|la semaine prochaine) => Les enfants sont chez leur $1 $2
+
+[HEALTH]
+(?!.*(?:pharmacie|achet|rendez|rdv|demain|toutes les))(?:prendre |prends |donner )?{art}({remede}) (?=.*(?:matin|midi|soir|coucher|par jour|\d ?h|pendant))(.+) => Médicament : $1 $2
+(?!.*(?:pharmacie|achet|demain)){qui} (?:doit prendre|prend) (?:son |sa |ses |du |de la |de l'|un |une |le |la |des )?({remede}) (.+) => Médicament : $2 $3 pour $1
+(?:refaire |faire )?(?:le |mon |un |son )?(?:rappel|vaccin)(?: de vaccin)? (?:contre |de |du |d')?(?:le |la |l')?(tétanos|dtp|grippe|covid|rougeole|coqueluche|hépatite [abc]|méningite|ror|fièvre jaune|rage|zona) (.+) => Rappel de $1 $2
+(rappel de .+) en (20\d\d) => $1 en janvier $2
+(?:il faut (?:que je )?|je dois |penser à |ne pas oublier de )?demander? (?:au |à la |à mon |à ma )(?:médecin|docteur|pédiatre|dentiste|sage-femme|gynéco|dermato|kiné) (?:pour |si |ce que |pourquoi |comment )(.+) => Question pour le médecin : $1
+
+[ELDERS]
+(?:on est|je suis|nous sommes) (?:passée?s?|allée?s?) (?:voir|chez) (?:ma |mon )?(\p{L}+)(.*) => J'ai vu $1$2
+(?:petit |long )?(?:coup de fil|appel) (?:à|avec) (?:ma |mon )?(\p{L}+)(.*) => J'ai appelé $1$2
+
+[SPORT]
+(?:ce matin,? )?(?:je suis |on est )?(?:à |descendue? à |montée? à )?(\d{2,3}(?:[.,]\d{1,2})?) ?(?:kg|kilos?)(?: ce matin| aujourd'hui| sur la balance) => Je pèse $1 kg
+je suis (?:à |descendue? à |montée? à )(\d{2,3}(?:[.,]\d{1,2})?) ?(?:kg|kilos?) => Je pèse $1 kg
+(?:je veux|j'aimerais|objectif ?:?|mon objectif ?:?|mon objectif est de) (?:faire du sport|faire de la muscu|faire du yoga|faire du vélo|courir|nager|marcher|m'entraîner|bouger) (\d) fois par semaine => Objectif $1 fois par semaine
+
+[CELLAR]
+ajoute (\d+|une?|deux|trois|quatre|cinq|six|douze) (?!bouteille)(.+?) à la cave => ajoute à la cave $1 bouteilles de $2
+(?=.*(?:cave|vin|{vin}))(?:(?:j'ai|on a) (?:acheté|rentré|reçu|commandé) |ajoute )?(?:une caisse|un carton) (?:de |d'|du )(.+?)(?: à la cave)? => J'ai acheté 6 bouteilles de $1
+(?:j'ai|on a) (?:descendu|sifflé|vidé|terminé|sorti) (.+) => On a bu $1
+(?:j'ai|on a|il y a|il reste) ((?:du |de la |de l').+) (?:au|dans le|dans mon) bar => Au bar : $1
+
+[WARDROBE]
+(?:je me suis|on s'est) (?:acheté|offert|pris|trouvé) (.+) => J'ai acheté $1
+(?:on m'a|{qui} m'a) (?:offert|donné|acheté) (.+) => J'ai acheté $2
+(?:j'ai reçu|j'ai eu) (.+) => J'ai acheté $1
+
+[LIBRARY]
+je viens de (?:finir|terminer|lire) (.+) => J'ai fini $1
+(?:terminé|fini) (.+) => J'ai fini $1
+(?:on m'a|{qui} m'a) (?:conseillé|recommandé|parlé) (?:de lire |du |d'un |le |un |la )?(?:livre|roman|bouquin|polar|manga|bd) (.+) => À lire : $2
+ajoute (.+) (?:à (?:la |ma )(?:liste de lecture|pile à lire|liste des livres)|aux livres à lire) => À lire : $1
+{qui} m'a emprunté (.+) => J'ai prêté $2 à $1
+(.+) est chez (\p{Lu}\p{L}+) => J'ai prêté $1 à $2
+
+[SCREEN]
+(?:il faut|faut|il faudrait) qu'on (?:voie|regarde) (?:le |la |un |une )?(film|série|documentaire|dessin animé) (.+) => $1 à voir : $2
+(?:on m'a|{qui} m'a) (?:conseillé|recommandé|parlé) (?:de voir |de regarder )?(?:le |la |un |une |du |de la |d'un |d'une )?(film|série|documentaire|dessin animé) (.+) => $2 à voir : $3
+ajoute (.+) à (?:la |ma )liste (?:des |de )(film|série|documentaire)s => $2 à voir : $1
+(film|série|documentaire)s? à (?:commencer|découvrir|ne pas rater) ?:? ?(.+) => $1 à voir : $2
+
+[MUSIC]
+pause (?:la )?musique|(?:éteins|éteindre|mets sur pause) (?:la |le )?(?:musique|son|radio|playlist)|plus de musique => pause
+(?:passe à |mets )(?:la|le) suivante?|change (?:de |la )(?:chanson|musique|morceau) => chanson suivante
+(?:je veux|j'ai envie d'|j'aimerais|on peut|tu peux|peux-tu) ?(?:écouter|mettre) (.+) => écouter $1
+(?:mets|mets-moi|mets-nous|lance) un peu de (.+) => mets de la $1
+
+[PROJECTS]
+(?:on|je|nous) (?:part|pars|va|vais|partons|allons|serons|sera) (à|en|au|aux) (.+? du \d.* au .+) => Voyage $1 $2
+(?:j'ai|on a) un projet ?[:,] ?(.+) => Projet $1
+(?:billets|hôtel|airbnb|location) (?:pour|à) (\p{Lu}.+? du \d.* au .+) => Voyage à $1
+
+[OUTINGS]
+(?:(?:ça|ce) serait (?:bien|sympa|chouette|cool)|j'ai (?:très )?envie|on a envie|on pourrait|j'aimerais bien|il faudrait|faudrait|et si on) ?(?:d'|de |qu'on )?(?:aller|allait|aille|visiter|visite|visitait|découvrir) (.+) => On devrait aller $1
+{art}(expo|exposition|festival|spectacle|marché de noël)(.*?) (?:finit|se termine|ferme|s'arrête)(?: le)? (\d.+) => Sortie : $1$2 le $3
+{art}(expo|exposition|festival|spectacle|marché de noël)(.*?),? (?:dure |est là |se tient )?jusqu'au (\d.+) => Sortie : $1$2 le $3
+(?:on m'a parlé|{qui} m'a parlé|{qui} m'a conseillé|j'ai entendu parler) (?:d'un |d'une |du |de la |de l'|l'|le |la )((?:concert|expo|exposition|musée|parc|festival|spectacle|château|zoo|sauna|resto|restaurant).*) => Sortie : $3
+
+[HOMEWORK]
+{qui} a (?:un |une |son |des )?(contrôle|interro|devoirs?|dm|exercices?|leçon) (de |d'|en )({matiere}) (.+) => $2 $3$4 pour $1 $5
+{qui} a (?:des |du |de la |de l')({matiere}) (?:à faire|à réviser|à rendre) (.+) => Devoir de $2 pour $1 $3
+(?:apprendre|réviser|revoir|relire) (?:la |sa |ma |les )?(leçon|contrôle) (.+) => $1 $2
+(exercices? [\d, et]+) (?:de |d'|en )({matiere}) (.+) => Devoir de $2 $3 : $1
+(?:réviser|revoir) (?:les |la |l'|le )?({matiere}) ((?:pour )?(?:le )?{jour}.*) => Devoir de $1 $2 : réviser
+{art}(dictée|poésie|récitation|rédaction)(?: à (?:apprendre|préparer|faire|rendre|réviser))? ((?:pour )?(?:le )?{jour}.*) => Devoir de français $2 : $1

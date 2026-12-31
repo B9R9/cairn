@@ -47,7 +47,7 @@ class WeatherTest {
             XmlPullParser.END_TAG -> if (xml.name == "domain-config") inDomain = false
             XmlPullParser.TEXT -> domains += xml.text.trim()
         }
-        assertEquals(listOf("open-meteo.com"), domains.filter { it.isNotEmpty() })
+        assertEquals(listOf("open-meteo.com", "api.hel.fi", "api.tvmaze.com", "openlibrary.org"), domains.filter { it.isNotEmpty() })
         assertEquals(listOf(true), trusted)
     }
 

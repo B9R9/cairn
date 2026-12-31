@@ -2,6 +2,7 @@ package dev.cairn.agent.domains.items
 
 import dev.cairn.agent.domains.departure.ManageDepartures
 import dev.cairn.agent.domains.kitchen.ManageKitchen
+import dev.cairn.agent.domains.modules.ManageModules
 import dev.cairn.agent.domains.sharing.ManageSharing
 import dev.cairn.agent.domains.sharing.PersonRole
 import dev.cairn.agent.shared.db.PendingActionDao
@@ -19,6 +20,7 @@ internal class SaveEntry(
     private val sharing: ManageSharing,
     private val kitchen: ManageKitchen? = null,
     private val now: () -> Long = System::currentTimeMillis,
+    private val modules: ManageModules? = null,
 ) {
     sealed interface Result {
         data object Saved : Result
@@ -44,7 +46,7 @@ internal class SaveEntry(
             }
             is FeedEntry.Proposal -> pending.updatePayload(target.actionId, form.draft(zone).toJson())
             is FeedEntry.Departure -> departures.update(form.plan(target.plan, zone))
-            is FeedEntry.Event -> error("Un événement se modifie dans l'app d'agenda.")
+            is FeedEntry.Event, is FeedEntry.Reminder -> error("Se modifie dans son app.")
             null -> when (form.kind) {
                 EntryKind.SHOPPING, EntryKind.MEAL, EntryKind.PANTRY -> withContext(Dispatchers.Main.immediate) {
                     checkNotNull(kitchen).addNote(form.kind.kitchen!!, form.text, form.date)
@@ -53,6 +55,7 @@ internal class SaveEntry(
                     val id = items.create(form.newItem(parentId, zone))
                     sharing.setPeople(id, people, askAgain = false)
                 }
+                EntryKind.CARD -> withContext(Dispatchers.Main.immediate) { checkNotNull(modules).add(form.card!!) }?.let { return Result.Failed(it) }
                 EntryKind.DEPARTURE -> departures.create(form.plan(null, zone))
                 EntryKind.EVENT -> return Result.ToConfirm(
                     pending.insert(
@@ -74,7 +77,7 @@ internal class SaveEntry(
             is FeedEntry.Own -> return items.delete(entry.item.id)
             is FeedEntry.Proposal -> pending.delete(entry.actionId)
             is FeedEntry.Departure -> departures.cancel(entry.plan)
-            is FeedEntry.Event -> error("Un événement se supprime dans l'app d'agenda.")
+            is FeedEntry.Event, is FeedEntry.Reminder -> error("Se supprime dans son app.")
         }
         return null
     }

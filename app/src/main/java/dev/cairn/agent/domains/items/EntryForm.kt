@@ -6,7 +6,12 @@ import dev.cairn.agent.domains.agenda.Confidence
 import dev.cairn.agent.domains.departure.DepartureChecklists
 import dev.cairn.agent.domains.departure.DepartureContext
 import dev.cairn.agent.domains.departure.DeparturePlanEntity
+import dev.cairn.agent.domains.apps.MiniApp
+import dev.cairn.agent.domains.apps.app
 import dev.cairn.agent.domains.kitchen.KitchenTarget
+import dev.cairn.agent.domains.modules.Card
+import dev.cairn.agent.domains.modules.moduleOf
+import dev.cairn.agent.domains.modules.typeOf
 import dev.cairn.agent.domains.sharing.ME
 import dev.cairn.agent.domains.sharing.PersonEntity
 import dev.cairn.agent.domains.sharing.PersonRole
@@ -17,11 +22,14 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import org.json.JSONObject
 
 internal enum class EntryKind(val label: String) {
     NOTE("Note"), ACTION("Action"), EVENT("Rendez-vous"), DEPARTURE("Départ"),
     // Rangés dans Coursy.
-    SHOPPING(KitchenTarget.LIST.label), MEAL(KitchenTarget.MEAL.label), PANTRY(KitchenTarget.PANTRY.label);
+    SHOPPING(KitchenTarget.LIST.label), MEAL(KitchenTarget.MEAL.label), PANTRY(KitchenTarget.PANTRY.label),
+    // Confiée à une app du catalogue.
+    CARD("Fiche");
 
     val kitchen: KitchenTarget?
         get() = when (this) {
@@ -55,7 +63,13 @@ internal data class EntryForm(
     val people: Map<Long, PersonRole?> = emptyMap(),
     /** Pour une action ou un rendez-vous daté ; [date] en est la prochaine fois. */
     val repeat: Repeat? = null,
+    /** Pour [EntryKind.CARD] seulement. */
+    val card: Card? = null,
 ) {
+    /** L'app qui recevra cette entrée. */
+    val app: MiniApp get() = card?.let(::moduleOf)?.app ?: kind.app
+    val label: String get() = card?.let { typeOf(it.type) }?.label ?: kind.label
+
     /** Rôles à afficher et à enregistrer, limités aux personnes de [known]. */
     fun roles(known: List<PersonEntity>): Map<Long, PersonRole> {
         val all = recognizePeople(title + "\n" + details, known) + people
@@ -85,7 +99,7 @@ internal data class EntryForm(
     /** Ce qui empêche d'enregistrer, ou null. */
     fun problem(now: Long, zone: ZoneId): String? = when {
         title.isBlank() -> "Écris une description courte."
-        kind == EntryKind.NOTE || kind == EntryKind.ACTION || kind.kitchen != null -> null
+        kind == EntryKind.NOTE || kind == EntryKind.ACTION || kind == EntryKind.CARD || kind.kitchen != null -> null
         date == null || time == null -> "Choisis une date et une heure."
         kind == EntryKind.DEPARTURE && millis(zone)!! <= now -> "Cette heure de départ est déjà passée."
         else -> null
@@ -160,11 +174,13 @@ internal data class EntryForm(
         kind.name, title, details, importance.name, date?.toString().orEmpty(),
         time?.toString().orEmpty(), "$durationMin", location, context.name, checklist, source.name,
         "$shared", people.entries.joinToString(",") { (id, role) -> "$id:${role?.name.orEmpty()}" },
-        repeat?.toRule().orEmpty(),
+        repeat?.toRule().orEmpty(), card?.toJson()?.toString().orEmpty(),
     )
 
     companion object {
-        /** Null pour un événement de l'agenda : il se modifie dans l'app d'agenda. */
+        fun of(card: Card, source: ItemSource) = EntryForm(EntryKind.CARD, card.title, source = source, card = card)
+
+        /** Null pour un rappel, qui se modifie dans son app, et pour un événement de l'agenda. */
         fun of(entry: FeedEntry, zone: ZoneId, known: List<PersonEntity>): EntryForm? {
             val at = entry.at?.let { Instant.ofEpochMilli(it).atZone(zone) }
             val date = at?.toLocalDate()
@@ -189,7 +205,7 @@ internal data class EntryForm(
                     context = entry.plan.contextType,
                     checklist = DepartureChecklists.fromCsv(entry.plan.checklistCsv).joinToString("\n"),
                 )
-                is FeedEntry.Event -> null
+                is FeedEntry.Event, is FeedEntry.Reminder -> null
             }
         }
 
@@ -206,6 +222,7 @@ internal data class EntryForm(
             },
             // Absent des conversations enregistrées avant les répétitions.
             Repeat.parse(it.getOrNull(13)),
+            it.getOrNull(14)?.ifEmpty { null }?.let { json -> Card.fromJson(JSONObject(json)) },
         )
     }
 }

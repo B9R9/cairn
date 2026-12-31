@@ -119,7 +119,7 @@ internal fun DetailScreen(
                             is FeedEntry.Event -> Button({ context.open(CalendarEvents.openIntent(entry.event)) }) {
                                 Text("Modifier dans l'agenda")
                             }
-                            is FeedEntry.Departure -> Unit
+                            is FeedEntry.Departure, is FeedEntry.Reminder -> Unit
                         }
                         item?.takeIf { !it.done }?.let { remember(it) { kitchenTarget(it.title + "\n" + it.details) } }?.let { target ->
                             OutlinedButton({ actions.sendToKitchen(target) }) { Text("Ajouter à Coursy : ${target.label.lowercase()}") }
@@ -181,6 +181,7 @@ private fun kindLabel(entry: FeedEntry): String = when (entry) {
     is FeedEntry.Proposal -> "Rendez-vous à valider"
     is FeedEntry.Departure -> "Départ"
     is FeedEntry.Event -> "Agenda"
+    is FeedEntry.Reminder -> "Rappel"
 }
 
 private fun detailFacts(entry: FeedEntry, today: LocalDate, zone: ZoneId): List<Pair<String, String>> = buildList {
@@ -217,6 +218,7 @@ private fun detailFacts(entry: FeedEntry, today: LocalDate, zone: ZoneId): List<
             val plan = entry.plan
             add("Rappels vocaux" to "${plan.wakeOffsetMin}, ${plan.prepOffsetMin} et ${plan.finalOffsetMin} min avant")
         }
+        is FeedEntry.Reminder -> add("Date" to moment(entry.at, false))
         is FeedEntry.Event -> {
             val event = entry.event
             val days = if (event.firstDay == event.lastDay) dayLabel(event.firstDay, today)
@@ -233,6 +235,7 @@ private fun links(entry: FeedEntry): List<QuickLink> = when (entry) {
     is FeedEntry.Proposal -> listOfNotNull(entry.draft.location?.let(::directions))
     is FeedEntry.Departure -> listOf(directions(entry.plan.label))
     is FeedEntry.Event -> listOfNotNull(entry.event.location?.let(::directions)) + quickLinks(entry.event.description.orEmpty())
+    is FeedEntry.Reminder -> quickLinks(entry.card.notes)
 }.take(6)
 
 private fun deleteWarning(entry: FeedEntry, children: Int): String? = when (entry) {

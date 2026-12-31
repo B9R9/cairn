@@ -94,6 +94,10 @@
             android:name=".domains.departure.VoiceReminderReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".domains.modules.ModuleAlarmReceiver"
+            android:exported="false" />
+
         <service
             android:name=".domains.departure.VoiceSpeakerService"
             android:exported="false"

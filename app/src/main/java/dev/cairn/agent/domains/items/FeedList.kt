@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,6 +29,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.cairn.agent.domains.modules.Card
+import dev.cairn.agent.domains.modules.moduleOf
+import dev.cairn.agent.domains.modules.shortDay
+import dev.cairn.agent.domains.modules.typeOf
 import dev.cairn.agent.shared.ui.LocalLook
 import dev.cairn.agent.shared.ui.Look
 import dev.cairn.agent.shared.ui.PEBBLE_COLORS
@@ -41,6 +46,7 @@ internal class FeedActions(
     val open: (FeedEntry) -> Unit,
     val setDone: (ItemEntity, Boolean) -> Unit,
     val validate: (FeedEntry.Proposal) -> Unit,
+    val check: (Card) -> Unit = {},
 )
 
 internal const val TO_DO = "À faire"
@@ -112,6 +118,11 @@ internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: 
             Box(Modifier.size(56.dp), Alignment.Center) {
                 RoundCheck(done, { actions.setDone(own, it) }, "Fait : ${entry.title}")
             }
+        } else if (entry is FeedEntry.Reminder) {
+            Box(Modifier.size(56.dp), Alignment.Center) {
+                if (typeOf(entry.card.type)?.checkable == true) RoundCheck(false, { actions.check(entry.card) }, "Fait : ${entry.title}")
+                else moduleOf(entry.card)?.let { Icon(it.app.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
         } else {
             Box(Modifier.size(56.dp), Alignment.Center) {
                 Text(
@@ -146,6 +157,7 @@ internal fun FeedRow(entry: FeedEntry, today: LocalDate, zone: ZoneId, actions: 
                 TextButton({ context.open(directions(place)) }) { Text("Itinéraire") }
             }
             is FeedEntry.Departure -> TextButton({ context.open(directions(entry.plan.label)) }) { Text("Itinéraire") }
+            is FeedEntry.Reminder -> Unit
             is FeedEntry.Own -> if (entry.awaitsMe) {
                 TextButton({ actions.open(entry) }) { Text("Répondre") }
             } else if (entry.openActions > 0) {
@@ -178,6 +190,10 @@ private fun facts(entry: FeedEntry, today: LocalDate, zone: ZoneId): String = bu
             add(whenLabel(entry.at, true, today, zone))
             Repeat.parse(entry.draft.repeat)?.let { add(it.label()) }
             entry.draft.location?.let { add(it) }
+        }
+        is FeedEntry.Reminder -> {
+            add("${typeOf(entry.card.type)?.due ?: "Date"} : ${shortDay(entry.at.toDay(zone), today)}")
+            moduleOf(entry.card)?.let { add(it.app.label) }
         }
         is FeedEntry.Departure -> add("Départ · " + dayLabel(entry.at.toDay(zone), today))
         is FeedEntry.Event -> {

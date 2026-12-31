@@ -1,0 +1,72 @@
+# titre | auteur | genre
+Pars vite et reviens tard|Fred Vargas|Policier
+L'Armée furieuse|Fred Vargas|Policier
+L'Homme à l'envers|Fred Vargas|Policier
+Quand sort la recluse|Fred Vargas|Policier
+Au revoir là-haut|Pierre Lemaitre|Roman
+Alex|Pierre Lemaitre|Policier
+Couleurs de l'incendie|Pierre Lemaitre|Roman
+Le Chien des Baskerville|Arthur Conan Doyle|Policier
+Une étude en rouge|Arthur Conan Doyle|Policier
+Le Crime de l'Orient-Express|Agatha Christie|Policier
+Mort sur le Nil|Agatha Christie|Policier
+Le Chien jaune|Georges Simenon|Policier
+Nymphéas noirs|Michel Bussi|Policier
+Les Rivières pourpres|Jean-Christophe Grangé|Policier
+Les Hommes qui n'aimaient pas les femmes|Stieg Larsson|Policier
+Dune|Frank Herbert|Science-fiction
+Fondation|Isaac Asimov|Science-fiction
+Les Robots|Isaac Asimov|Science-fiction
+Ravage|René Barjavel|Science-fiction
+La Nuit des temps|René Barjavel|Science-fiction
+1984|George Orwell|Science-fiction
+La Ferme des animaux|George Orwell|Classique
+Le Meilleur des mondes|Aldous Huxley|Science-fiction
+Fahrenheit 451|Ray Bradbury|Science-fiction
+Ubik|Philip K. Dick|Science-fiction
+La Horde du Contrevent|Alain Damasio|Science-fiction
+Les Furtifs|Alain Damasio|Science-fiction
+Le Hobbit|J. R. R. Tolkien|Fantasy
+Le Seigneur des anneaux|J. R. R. Tolkien|Fantasy
+L'Assassin royal|Robin Hobb|Fantasy
+Harry Potter à l'école des sorciers|J. K. Rowling|Jeunesse
+Les Fourmis|Bernard Werber|Science-fiction
+L'Étranger|Albert Camus|Classique
+La Peste|Albert Camus|Classique
+Le Petit Prince|Antoine de Saint-Exupéry|Jeunesse
+Vol de nuit|Antoine de Saint-Exupéry|Classique
+Germinal|Émile Zola|Classique
+Au Bonheur des Dames|Émile Zola|Classique
+Les Misérables|Victor Hugo|Classique
+Le Comte de Monte-Cristo|Alexandre Dumas|Classique
+Les Trois Mousquetaires|Alexandre Dumas|Classique
+Bel-Ami|Guy de Maupassant|Classique
+Madame Bovary|Gustave Flaubert|Classique
+Orgueil et Préjugés|Jane Austen|Classique
+La Vie devant soi|Romain Gary|Roman
+La Promesse de l'aube|Romain Gary|Roman
+L'Élégance du hérisson|Muriel Barbery|Roman
+Ensemble, c'est tout|Anna Gavalda|Roman
+Chanson douce|Leïla Slimani|Roman
+Petit pays|Gaël Faye|Roman
+La Tresse|Laetitia Colombani|Roman
+Changer l'eau des fleurs|Valérie Perrin|Roman
+Stupeur et tremblements|Amélie Nothomb|Roman
+Le Vieux qui ne voulait pas fêter son anniversaire|Jonas Jonasson|Roman
+Le Lièvre de Vatanen|Arto Paasilinna|Roman
+Petits suicides entre amis|Arto Paasilinna|Roman
+Cent ans de solitude|Gabriel García Márquez|Roman
+L'Alchimiste|Paulo Coelho|Roman
+Sapiens|Yuval Noah Harari|Essai
+Le Charme discret de l'intestin|Giulia Enders|Essai
+La Vie secrète des arbres|Peter Wohlleben|Essai
+Le Deuxième Sexe|Simone de Beauvoir|Essai
+Persepolis|Marjane Satrapi|BD
+L'Arabe du futur|Riad Sattouf|BD
+Maus|Art Spiegelman|BD
+Astérix le Gaulois|René Goscinny|BD
+Le Petit Nicolas|René Goscinny|Jeunesse
+Matilda|Roald Dahl|Jeunesse
+Charlie et la chocolaterie|Roald Dahl|Jeunesse
+Moumine le troll|Tove Jansson|Jeunesse
+Le Livre d'un été|Tove Jansson|Roman
