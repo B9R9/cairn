@@ -1,5 +1,6 @@
 package dev.cairn.agent.domains.chat
 
+import dev.cairn.agent.domains.home.DEMO_HOME
 import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.ItemSource
@@ -78,7 +79,7 @@ class CombinationsTest {
 
     private fun check(cases: List<Case>, content: (EntryForm) -> String = { it.title }) {
         val wrong = cases.mapNotNull { case ->
-            val form = understand.understand(case.phrase, ItemSource.MANUAL, KitchenState()).let { it.forms.singleOrNull().takeIf { _ -> it.questions.isEmpty() } }
+            val form = understand.understand(case.phrase, ItemSource.MANUAL, KitchenState(), devices = DEMO_HOME).let { it.forms.singleOrNull().takeIf { _ -> it.questions.isEmpty() } }
             val found = form?.let { Case(case.phrase, it.kind, content(it), it.date, it.time) }
             if (found == case) null else "$case\n    compris : $found"
         }
@@ -113,7 +114,7 @@ class CombinationsTest {
         )
         val wrong = said.flatMap { (moment, label) ->
             tasks.flatMap { listOf("$it $moment", "$moment il faut $it", "$moment $it") }.mapNotNull { phrase ->
-                val form = understand.understand(phrase, ItemSource.MANUAL, KitchenState()).forms.singleOrNull()
+                val form = understand.understand(phrase, ItemSource.MANUAL, KitchenState(), devices = DEMO_HOME).forms.singleOrNull()
                 val right = form?.kind == EntryKind.ACTION && form.repeat?.label() == label && form.date != null && tasks.any { it.capitalized() == form.title }
                 if (right) null else "$phrase : ${form?.kind} ${form?.title} ${form?.date} ${form?.repeat?.label()}"
             }
@@ -144,7 +145,7 @@ class CombinationsTest {
             val (first, second) = tasks[i] to tasks[(i + 7) % tasks.size]
             listOf("il faut $first et $second", "$first puis $second", "$first, $second", "il faut $first il faut $second", "rappelle-moi ${de(first)} et ${de(second)}")
                 .filter { phrase ->
-                    understand.understand(phrase, ItemSource.MANUAL, KitchenState()).forms.map { it.kind to it.title } !=
+                    understand.understand(phrase, ItemSource.MANUAL, KitchenState(), devices = DEMO_HOME).forms.map { it.kind to it.title } !=
                         listOf(first, second).map { EntryKind.ACTION to it.capitalized() }
                 }
         }

@@ -97,7 +97,7 @@ class CairnShellTest {
     }
 
     @Test fun `chaque app s'ouvre seule et Retour revient a la liste`() {
-        for (label in listOf("Notes", "Agenda", "Coursy")) {
+        for (label in listOf("Notes", "Agenda", "Coursy", "Maison")) {
             openApp(label)
             compose.waitUntil(5_000) {
                 compose.onAllNodesWithContentDescription("Toutes les apps").fetchSemanticsNodes().isNotEmpty()
@@ -140,6 +140,22 @@ class CairnShellTest {
 
         waitForText("Ouvrir Coursy")
         assertEquals(2, app.kitchen.state.value.extras.size)
+    }
+
+    @Test fun `la maison obeit au chat et a son ecran`() {
+        val app = ApplicationProvider.getApplicationContext<CairnApp>()
+        fun on(id: String) = app.home.devices.value.first { it.id == id }.on
+        say("allume le plafonnier du salon")
+        waitForText("C'est fait dans la maison de démonstration :\n• Salon, plafonnier : marche")
+        assertTrue(on("salon-plafonnier"))
+
+        openApp("Maison")
+        waitForText("Tout éteindre")
+        compose.onNodeWithContentDescription("Plafonnier, Salon").performClick()
+        assertTrue(!on("salon-plafonnier"))
+        assertTrue(on("salon-lecture"))
+        compose.onNodeWithText("Tout éteindre").performClick()
+        assertTrue(!on("salon-lecture"))
     }
 
     @Test fun `le chat demande l'heure qui manque, et une question ne cree rien`() {

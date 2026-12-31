@@ -1,5 +1,6 @@
 package dev.cairn.agent.domains.chat
 
+import dev.cairn.agent.domains.home.ManageHome
 import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.ItemSource
@@ -22,8 +23,9 @@ import org.robolectric.RobolectricTestRunner
 class ChatSessionTest {
     @get:Rule val folder = TemporaryFolder()
     private val file by lazy { File(folder.root, "chat.json") }
+    private val home by lazy { ManageHome(File(folder.root, "home.json")) }
     private fun misreadings() = Misreadings(File(folder.root, "misread.json"))
-    private fun session(kept: Misreadings = misreadings()) = ChatSession(Understand(), ChatStore(file), kept)
+    private fun session(kept: Misreadings = misreadings()) = ChatSession(Understand(), ChatStore(file), kept, home)
     private suspend fun ChatSession.say(text: String) = send(text, ItemSource.MANUAL, KitchenState()) { "réponse" }
 
     @Test fun `une proposition ne s'ajoute qu'une fois`() = runTest {
@@ -33,6 +35,28 @@ class ChatSessionTest {
 
         assertNotNull(chat.take(reply.id, 0))
         assertNull(chat.take(reply.id, 0))
+    }
+
+    @Test fun `un ordre a la maison s'execute, le reste se valide`() = runTest {
+        val chat = session()
+        chat.say("éteins la lampe de lecture et appelle Paul")
+        val reply = chat.messages.value.last()
+
+        assertTrue(home.devices.value.none { it.name == "Lampe de lecture" && it.on })
+        assertTrue(reply.text, "• Salon, lampe de lecture : arrêt" in reply.text)
+        assertEquals("Appelle Paul", reply.proposals.single().form.title)
+    }
+
+    @Test fun `un ordre donne pour plus tard ne change rien maintenant`() = runTest {
+        val chat = session()
+        val before = home.devices.value
+        chat.say("ferme les volets demain à 22h")
+        val reply = chat.messages.value.last()
+
+        assertEquals(before, home.devices.value)
+        assertTrue(reply.text, "Je ne sais pas encore programmer la maison" in reply.text)
+        assertEquals("Ferme les volets", reply.proposals.single().form.title)
+        assertEquals(LocalTime.of(22, 0), reply.proposals.single().form.time)
     }
 
     @Test fun `la conversation survit a la fermeture, puis s'efface`() = runTest {

@@ -2,6 +2,7 @@ package dev.cairn.agent.domains.chat
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import dev.cairn.agent.domains.home.ManageHome
 import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.ItemSource
 import dev.cairn.agent.domains.kitchen.KitchenState
@@ -32,7 +33,7 @@ class SecondReadingTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val model = ModelFile(context)
     private val store by lazy { ChatStore(File(folder.root, "chat.json")) }
-    private val chat by lazy { ChatSession(Understand(), store, Misreadings(File(folder.root, "misread.json"))) }
+    private val chat by lazy { ChatSession(Understand(), store, Misreadings(File(folder.root, "misread.json")), ManageHome(File(folder.root, "home.json"))) }
 
     private class FakeLlm(val answer: () -> String) : LocalLlm {
         var loaded = false
@@ -89,6 +90,7 @@ class SecondReadingTest {
         say("il faut appeler Paul", reader)
         say("note que le code est 4512", reader)
         say("Qu'est-ce que j'ai demain ?", reader)
+        say("Qu'est-ce que j'ai demain ? Le chat de Léa est gris.", reader)
         assertEquals(0, llm.asked)
 
         reader.enable(false)

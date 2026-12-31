@@ -1,5 +1,6 @@
 package dev.cairn.agent.domains.chat
 
+import dev.cairn.agent.domains.home.DEMO_HOME
 import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.ItemSource
@@ -33,7 +34,7 @@ class PhrasesTest {
         val lines = javaClass.getResource("/chat/$file")!!.readText().lines().filter { " => " in it && !it.startsWith("#") }
         val wrong = lines.mapNotNull { line ->
             val (phrase, expected) = line.split(" => ")
-            val found = understand.understand(phrase, ItemSource.MANUAL, KitchenState())
+            val found = understand.understand(phrase, ItemSource.MANUAL, KitchenState(), devices = DEMO_HOME)
             if (same(expected, found)) null else "« $phrase »\n    attendu : $expected\n    compris : ${show(found)}"
         }
         assertTrue("${wrong.size} phrases sur ${lines.size} mal comprises\n" + wrong.joinToString("\n"), wrong.isEmpty())

@@ -1,5 +1,6 @@
 package dev.cairn.agent.domains.chat
 
+import dev.cairn.agent.domains.home.ManageHome
 import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.EntryKind
 import dev.cairn.agent.domains.items.ItemSource
@@ -29,6 +30,7 @@ internal data class ChatMessage(
 /** La conversation avec Cairn. Ne s'utilise que depuis le thread principal. */
 internal class ChatSession(
     private val understand: Understand, private val store: ChatStore, private val misreadings: Misreadings,
+    private val home: ManageHome,
 ) {
     private val _messages = MutableStateFlow(store.load())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
@@ -50,15 +52,15 @@ internal class ChatSession(
         val awaiting = if (index < 0) null else last!!.proposals[index].form
 
         say(true, text.trim())
-        val found = understand.understand(text, source, kitchen, awaiting)
+        val found = understand.understand(text, source, kitchen, awaiting, home.devices.value)
         if (last != null && (found.completes || found.cancels)) set(last.id, index, ProposalStatus.DROPPED)
         if (found.cancels) return say(false, "D'accord, je laisse tomber.")
 
-        val answers = found.questions.map { answer(it) }
+        val answers = found.home.map(home::answer) + found.questions.map { answer(it) }
         val intro = when {
             found.forms.isEmpty() && answers.isEmpty() -> "Dis-moi ce que tu as à faire, à noter ou à acheter."
             found.forms.isEmpty() -> null
-            else -> proposalText(found.forms, text)
+            else -> proposalText(found.forms, text, found.homeLater)
         }
         say(false, (answers + listOfNotNull(intro)).joinToString("\n\n"), found.forms.map(::Proposal))
     }
@@ -91,7 +93,10 @@ internal class ChatSession(
     /** La phrase à faire relire par le LLM, si [message] n'en a tiré qu'une note que personne n'a demandée ni traitée. */
     fun toReread(message: Long): String? {
         val at = _messages.value.indexOfFirst { it.id == message && !it.mine }
-        val proposals = _messages.value.getOrNull(at)?.proposals.orEmpty()
+        val reply = _messages.value.getOrNull(at) ?: return null
+        // Une réponse qui commence autrement a aussi répondu à une question ou commandé la maison : ne pas le refaire.
+        if (!reply.text.startsWith(UNDERSTOOD)) return null
+        val proposals = reply.proposals
         if (proposals.isEmpty() || proposals.any { it.suggested || it.form.kind != EntryKind.NOTE || it.status != ProposalStatus.PENDING }) return null
         return _messages.value.take(at).lastOrNull { it.mine }?.text?.takeIf { !Vocabulary.ORDER_NOTE.containsMatchIn(it) }
     }
@@ -133,15 +138,17 @@ internal class ChatSession(
     }
 }
 
+private const val UNDERSTOOD = "Voilà ce que j'ai compris."
 private val REMIND = Regex("rappelle[rz]?[- ]moi|me rappeler", RegexOption.IGNORE_CASE)
 
 /** Ce qu'il reste à demander, ou null. */
 private fun missing(forms: List<EntryForm>): String? = forms.firstOrNull { it.incomplete }
     ?.let { if (it.date == null) "Quel jour et à quelle heure ?" else "À quelle heure ?" }
 
-private fun proposalText(forms: List<EntryForm>, request: String): String {
-    val intro = if (forms.size == 1) "Voilà ce que j'ai compris." else "J'ai compris ${forms.size} choses."
+private fun proposalText(forms: List<EntryForm>, request: String, homeLater: Boolean): String {
+    val intro = if (forms.size == 1) UNDERSTOOD else "J'ai compris ${forms.size} choses."
     val more = missing(forms) ?: when {
+        homeLater -> "Je ne sais pas encore programmer la maison : c'est une action à faire toi-même."
         // Le dire maintenant, plutôt que de laisser attendre une alarme qui ne viendra pas.
         REMIND.containsMatchIn(request) && forms.any { it.time != null } ->
             "Je ne sonne pas encore pour une action : tu la retrouveras dans Aujourd'hui."

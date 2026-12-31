@@ -24,6 +24,7 @@ import dev.cairn.agent.domains.chat.Understand
 import dev.cairn.agent.domains.departure.DepartureRoute
 import dev.cairn.agent.domains.departure.ManageDepartures
 import dev.cairn.agent.domains.departure.ParseDeparture
+import dev.cairn.agent.domains.home.ManageHome
 import dev.cairn.agent.domains.items.ItemRepository
 import dev.cairn.agent.domains.items.SaveEntry
 import dev.cairn.agent.domains.kitchen.KitchenStore
@@ -64,8 +65,9 @@ class CairnApp : Application() {
     val sharing by lazy { ManageSharing(database.sharingDao(), items) }
     val brainstorm by lazy { BrainstormSession(ExtractIdeas(), BrainstormStore(File(noBackupFilesDir, "brainstorm.json"))) }
 
+    internal val home by lazy { ManageHome(File(noBackupFilesDir, "home.json")) }
     internal val misreadings by lazy { Misreadings(File(noBackupFilesDir, "misread.json")) }
-    internal val chat by lazy { ChatSession(Understand(), ChatStore(File(noBackupFilesDir, "chat.json")), misreadings) }
+    internal val chat by lazy { ChatSession(Understand(), ChatStore(File(noBackupFilesDir, "chat.json")), misreadings, home) }
 
     private val modelFile by lazy { ModelFile(this) }
     private val llm = lazy { LiteRtLlm(File(cacheDir, "llm")) }
