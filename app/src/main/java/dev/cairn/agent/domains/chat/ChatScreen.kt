@@ -56,12 +56,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.cairn.agent.R
 import dev.cairn.agent.domains.apps.MiniApp
-import dev.cairn.agent.domains.apps.app
 import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.Importance
 import dev.cairn.agent.domains.items.whenLabel
 import dev.cairn.agent.domains.kitchen.KitchenState
 import dev.cairn.agent.domains.kitchen.kitchenPreview
+import dev.cairn.agent.domains.modules.line
+import dev.cairn.agent.domains.modules.typeOf
 import dev.cairn.agent.shared.ui.LocalLook
 import dev.cairn.agent.shared.ui.Look
 import dev.cairn.agent.shared.ui.LookHeader
@@ -219,7 +220,8 @@ private fun ProposalCard(
     proposal: Proposal, kitchen: KitchenState, today: LocalDate, zone: ZoneId, message: Long, index: Int, actions: ChatActions,
 ) {
     val form = proposal.form
-    val app = form.kind.app
+    val app = form.app
+    val order = form.card?.let { typeOf(it.type) }?.command == true
     val pebbles = LocalLook.current == Look.PEBBLES
     val quiet = if (pebbles) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
@@ -229,7 +231,7 @@ private fun ProposalCard(
         Column(Modifier.padding(start = if (pebbles) 26.dp else 18.dp, end = 12.dp, top = 14.dp, bottom = 8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(app.icon, null, Modifier.size(18.dp), tint = quiet)
-                Text("${app.label} · ${form.kind.label}", style = MaterialTheme.typography.labelLarge, color = quiet)
+                Text("${app.label} · ${form.label}", style = MaterialTheme.typography.labelLarge, color = quiet)
             }
             Text(summary(form, kitchen), style = MaterialTheme.typography.titleLarge)
             details(form, today, zone)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = quiet) }
@@ -238,8 +240,8 @@ private fun ProposalCard(
                     ProposalStatus.PENDING -> {
                         if (form.incomplete) CardButton({ actions.edit(message, index) }) { Text("Compléter") }
                         else {
-                            CardButton({ actions.add(message, index) }) { Text("Ajouter") }
-                            FilledTonalButton(
+                            CardButton({ actions.add(message, index) }) { Text(if (!order) "Ajouter" else if (app == MiniApp.MUSIC) "Lancer" else "Valider") }
+                            if (!order) FilledTonalButton(
                                 { actions.edit(message, index) }, contentPadding = CARD_BUTTON,
                                 colors = ButtonDefaults.filledTonalButtonColors(
                                     if (pebbles) Color.White.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surfaceVariant,
@@ -250,7 +252,7 @@ private fun ProposalCard(
                         TextButton({ actions.drop(message, index) }) { Text("Ignorer") }
                     }
                     ProposalStatus.ADDED -> {
-                        Text("Ajouté", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
+                        Text(if (order) "Fait" else "Ajouté", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
                         TextButton({ actions.openApp(app) }) { Text("Ouvrir ${app.label}") }
                     }
                     ProposalStatus.DROPPED -> Text(
@@ -270,6 +272,7 @@ private fun summary(form: EntryForm, kitchen: KitchenState): String {
 }
 
 private fun details(form: EntryForm, today: LocalDate, zone: ZoneId): String? = listOfNotNull(
+    form.card?.line(today)?.ifEmpty { null },
     form.millis(zone)?.let { whenLabel(it, form.time != null, today, zone) },
     form.repeat?.label(),
     form.location.takeIf { it.isNotBlank() }?.let { "chez $it" },

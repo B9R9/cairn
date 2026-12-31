@@ -1,0 +1,50 @@
+# nom | alcool ou sans | ce qu'il faut | recette pour un verre
+Mojito|alcool|rhum, citron vert, menthe, sucre, eau gazeuse|Écrase 8 feuilles de menthe avec un demi-citron vert et 2 cuillères à café de sucre, ajoute 5 cl de rhum blanc et des glaçons, complète d'eau gazeuse.
+Gin tonic|alcool|gin, tonic, citron|5 cl de gin sur des glaçons, 12 cl de tonic, une tranche de citron.
+Tom Collins|alcool|gin, citron, sucre, eau gazeuse|5 cl de gin, 3 cl de jus de citron, 2 cuillères à café de sucre, glaçons, complète d'eau gazeuse.
+Negroni|alcool|gin, vermouth, campari|3 cl de gin, 3 cl de vermouth rouge, 3 cl de Campari sur des glaçons, un zeste d'orange.
+Americano|alcool|vermouth, campari, eau gazeuse|3 cl de vermouth rouge et 3 cl de Campari sur des glaçons, un trait d'eau gazeuse.
+Spritz|alcool|prosecco, aperol, eau gazeuse|6 cl d'Aperol, 9 cl de prosecco, un trait d'eau gazeuse, glaçons et une tranche d'orange.
+Margarita|alcool|tequila, triple sec, citron vert|5 cl de tequila, 2 cl de triple sec, 2 cl de jus de citron vert, secoue avec des glaçons, verre au bord salé.
+Tequila sunrise|alcool|tequila, jus d'orange, grenadine|5 cl de tequila, 10 cl de jus d'orange, puis 1 cl de grenadine versé doucement.
+Paloma|alcool|tequila, pamplemousse, citron vert, eau gazeuse|5 cl de tequila, 8 cl de jus de pamplemousse, un filet de citron vert, complète d'eau gazeuse.
+Daiquiri|alcool|rhum, citron vert, sucre|6 cl de rhum blanc, 3 cl de jus de citron vert, 2 cuillères à café de sucre, secoue avec des glaçons et filtre.
+Caïpirinha|alcool|cachaça, citron vert, sucre|Écrase un citron vert avec 2 cuillères à café de sucre, ajoute 5 cl de cachaça et de la glace pilée.
+Piña colada|alcool|rhum, jus d'ananas, lait de coco|5 cl de rhum, 10 cl de jus d'ananas, 4 cl de lait de coco, mixe avec des glaçons.
+Cuba libre|alcool|rhum, cola, citron vert|5 cl de rhum, 12 cl de cola, un quartier de citron vert, glaçons.
+Dark and stormy|alcool|rhum, bière de gingembre, citron vert|5 cl de rhum ambré, 12 cl de bière de gingembre, un filet de citron vert.
+Moscow mule|alcool|vodka, bière de gingembre, citron vert|5 cl de vodka, 12 cl de bière de gingembre, 1 cl de jus de citron vert, glaçons.
+Cosmopolitan|alcool|vodka, triple sec, jus de cranberry, citron vert|4 cl de vodka, 1,5 cl de triple sec, 3 cl de jus de cranberry, 1,5 cl de citron vert, secoue et filtre.
+Bloody Mary|alcool|vodka, jus de tomate, citron|4 cl de vodka, 12 cl de jus de tomate, un filet de citron, sel, poivre, quelques gouttes de sauce piquante.
+Screwdriver|alcool|vodka, jus d'orange|5 cl de vodka, 12 cl de jus d'orange, glaçons.
+Espresso martini|alcool|vodka, liqueur de café, café|5 cl de vodka, 2 cl de liqueur de café, un expresso, secoue fort avec des glaçons et filtre.
+White russian|alcool|vodka, liqueur de café, crème|5 cl de vodka, 2 cl de liqueur de café sur des glaçons, 3 cl de crème par-dessus.
+Whisky sour|alcool|whisky, citron, sucre|5 cl de whisky, 3 cl de jus de citron, 2 cuillères à café de sucre, secoue avec des glaçons.
+Old fashioned|alcool|whisky, sucre, angostura|Un sucre imbibé de 2 traits d'angostura, 5 cl de whisky, un gros glaçon, un zeste d'orange.
+Irish coffee|alcool|whisky, café, sucre, crème|4 cl de whisky, un café chaud, une cuillère de sucre, de la crème légèrement fouettée par-dessus.
+Kir|alcool|vin blanc, crème de cassis|1 cl de crème de cassis, 9 cl de vin blanc frais.
+Kir royal|alcool|champagne, crème de cassis|1 cl de crème de cassis, 9 cl de champagne.
+Mimosa|alcool|champagne, jus d'orange|7 cl de champagne, 7 cl de jus d'orange frais.
+Bellini|alcool|prosecco, pêche|5 cl de purée de pêche, 10 cl de prosecco.
+French 75|alcool|gin, citron, sucre, champagne|3 cl de gin, 1,5 cl de jus de citron, une cuillère à café de sucre, complète de champagne.
+Sangria|alcool|vin rouge, orange, citron, sucre, cannelle|Pour 6 : une bouteille de vin rouge, 2 oranges et 1 citron en tranches, 50 g de sucre, un bâton de cannelle, une nuit au frais.
+Vin chaud|alcool|vin rouge, orange, sucre, cannelle|Pour 6 : une bouteille de vin rouge, une orange en tranches, 100 g de sucre, un bâton de cannelle, chauffe sans bouillir.
+Grog|alcool|rhum, citron, miel|4 cl de rhum, le jus d'un demi-citron, une cuillère de miel, complète d'eau chaude.
+Virgin mojito|sans|citron vert, menthe, sucre, eau gazeuse|Écrase 8 feuilles de menthe avec un demi-citron vert et 2 cuillères à café de sucre, glaçons, complète d'eau gazeuse.
+Virgin colada|sans|jus d'ananas, lait de coco|12 cl de jus d'ananas et 5 cl de lait de coco, mixe avec des glaçons.
+Citronnade|sans|citron, sucre|Pour 4 : le jus de 3 citrons, 60 g de sucre, 1 litre d'eau, bien frais.
+Citronnade au gingembre|sans|citron, sucre, gingembre|Pour 4 : le jus de 3 citrons, 60 g de sucre, 20 g de gingembre râpé, 1 litre d'eau, filtre après une heure.
+Limonade à la fraise|sans|fraises, citron, sucre, eau gazeuse|Mixe 200 g de fraises avec le jus de 2 citrons et 40 g de sucre, complète d'eau gazeuse.
+Shirley Temple|sans|bière de gingembre, grenadine, citron|15 cl de boisson au gingembre, 1 cl de grenadine, un filet de citron.
+Diabolo menthe|sans|limonade, sirop de menthe|2 cl de sirop de menthe, 18 cl de limonade fraîche.
+Diabolo grenadine|sans|limonade, grenadine|2 cl de grenadine, 18 cl de limonade fraîche.
+Thé glacé à la pêche|sans|thé, pêche, sucre|Pour 4 : 3 sachets de thé dans 1 litre d'eau chaude, 40 g de sucre, 2 pêches en morceaux, au frais 3 heures.
+Thé glacé citron menthe|sans|thé, citron, menthe, sucre|Pour 4 : 3 sachets de thé dans 1 litre d'eau chaude, 40 g de sucre, un citron, de la menthe, au frais 3 heures.
+Virgin Mary|sans|jus de tomate, citron|18 cl de jus de tomate, un filet de citron, sel de céleri, quelques gouttes de sauce piquante.
+Orange carotte gingembre|sans|orange, carottes, gingembre|Le jus de 2 oranges, 2 carottes passées à la centrifugeuse, un peu de gingembre.
+Concombre tonic|sans|concombre, tonic, citron vert|Quelques lamelles de concombre, un filet de citron vert, 18 cl de tonic, glaçons.
+Pomme cannelle chaude|sans|jus de pomme, cannelle|Pour 4 : 1 litre de jus de pomme, un bâton de cannelle, chauffe 10 minutes sans bouillir.
+Chocolat chaud|sans|lait, chocolat|20 cl de lait chaud, 40 g de chocolat noir fondu dedans, fouette bien.
+Lassi à la mangue|sans|yaourt, mangue|Mixe une mangue, un yaourt et un peu d'eau fraîche.
+Smoothie banane fraise|sans|banane, fraises, lait|Mixe une banane, 100 g de fraises et 15 cl de lait.
+Pamplemousse romarin|sans|pamplemousse, romarin, eau gazeuse|Le jus d'un pamplemousse, une branche de romarin froissée, complète d'eau gazeuse.

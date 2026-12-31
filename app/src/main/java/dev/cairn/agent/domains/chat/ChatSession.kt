@@ -4,6 +4,7 @@ import dev.cairn.agent.domains.home.ManageHome
 import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.ItemSource
 import dev.cairn.agent.domains.kitchen.KitchenState
+import dev.cairn.agent.domains.modules.ModuleReader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +40,9 @@ internal class ChatSession(
         change(_messages.value + ChatMessage((_messages.value.lastOrNull()?.id ?: 0) + 1, mine, text, proposals))
 
     /** [answer] lit les données au moment de la question. */
-    suspend fun send(text: String, source: ItemSource, kitchen: KitchenState, answer: suspend (Question) -> String) {
+    suspend fun send(
+        text: String, source: ItemSource, kitchen: KitchenState, modules: ModuleReader = ModuleReader.NONE, answer: suspend (Question) -> String,
+    ) {
         if (text.isBlank()) return
         // Seule la dernière réponse de Cairn peut attendre une précision.
         val last = _messages.value.lastOrNull()?.takeIf { !it.mine }
@@ -47,7 +50,7 @@ internal class ChatSession(
         val awaiting = if (index < 0) null else last!!.proposals[index].form
 
         say(true, text.trim())
-        val found = understand.understand(text, source, kitchen, awaiting, home.devices.value)
+        val found = understand.understand(text, source, kitchen, awaiting, home.devices.value, modules)
         if (last != null && (found.completes || found.cancels)) set(last.id, index, ProposalStatus.DROPPED)
         if (found.cancels) return say(false, "D'accord, je laisse tomber.")
 

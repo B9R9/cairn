@@ -3,6 +3,7 @@ package dev.cairn.agent.domains.items
 import dev.cairn.agent.domains.agenda.CalendarEvent
 import dev.cairn.agent.domains.agenda.CalendarEventDraft
 import dev.cairn.agent.domains.departure.DeparturePlanEntity
+import dev.cairn.agent.domains.modules.Card
 import dev.cairn.agent.domains.sharing.Involved
 import dev.cairn.agent.domains.sharing.ItemPersonEntity
 import dev.cairn.agent.domains.sharing.ME
@@ -79,6 +80,14 @@ sealed interface FeedEntry {
         override val hasTime get() = !event.allDay
         override val createdAt get() = event.startMillis
     }
+
+    /** Une échéance d'une app du catalogue : le contrôle technique, un anniversaire. [close] : à montrer dès maintenant. */
+    data class Reminder(val card: Card, override val at: Long, val close: Boolean) : FeedEntry {
+        override val key get() = "card:${card.id}"
+        override val title get() = card.title
+        override val hasTime get() = false
+        override val createdAt get() = card.createdAt
+    }
 }
 
 internal fun buildFeed(
@@ -88,6 +97,7 @@ internal fun buildFeed(
     events: List<CalendarEvent>,
     people: List<PersonEntity> = emptyList(),
     links: List<ItemPersonEntity> = emptyList(),
+    reminders: List<FeedEntry> = emptyList(),
 ): List<FeedEntry> {
     val openByParent = items.filter { it.kind == ItemKind.ACTION && !it.done }.groupingBy { it.parentId }.eachCount()
     val names = people.associate { it.id to it.name } + (ME to "toi")
@@ -102,7 +112,7 @@ internal fun buildFeed(
     } +
         pending.mapNotNull(::proposal) +
         departures.map { FeedEntry.Departure(it) } +
-        events.map { FeedEntry.Event(it) }
+        events.map { FeedEntry.Event(it) } + reminders
 }
 
 /** Null si l'action n'est pas un rendez-vous lisible : une ligne abîmée ne doit pas bloquer l'écran. */
@@ -174,6 +184,7 @@ internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId
     }
     val over = take { it.isOn(today, zone) && it.isOver(now) }
     val ahead = take { it.isOn(today, zone) && it.isAhead(now) }
+    val reminders = take { it is FeedEntry.Reminder }.filter { (it as FeedEntry.Reminder).close }
     val current = take { it.isOn(today, zone) }
     val added = take { it is FeedEntry.Own && it.createdAt.toDay(zone) == today }
     return listOf(
@@ -183,6 +194,7 @@ internal fun todaySections(feed: List<FeedEntry>, today: LocalDate, zone: ZoneId
         Section(TO_DO, toDo.sortedWith(byImportance)),
         Section("En ce moment", current.sortedWith(byDate)),
         Section(AHEAD, ahead.sortedWith(byDate)),
+        Section("À ne pas oublier", reminders.sortedWith(byDate)),
         Section("Ajouté aujourd'hui", added.sortedByDescending { it.createdAt }),
         Section(OVER, over.sortedWith(byDate)),
         Section("Fait aujourd'hui", done.sortedByDescending { (it as FeedEntry.Own).item.updatedAt }),
@@ -206,7 +218,7 @@ internal fun allSections(
 ): List<Section> {
     val shown = feed.filter { entry ->
         when (entry) {
-            is FeedEntry.Event -> false
+            is FeedEntry.Event, is FeedEntry.Reminder -> false
             is FeedEntry.Departure -> entry.at.toDay(zone) >= today && filter in setOf(FeedFilter.ALL, FeedFilter.DATED)
             is FeedEntry.Proposal -> filter in setOf(FeedFilter.ALL, FeedFilter.DATED)
             is FeedEntry.Own -> when (filter) {
@@ -264,7 +276,7 @@ private const val CALM_TASKS = 3
  * Tout ce qui a une heure ce jour-là reste affiché, avec les trois autres tâches les plus importantes.
  */
 internal fun calm(entries: List<FeedEntry>, day: LocalDate, zone: ZoneId): List<FeedEntry> {
-    fun canWait(entry: FeedEntry) = entry is FeedEntry.Own && !(entry.hasTime && entry.at?.toDay(zone) == day)
+    fun canWait(entry: FeedEntry) = (entry is FeedEntry.Own || entry is FeedEntry.Reminder) && !(entry.hasTime && entry.at?.toDay(zone) == day)
     val kept = entries.filter(::canWait).sortedWith(byImportance).take(CALM_TASKS).toSet()
     return entries.filter { !canWait(it) || it in kept }
 }

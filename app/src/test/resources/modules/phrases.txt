@@ -1,0 +1,103 @@
+# phrase => type:Titre @date ; clé=valeur ; … Aujourd'hui : mercredi 30/12/2026, 17:00. Plusieurs fiches : séparées par « | ».
+# Carnet
+L'anniversaire de Léa est le 12 mai => carnet.personne:Léa @2027-05-12
+c'est l'anniversaire de Paul le 3 janvier => carnet.personne:Paul @2027-01-03
+Léa est allergique aux arachides => carnet.personne:Léa ; allergies=arachides
+Léa fait du 38 en chaussures => carnet.personne:Léa ; tailles=38 en chaussures
+Le numéro de Léa est le 06 12 34 56 78 => carnet.personne:Léa ; phone=06 12 34 56 78
+Sortir les poubelles tous les mardis => carnet.poubelle:Poubelles @2027-01-05
+La poubelle jaune passe tous les jeudis => carnet.poubelle:Poubelle jaune @2026-12-31
+# Papiers et entretien
+La voiture passe au contrôle en mai => papiers.vehicule:Contrôle technique @2027-05-01
+Mon passeport expire le 14 mars 2028 => papiers.document:Passeport @2028-03-14
+La garantie du lave-linge est de 2 ans => papiers.objet:Lave-linge @2028-12-30
+Le plombier c'est Marc 06 12 34 56 78 => papiers.prestataire:Marc ; metier=plombier ; phone=06 12 34 56 78
+Vaccin du chat le 3 février => papiers.animal:Vaccin @2027-02-03 ; animal=chat
+Tailler la haie tous les 6 mois => papiers.jardin:Tailler la haie @2026-12-30
+# École et enfants
+Mot de l'école : sortie au musée jeudi 7 janvier, apporter un pique-nique et rendre l'autorisation avant mardi => ecole.date:Sortie au musée @2027-01-07 | ecole.afaire:Apporter un pique-nique @2027-01-07 | ecole.afaire:Rendre l'autorisation @2027-01-05
+Biberon de 120 ml => ecole.bebe:Biberon ; ml=120
+Sieste de 45 minutes => ecole.bebe:Sieste ; minutes=45
+# Foyer
+42 € de courses => foyer.depense:Courses ; montant=42 ; categorie=Courses ; payeur=Moi
+J'ai payé 60 euros au restaurant avec Paul => foyer.depense:* ; montant=60 ; categorie=Sorties
+Vaisselle à tour de rôle : Paul, Léa, moi => foyer.tour:Vaisselle @2026-12-30
+Budget courses 600 euros par mois => foyer.budget:Courses ; montant=600
+Routine du soir : bain, pyjama, histoire => foyer.routine:Soir @2026-12-30
+# À deux
+Léa aimerait un vélo bleu => adeux.cadeau:Un vélo bleu ; pour=Léa
+Idée de cadeau pour maman : un livre de cuisine => adeux.cadeau:Un livre de cuisine ; pour=Maman
+Notre anniversaire de mariage est le 21 juin => adeux.date:Anniversaire de mariage @2027-06-21
+# Garde alternée
+Les enfants sont chez moi cette semaine => garde.rythme:Les enfants ; debut=2026-12-28
+Les enfants sont chez leur père la semaine prochaine => garde.rythme:Les enfants ; debut=2027-01-11
+Frais des enfants : 80 euros de lunettes => garde.depense:Lunettes ; montant=80
+# Santé
+Amoxicilline à 8h et 20h pendant 7 jours pour Tom => -
+Prendre 1 comprimé de doliprane à 8h et 20h pendant 5 jours => sante.medicament:Doliprane ; dose=1 comprimé ; heures=08:00,20:00 ; fin=2027-01-03
+Médicament : amoxicilline à 8h et 20h pendant 7 jours pour Tom => sante.medicament:Amoxicilline ; heures=08:00,20:00 ; fin=2027-01-05 ; personne=Tom
+Donner 5 ml de sirop matin et soir à Léa => sante.medicament:Sirop ; dose=5 ml ; heures=08:00,20:00 ; personne=Léa
+Rappel du tétanos en mars 2029 => sante.vaccin:Tétanos @2029-03-01
+Question pour le médecin : est-ce que la fatigue est normale => sante.question:Est-ce que la fatigue est normale
+# Proches âgés
+J'ai appelé Mamie => aines.proche:Mamie ; appel=2026-12-30
+J'ai eu ma mère au téléphone hier => aines.proche:Mère ; appel=2026-12-29
+L'infirmière passe chez Mamie tous les mardis => aines.aide:L'infirmière passe @2027-01-05 ; proche=Mamie
+# Sport
+J'ai couru 5 km en 28 minutes => sport.seance:Course ; km=5 ; minutes=28
+5 km en 28 minutes => sport.seance:Course ; km=5 ; minutes=28
+Muscu 45 minutes => sport.seance:Musculation ; minutes=45
+J'ai fait 1h30 de vélo => sport.seance:Vélo ; minutes=90
+Hier j'ai nagé 40 minutes => sport.seance:Natation ; minutes=40 ; jour=2026-12-29
+Je pèse 72,5 kg => sport.poids:72,5 kg ; kg=72.5
+J'ai mangé une salade de lentilles => sport.repas:Une salade de lentilles
+Objectif 3 séances par semaine => sport.objectif:3 séances par semaine ; fois=3
+# Cave et bar
+6 bouteilles de Chablis 2022 => cave.bouteille:Chablis ; nombre=6 ; annee=2022 ; couleur=Blanc
+J'ai acheté deux bouteilles de Bordeaux => cave.bouteille:Bordeaux ; nombre=2 ; couleur=Rouge
+On a bu le Sancerre => cave.bu:Sancerre ; nombre=1
+Au bar : gin, tonic, citron => cave.stock:Au bar ; quoi=Gin,Tonic,Citron
+# Garde-robe
+Ajoute mon pull bleu chaud à la garde-robe => garderobe.vetement:Pull bleu ; partie=Pull ou gilet ; couleur=bleu ; chaleur=Chaud
+J'ai acheté un manteau noir => garderobe.vetement:Manteau noir ; partie=Manteau ou veste
+# Bibliothèque
+J'ai fini le dernier Fred Vargas, 4 sur 5 => biblio.livre:Le dernier Fred Vargas ; auteur=Fred Vargas ; note=4 ; etat=Lu
+J'ai lu Dune => biblio.livre:Dune ; auteur=Frank Herbert ; etat=Lu
+À lire : L'Étranger de Camus => biblio.livre:L'Étranger ; auteur=Camus ; etat=À lire
+J'ai prêté Dune à Paul => biblio.livre:Dune ; prete=Paul
+Rendre les livres à la bibliothèque le 15 janvier => biblio.livre:* @2027-01-15
+# Soirée écran
+Film à voir : Le Voyage de Chihiro, sur Netflix => ecran.titre:Le Voyage de Chihiro ; genre=Film ; service=Netflix
+On a vu le film Parasite, 5 sur 5 => ecran.titre:Parasite ; note=5
+# Musique
+Mets la musique en pause => musique.ordre:Mettre en pause ; ordre=pause
+Mets de la musique calme => musique.ordre:Lancer « calme » ; ordre=chercher ; cherche=musique calme
+Chanson suivante => musique.ordre:Morceau suivant ; ordre=suivant
+Mets du jazz => musique.ordre:Lancer « jazz » ; cherche=musique jazz
+Ambiance dîner : jazz doux => musique.ambiance:Dîner ; cherche=jazz doux
+# Voyages et projets
+Voyage à Rome du 12 au 16 mai => projets.voyage:Rome @2027-05-12 ; retour=2027-05-16
+Vacances en Laponie du 28 février au 5 mars => projets.voyage:Laponie @2027-02-28 ; retour=2027-03-05
+Projet cabane : plan, bois, murs => projets.projet:Cabane ; etapes=Plan,Bois,Murs
+# Sorties
+Sortie en famille : le musée des sciences => sorties.idee:Le musée des sciences ; pour=En famille ; abri=Dedans
+On devrait aller voir l'expo Picasso => sorties.idee:Expo Picasso ; abri=Dedans
+# Devoirs
+Devoir de maths pour lundi : exercice 4 => devoirs.devoir:Exercice 4 @2027-01-04 ; matiere=Maths
+Carte d'histoire : date de la Révolution = 1789 => devoirs.carte:Date de la Révolution ; reponse=1789 ; matiere=Histoire
+# Ce qui n'est pas pour elles : le chat garde son chemin habituel.
+Acheter du pain => -
+Appeler Paul demain => -
+Dentiste jeudi à 14h => -
+Il faut du lait et des œufs => -
+J'ai vu Paul hier => -
+J'ai fini le rapport => -
+Yoga demain à 18h => -
+Réunion à 9h => -
+Le code de la porte est 4512 => -
+Piscine avec Tom samedi à 10h => -
+Dîner chez Léa vendredi => -
+Regarder les horaires de train => -
+Prendre un café avec Paul demain => -
+Lire le rapport de Paul => -
+Mettre la table => -

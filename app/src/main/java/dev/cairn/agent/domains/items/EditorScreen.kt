@@ -150,7 +150,7 @@ internal fun EditorScreen(
         ) {
             if (isNew) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EntryKind.entries.forEach { kind ->
+                    EntryKind.entries.filter { it != EntryKind.CARD }.forEach { kind ->
                         FilterChip(form.kind == kind, { form = form.copy(kind = kind) }, { Text(kind.label) })
                     }
                 }

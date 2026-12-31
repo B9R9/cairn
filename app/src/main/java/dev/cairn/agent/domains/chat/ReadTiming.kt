@@ -79,7 +79,7 @@ private val WEEKEND = Regex("$START(?:pour |avant |dans )?(?:le |ce |du |au )?(?
 private val NEXT_WEEK = Regex("$START(?:pour |dans |de |dès )?la semaine prochaine$END", I)
 private val NEXT_MONTH = Regex("$START(?:pour |dans |dès )?le mois prochain$END", I)
 private val END_OF_MONTH = Regex("$START(?:avant |pour |d'ici )?(?:à )?(?:la )?fin (?:du|de ce) mois$END", I)
-private val IN_MONTH = Regex("$START(?:avant |pour |d'ici )?(?:à )?(?:la )?(en|fin|début|mi)[- ](?:de )?($MONTHS)$END", I)
+private val IN_MONTH = Regex("$START(?:avant |pour |d'ici )?(?:à )?(?:la )?(en|fin|début|mi)[- ](?:de )?($MONTHS)(?: (20\\d{2}))?$END", I)
 private val BEFORE_MONTH = Regex("$START(?:avant|d'ici|courant) ($MONTHS)$END", I)
 private val WHOLE_MONTH = Regex("(?<!\\d )$START(?:de |en |du mois de )?($MONTHS)$END", I)
 /** Fin d'une répétition : « jusqu'au 30 juin », « jusqu'à fin juin ». */
@@ -209,7 +209,7 @@ internal fun readTiming(input: String, now: LocalDateTime): Timing {
             find(END_OF_MONTH) { YearMonth.from(today).atEndOfMonth() } ||
             find(IN_MONTH) { m ->
                 val target = month(m.groupValues[2])
-                val month = YearMonth.of(if (target < today.monthValue) today.year + 1 else today.year, target)
+                val month = YearMonth.of(m.groupValues[3].toIntOrNull() ?: if (target < today.monthValue) today.year + 1 else today.year, target)
                 when (m.groupValues[1].lowercase()) {
                     "fin" -> month.atEndOfMonth()
                     "mi" -> month.atDay(15)

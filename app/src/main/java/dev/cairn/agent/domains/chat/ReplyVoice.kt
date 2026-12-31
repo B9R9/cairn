@@ -8,11 +8,11 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import dev.cairn.agent.domains.apps.app
 import dev.cairn.agent.domains.items.EntryForm
 import dev.cairn.agent.domains.items.longDayLabel
 import dev.cairn.agent.domains.kitchen.KitchenState
 import dev.cairn.agent.domains.kitchen.kitchenPreview
+import dev.cairn.agent.domains.modules.line
 import java.time.LocalDate
 import java.util.Locale
 
@@ -39,7 +39,8 @@ private fun spoken(form: EntryForm, kitchen: KitchenState, today: LocalDate): St
         today.plusDays(1) -> "demain"
         else -> longDayLabel(form.date).lowercase()
     }
-    return "Dans ${form.kind.app.label} : " + listOfNotNull(what, form.repeat?.label()?.lowercase(), day, form.time?.let { "à $it" }).joinToString(", ") + "."
+    if (form.card != null) return listOf("Dans ${form.app.label} : $what", form.card.line(today).replace(" · ", ", ")).filter { it.isNotEmpty() }.joinToString(", ") + "."
+    return "Dans ${form.app.label} : " + listOfNotNull(what, form.repeat?.label()?.lowercase(), day, form.time?.let { "à $it" }).joinToString(", ") + "."
 }
 
 /** Lit une réponse avec la voix d'Android, en baissant la musique. Sans voix disponible, la réponse reste écrite. */

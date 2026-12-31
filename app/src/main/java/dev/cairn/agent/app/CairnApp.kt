@@ -27,6 +27,10 @@ import dev.cairn.agent.domains.kitchen.KitchenStore
 import dev.cairn.agent.domains.kitchen.ManageKitchen
 import dev.cairn.agent.domains.kitchen.ReadReceipt
 import dev.cairn.agent.domains.kitchen.prepareRecipes
+import dev.cairn.agent.domains.modules.CardPhotos
+import dev.cairn.agent.domains.modules.ManageModules
+import dev.cairn.agent.domains.modules.ModuleAlarms
+import dev.cairn.agent.domains.modules.ModuleStore
 import dev.cairn.agent.domains.sharing.ManageSharing
 import dev.cairn.agent.domains.weather.ReadWeather
 import dev.cairn.agent.shared.db.CairnDatabase
@@ -66,6 +70,13 @@ class CairnApp : Application() {
     val receipts by lazy { ReadReceipt(this) }
     val kitchen by lazy { ManageKitchen(KitchenStore(File(filesDir, "kitchen.json"))) }
 
+    internal val modules: ManageModules by lazy {
+        ManageModules(ModuleStore(File(filesDir, "modules/cards.json").apply { parentFile?.mkdirs() }), onChange = ::scheduleModules)
+    }
+    internal val cardPhotos by lazy { CardPhotos(this) }
+
+    internal fun scheduleModules() = ModuleAlarms.schedule(this, modules.state.value.active)
+
     val calendarEvents by lazy { CalendarEvents(this) }
     val calendarWriter by lazy { AndroidCalendarWriter(this) }
     val confirmCalendarEvent by lazy {
@@ -76,7 +87,7 @@ class CairnApp : Application() {
     val departures by lazy { ManageDepartures(this, database) }
     val parseDeparture by lazy { ParseDeparture(parseFrenchEvent) }
 
-    internal val saveEntry by lazy { SaveEntry(items, database.pendingActionDao(), departures, sharing, kitchen) }
+    internal val saveEntry by lazy { SaveEntry(items, database.pendingActionDao(), departures, sharing, kitchen, modules = modules) }
 
     /** Chaque domaine ajoute ici sa route, par ordre de priorité. Niveaux 1 et 2 désactivés. */
     val orchestrator by lazy {
